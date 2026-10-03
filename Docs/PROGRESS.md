@@ -8,7 +8,7 @@ What is built, step by step. Updated at the end of every step in
 | 0 | Foundation | **Done** | 2026-10-03 |
 | 1 | 1.1 Identity and security baseline | **Done** | 2026-10-03 |
 | 1 | 1.2 Profile, AI layer and onboarding | **Done** (see note on the live model call) | 2026-10-03 |
-| 1 | 1.3 Companies, opportunities and applications | Not started | — |
+| 1 | 1.3 Companies, opportunities and applications | **In progress** (state machine done) | — |
 | 1 | 1.4 Dashboard and global search | Not started | — |
 | 2 | 2.1 On-campus | Not started | — |
 | 2 | 2.2 Calendar, reminders and integrations | Not started | — |
@@ -281,3 +281,31 @@ as the student goes (UI §44); the first-dashboard summary built from real count
   per-IP sign-up limit (the suite creates an account per spec). CI now starts the
   API and worker for this.
 - `pnpm --filter @coldprep/ai build` is required before the API or worker build.
+
+
+---
+
+## Step 1.3 — in progress
+
+**Done so far:** the application state machine, in `packages/shared/src/stages.ts`
+with 16 tests. Pure functions shared by the API (which will enforce it) and the
+web app (which will use it to decide where a card may be dropped), so the board
+cannot offer a move the server refuses.
+
+- A normal change moves forward, and skipping stages is allowed — campus drives
+  and warm introductions do it constantly.
+- REJECTED and WITHDRAWN are reachable from any live stage.
+- Moving backward, or out of a terminal stage, is a **correction**: a new
+  `STAGE_CORRECTED` event, with the original left in place (FR-015, NFR-015).
+- `deriveStage(events)` defines the current stage from the event stream, so a
+  test can prove the cached `Application.stage` has not drifted.
+
+**Still to build for 1.3:** Company, Contact, Opportunity and Application CRUD
+with duplicate prevention on company domain; the stage-change endpoint that
+writes `ApplicationEvent` and an audit entry; the Applications CRM table
+(TanStack Table); Application Detail with the timeline; the Off-Campus section
+with its tabs; the dnd-kit pipeline board; Company Detail; seed data for
+applications and events.
+
+**Start next session with:** the open item from 1.2 — run a real resume through
+a real model — then continue 1.3 from the CRUD endpoints.

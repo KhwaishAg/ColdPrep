@@ -4,3 +4,4 @@ export * from './schemas/common';
 export * from './queues';
 export * from './schemas/profile';
 export * from './schemas/resume';
+export * from './stages';
