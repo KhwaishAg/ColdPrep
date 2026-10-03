@@ -23,7 +23,7 @@ export function Toaster(): React.ReactElement {
       toastOptions={{
         classNames: {
           toast:
-            'bg-surface border-border text-text rounded-card border shadow-overlay text-[13px] gap-2.5',
+            'bg-surface-overlay border-border text-text rounded-card border shadow-overlay text-[13px] gap-2.5',
           title: 'font-medium',
           description: 'text-text-secondary text-xs',
           actionButton: 'bg-primary text-primary-foreground rounded-chip text-xs font-semibold',

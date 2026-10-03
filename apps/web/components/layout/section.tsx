@@ -89,7 +89,7 @@ export function SectionRow({
     <div
       className={cn(
         'flex items-center gap-3 border-b border-border-subtle px-4 py-2.5 last:border-b-0',
-        interactive && 'transition-ui cursor-pointer hover:bg-surface-2',
+        interactive && 'transition-ui cursor-pointer hover:bg-surface-hover',
         className,
       )}
       {...props}

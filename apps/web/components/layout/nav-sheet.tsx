@@ -49,7 +49,7 @@ export function NavSheet({
         />
         <Dialog.Content
           className={cn(
-            'fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border bg-surface',
+            'fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border bg-surface-overlay',
             'data-[state=closed]:animate-out data-[state=open]:animate-in',
             'duration-200 data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left',
           )}
@@ -60,7 +60,7 @@ export function NavSheet({
             <BrandRow className="flex-1" />
             <Dialog.Close
               aria-label="Close navigation"
-              className="transition-ui mr-2 flex size-8 items-center justify-center rounded-control text-text-muted hover:bg-surface-2 hover:text-text"
+              className="transition-ui mr-2 flex size-8 items-center justify-center rounded-control text-text-muted hover:bg-surface-hover hover:text-text"
             >
               <X className="size-4" aria-hidden />
             </Dialog.Close>
@@ -83,7 +83,7 @@ export function NavSheet({
                             'transition-ui flex h-10 items-center gap-2.5 rounded-control px-2.5 text-sm',
                             active
                               ? 'bg-accent-surface font-medium text-text'
-                              : 'text-text-secondary hover:bg-surface-2',
+                              : 'text-text-secondary hover:bg-surface-hover',
                           )}
                         >
                           <Icon
@@ -107,7 +107,7 @@ export function NavSheet({
                   <li key={item.href}>
                     <Link
                       href={item.href}
-                      className="transition-ui flex h-10 items-center gap-2.5 rounded-control px-2.5 text-sm text-text-secondary hover:bg-surface-2"
+                      className="transition-ui flex h-10 items-center gap-2.5 rounded-control px-2.5 text-sm text-text-secondary hover:bg-surface-hover"
                     >
                       <Icon name={item.iconName} className="size-4 text-text-muted" />
                       {item.label}

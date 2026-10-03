@@ -64,7 +64,7 @@ export function ContextBar({
           onClick={onOpenNav}
           aria-label="Open navigation"
           className={cn(
-            'transition-ui text-text-secondary hover:bg-surface-2 hover:text-text',
+            'transition-ui text-text-secondary hover:bg-surface-hover hover:text-text',
             'flex size-8 shrink-0 items-center justify-center rounded-control',
             'focus-visible:outline-2 focus-visible:outline-ring',
           )}
@@ -96,7 +96,7 @@ export function ContextBar({
           type="button"
           aria-label="Notifications"
           className={cn(
-            'transition-ui relative text-text-secondary hover:bg-surface-2 hover:text-text',
+            'transition-ui relative text-text-secondary hover:bg-surface-hover hover:text-text',
             'flex size-8 items-center justify-center rounded-control',
             'focus-visible:outline-2 focus-visible:outline-ring',
           )}

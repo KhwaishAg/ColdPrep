@@ -22,7 +22,7 @@ export function Card({
         interactive &&
           cn(
             'transition-ui cursor-pointer text-left',
-            'hover:border-text-muted/40 hover:shadow-raised',
+            'hover:border-text-muted/40 hover:bg-surface-hover hover:shadow-raised',
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           ),
         className,

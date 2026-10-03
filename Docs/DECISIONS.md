@@ -193,3 +193,30 @@ naming the target state differs between the server and client renders — and a
 screen reader can announce the stale one. A stable name is correct for assistive
 technology; it also made the e2e test honest, since the tooltip's appearance is
 now a reliable hydration signal rather than something to poll for.
+
+---
+
+## D-011 — An elevation ladder for dark mode, instead of borders doing all the work
+
+**Post-Phase 0** · Design review.
+
+**Problem:** every surface sat at one level, so depth was carried entirely by a
+1px border at uniform contrast. On a dark canvas that reads as one flat plane
+with outlines drawn on it — the elevated surface UI §4 defines (`#1D1A2B`) was
+declared and never used.
+
+**Decided:** four rungs, as tokens rather than per-component judgement calls —
+canvas `#0B0A13`, card `#11101C`, hover `#1A1829`, overlay `#1D1A2B`. Overlays
+(dialogs, the navigation sheet, toasts) sit on the top rung; hover takes one
+step up; `--border-subtle` is quieter in dark mode so an internal rule stops
+making every nested block look like its own card.
+
+Light mode is unchanged: a white overlay on a pale canvas already reads as
+lifted, so both new tokens resolve to existing values there.
+
+**Not done,** from the same review, because each contradicts the spec: a single
+accent colour (UI §23 fixes the event colours), dot-only status indicators
+(UI §46 forbids colour alone, and a bare dot is exactly that), dropping the card
+border (UI §31 specifies 1px), a display font (UI §5 specifies Inter), removing
+the sidebar group labels (UI §7 lists them), and illustrated empty states (UI §2
+rules out unnecessary illustrations).

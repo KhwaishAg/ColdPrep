@@ -31,7 +31,7 @@ export function ThemeToggle({ className }: { className?: string }): React.ReactE
       aria-label="Switch theme"
       title={mounted ? (isDark ? 'Switch to light mode' : 'Switch to dark mode') : undefined}
       className={cn(
-        'transition-ui text-text-muted hover:bg-surface-2 hover:text-text',
+        'transition-ui text-text-muted hover:bg-surface-hover hover:text-text',
         'flex size-7 shrink-0 items-center justify-center rounded-control',
         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
         className,

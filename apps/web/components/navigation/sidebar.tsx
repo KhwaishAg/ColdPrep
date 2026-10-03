@@ -75,7 +75,7 @@ function SidebarLink({ item, active }: { item: NavItem; active: boolean }): Reac
         'focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring',
         active
           ? 'bg-accent-surface font-medium text-text'
-          : 'font-normal text-text-secondary hover:bg-surface-2 hover:text-text',
+          : 'font-normal text-text-secondary hover:bg-surface-hover hover:text-text',
       )}
     >
       {/* The accent rule. Inside the tinted surface, so it reads as one shape. */}

@@ -22,6 +22,19 @@
   --surface: #ffffff;
   --surface-2: #f1f5f9;
   --surface-3: #ffffff; /* light mode has no separate elevated surface */
+  /*
+   * Two surfaces that exist so elevation is a token rather than a judgement
+   * call at each call site.
+   *
+   * `--surface-overlay` is for anything floating above the page: a dialog, the
+   * command palette, a toast. `--surface-hover` is the one step up a row takes
+   * when you point at it.
+   *
+   * In light mode a white overlay on a pale canvas already reads as lifted,
+   * so both resolve to the existing values. Dark mode is where they do work.
+   */
+  --surface-overlay: #ffffff;
+  --surface-hover: #f1f5f9;
   --text: #0f172a;
   --text-secondary: #64748b;
   --text-muted: #94a3b8;
@@ -94,11 +107,24 @@
   --surface: #11101c;
   --surface-2: #171526;
   --surface-3: #1d1a2b;
+  /*
+   * Dark mode gets a real elevation ladder: canvas 0b0a13, card 11101c,
+   * hover 171526, overlay 1d1a2b. Each step is a visible but quiet lift, which
+   * is what stops a dark screen reading as one flat plane with outlines drawn
+   * on it.
+   */
+  --surface-overlay: #1d1a2b;
+  --surface-hover: #1a1829;
   --text: #f8fafc;
   --text-secondary: #a8a3b8;
   --text-muted: #716c80;
   --border: #28243a;
-  --border-subtle: #201d30;
+  /*
+   * Quieter than the light-mode equivalent on purpose. On a dark canvas an
+   * internal rule at full border contrast makes every nested block look like
+   * its own card, which is the flatness the elevation ladder above is fixing.
+   */
+  --border-subtle: #1c1930;
 
   --primary: #8b5cf6;
   --primary-hover: #7c4ef0;
@@ -158,6 +184,8 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
+  --color-surface-overlay: var(--surface-overlay);
+  --color-surface-hover: var(--surface-hover);
   --color-text: var(--text);
   --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
