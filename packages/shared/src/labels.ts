@@ -6,6 +6,7 @@ import type {
   ConfidenceLevel,
   ProficiencyLevel,
   StageOutcome,
+  TargetRoleCategory,
   TaskPriority,
   TopicCategory,
 } from './enums';
@@ -190,3 +191,17 @@ export function humanise(value: string): string {
   const lower = value.toLowerCase().replace(/_/g, ' ');
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
+
+/** `humanise` turns AI_ML into "Ai ml"; these are the names a student would write. */
+export const TARGET_ROLE_LABELS: Readonly<Record<TargetRoleCategory, string>> = {
+  SOFTWARE: 'Software',
+  AI_ML: 'AI / ML',
+  DATA: 'Data',
+  WEB: 'Web',
+  MOBILE: 'Mobile',
+  DEVOPS: 'DevOps',
+  PRODUCT: 'Product',
+  QUANT: 'Quant',
+  CONSULTING: 'Consulting',
+  OTHER: 'Other',
+};

@@ -93,13 +93,13 @@ test.describe('my placement profile', () => {
     await expect(page.getByText('1 backing it up').first()).toBeVisible();
   });
 
-  test('says plainly that resume reading needs a model key, and keeps manual entry open', async ({
-    page,
-  }) => {
+  test('offers resume upload, and manual entry is always open', async ({ page }) => {
     await page.goto('/profile');
-    await expect(
-      page.getByText(/add your skills, projects and experience by hand|turned off in Settings/i),
-    ).toBeVisible();
+    // Whether or not an AI model is connected, a student can upload a resume and
+    // can add everything by hand: neither depends on the other.
+    await expect(page.getByRole('button', { name: /Upload resume/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add skill' }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add project' }).first()).toBeVisible();
   });
 
   test('invalid input is explained next to the field', async ({ page }) => {

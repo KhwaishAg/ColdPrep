@@ -837,6 +837,87 @@ async function main(): Promise<void> {
   }
   console.log(`  ${seededApplications} demo applications with timelines`);
 
+  // --- step 1.4: upcoming events and tasks for the dashboard -----------------
+  // Relative to now, so the demo always has a believable "Today / Tomorrow / in
+  // two days" no matter when it is seeded. Colours follow UI 23: PPT blue, OA
+  // purple, interview orange.
+  const HOUR = 60 * 60 * 1000;
+  const eventSeeds: {
+    domain: string;
+    title: string;
+    category: 'PPT' | 'ONLINE_ASSESSMENT' | 'INTERVIEW';
+    inHours: number;
+  }[] = [
+    {
+      domain: 'epsilon.com',
+      title: 'Online assessment',
+      category: 'ONLINE_ASSESSMENT',
+      inHours: 5,
+    },
+    { domain: 'zs.com', title: 'Technical interview', category: 'INTERVIEW', inHours: 28 },
+    { domain: 'amazon.com', title: 'Technical interview', category: 'INTERVIEW', inHours: 50 },
+    { domain: 'microsoft.com', title: 'Pre-placement talk', category: 'PPT', inHours: 100 },
+  ];
+
+  let seededEvents = 0;
+  for (const seed of eventSeeds) {
+    const companyId = companyIdByDomain.get(seed.domain);
+    const opportunity = companyId
+      ? await prisma.opportunity.findFirst({
+          where: { userId: user.id, companyId },
+          include: { applications: true },
+        })
+      : null;
+    const exists = await prisma.calendarEvent.findFirst({
+      where: {
+        userId: user.id,
+        title: seed.title,
+        applicationId: opportunity?.applications[0]?.id ?? null,
+        isDemo: true,
+      },
+    });
+    if (exists) continue;
+    await prisma.calendarEvent.create({
+      data: {
+        userId: user.id,
+        title: seed.title,
+        category: seed.category,
+        startsAt: new Date(Date.now() + seed.inHours * HOUR),
+        applicationId: opportunity?.applications[0]?.id ?? null,
+        isDemo: true,
+      },
+    });
+    seededEvents += 1;
+  }
+
+  const taskSeeds = [
+    {
+      title: 'Solve 2 binary search problems',
+      category: 'PREPARATION' as const,
+      priority: 'MUST_DO' as const,
+      estimateMinutes: 45,
+    },
+    {
+      title: 'Revise SQL joins',
+      category: 'PREPARATION' as const,
+      priority: 'SHOULD_DO' as const,
+      estimateMinutes: 30,
+    },
+    {
+      title: 'Send 3 targeted outreach emails',
+      category: 'OUTREACH' as const,
+      priority: 'SHOULD_DO' as const,
+      estimateMinutes: 20,
+    },
+  ];
+  let seededTasks = 0;
+  for (const task of taskSeeds) {
+    if (await prisma.task.findFirst({ where: { userId: user.id, title: task.title } })) continue;
+    await prisma.task.create({ data: { userId: user.id, ...task, isDemo: true } });
+    seededTasks += 1;
+  }
+  console.log(`  ${seededEvents} demo events, ${seededTasks} demo tasks`);
+
   console.log('Done. Everything above is marked isDemo, so a real import replaces it cleanly.');
 }
 

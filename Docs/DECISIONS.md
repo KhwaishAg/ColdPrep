@@ -404,3 +404,68 @@ the queue already retries it with backoff.
 be used to improve the provider's products, and a resume is personal data. Ollama
 is already installed on this machine for a fully local alternative; switching is
 three lines in `.env`. A local small model on a 4 GB GPU will be slower and weaker.
+
+
+---
+
+## D-024 — Placement Readiness is a plain sum, and says what it leaves out
+
+**Step 1.4** · UI §10.
+
+UI §10 asks for one strong readiness number and, in the same breath, says "Do NOT
+make the score look like a fake scientific measurement." Its named inputs are
+application activity, preparation progress, upcoming assessments and historical
+performance — and only the first exists before steps 5.1 to 5.3.
+
+**Decided:** `computeReadiness` is an even blend of two things the student can see
+and influence — applications still in play and applications that reached an
+assessment — each capped at a stated target (10 and 4). The breakdown is always
+returned and shown in the tooltip. The inputs that do not exist yet are returned
+as `pendingInputs` and named in the UI as "not counted yet", rather than being
+folded in as zeros that would quietly drag the number down.
+
+**Why not a more sophisticated model:** it would be unfalsifiable. A student can
+check "6 of 10 applications in play" against their own list; they cannot check a
+weighted score. The number should be something they could reproduce on paper.
+
+---
+
+## D-025 — Everything on the dashboard is derived from events
+
+**Step 1.4** · §12.6, NFR-015.
+
+The funnel and the pulse counts are computed from `ApplicationEvent` through
+shared pure functions (`furthestRank`, `buildFunnel`), never from the cached
+`Application.stage`. Consequences, all deliberate: an application rejected after
+the assessment still counts as having *reached* it; a stage recorded by mistake
+and then corrected does not count (no phantom offer); and funnel counts are
+cumulative, so reaching the assessment counts as having passed shortlisting even
+if that stage was skipped — which is how campus drives actually behave.
+
+---
+
+## D-026 — Server-side search, and the palette tracks its own highlight
+
+**Step 1.4** · UI §8, NFR-007.
+
+The palette uses `cmdk` for focus, keyboard and dialog behaviour but turns its
+filtering off: results come from `GET /search`, scoped to the student on the
+server with the term as a bound parameter. This also means search works over rows
+the client has never loaded.
+
+One consequence needed handling. cmdk keeps its previous highlight when results
+arrive asynchronously, so Enter opened whatever was highlighted *before* the
+search. The palette now tracks the highlight itself and resets it on every query
+change so it follows the first result. Found by the e2e suite.
+
+---
+
+## D-027 — A change announces itself so every open section refreshes
+
+**Step 1.4** · found by the e2e suite.
+
+Adding an application from the dashboard refreshed the pulse but not the funnel,
+which loaded from a separate request and showed stale numbers. Rather than make
+every call site remember every dependent section, a write dispatches
+`coldprep:changed` and `useApiResource` reloads on it. It costs an extra request
+or two; showing numbers that disagree with each other costs more.

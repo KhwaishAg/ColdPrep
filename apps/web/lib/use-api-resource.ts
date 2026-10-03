@@ -61,6 +61,14 @@ export function useApiResource<T>(path: string | null): ApiResource<T> {
     };
   }, [path, attempt]);
 
+  // Anything added through the shell (quick-add from the palette, say) announces
+  // itself, so whatever screen is open refreshes rather than showing stale data.
+  React.useEffect(() => {
+    const onChanged = (): void => setAttempt((value) => value + 1);
+    window.addEventListener('coldprep:changed', onChanged);
+    return () => window.removeEventListener('coldprep:changed', onChanged);
+  }, []);
+
   const reload = React.useCallback(() => setAttempt((value) => value + 1), []);
 
   return { ...state, reload };

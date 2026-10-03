@@ -9,7 +9,7 @@ What is built, step by step. Updated at the end of every step in
 | 1 | 1.1 Identity and security baseline | **Done** | 2026-10-03 |
 | 1 | 1.2 Profile, AI layer and onboarding | **Done**, verified against a live model | 2026-10-03 |
 | 1 | 1.3 Companies, opportunities and applications | **Done** (UI gaps listed below) | 2026-10-03 |
-| 1 | 1.4 Dashboard and global search | Not started | — |
+| 1 | 1.4 Dashboard and global search | **Done** | 2026-10-04 |
 | 2 | 2.1 On-campus | Not started | — |
 | 2 | 2.2 Calendar, reminders and integrations | Not started | — |
 | 2 | 2.3 Tasks, Kanban and Today | Not started | — |
@@ -326,7 +326,6 @@ each with a real event per step.
 
 | Item | Requirement | Lands in |
 | --- | --- | --- |
-| No UI to **edit or delete** a company, opportunity or contact, or to **add a contact** (the API endpoints exist and are tested) | FR-020 | next session, first |
 | "Find Companies" is a disabled button | FR-020 | 3.1 |
 | Company Detail has no sourced About, links or requirements | UI §19, FR-021 | 3.1 |
 | Company Detail has no Why You Fit / Gaps / Match | FR-023 | 3.2 |
@@ -365,3 +364,70 @@ test, and the free tier's weaker models will find less than a stronger one.
 
 **Configuration in use:** `LLM_PROVIDER=gemini`, an AI Studio key with no billing
 attached, `LLM_MODEL=gemini-flash-lite-latest`. See D-023.
+
+
+---
+
+## Step 1.4 — Dashboard and global search
+
+Completed 4 October 2026. Phase 1 is complete with this step.
+
+### Built
+
+**Closing the 1.3 gaps first** — edit and delete for a company, a role and a
+contact, and adding a contact, all from Company Detail. The server's refusal to
+delete a role that has an application is shown to the student as the sentence it
+is, rather than a generic failure.
+
+**Dashboard** — the greeting header (name, time of day, current target, date);
+**Placement Pulse** with the Placement Readiness ring, its tooltip and the four
+counts; **Upcoming** grouped by day, with the event type as icon plus label, a
+countdown and a Prepare / View action; **Attention Required**; and the
+**application funnel** with the All / On-Campus / Off-Campus switch and conversion
+percentages. Laid out in the UI §41 priority order — deadlines first — and the
+same order on a phone.
+
+**Command palette** (Ctrl/⌘ K) — searches applications, companies, opportunities,
+contacts and tasks, jumps to any page, and offers Add application / task / event.
+Before anything is typed it shows recent applications.
+
+**Quick add** — application, task and event, from the dashboard menu or the
+palette, in three steps or fewer (NFR-011).
+
+**API** — `GET /analytics/dashboard`, `GET /analytics/funnel`, `GET /search`,
+`POST /calendar/events`, `GET /calendar/events/upcoming`, `GET/POST /tasks`.
+
+**Seed** — upcoming events (relative to now, so there is always a believable
+"today / tomorrow") and three tasks.
+
+### Exit condition
+
+| Criterion | Result |
+| --- | --- |
+| Dashboard counts reconcile with the underlying application events (§12.6) | Pass — `test/dashboard.spec.ts` recomputes the funnel straight from the raw events and compares it with the API, plus a hand-checked anchor so a bug shared by both sides cannot hide |
+| A correction leaves no phantom offer in the funnel | Pass |
+| A complete manual placement pipeline can be tracked (SRS Phase 1 exit) | Pass — add an application, move it through every stage, correct it, see it in the funnel and the pulse |
+| Search is scoped to the student | Pass — another student's records never appear; the search term is treated as data |
+
+### Phase 1 exit
+
+SRS Phase 1: *the student can track a complete manual placement pipeline.* Met.
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| The **Today** section on the dashboard (UI §12) | FR-041 | 2.3 |
+| **Preparation progress** and **Analytics** sections on the dashboard (UI §41 items 5 and 6) | UI §9 | 5.1, 2.4 |
+| **Placement Readiness** counts application activity only; preparation, upcoming assessments and history are named in the UI as not counted yet | UI §10 | 5.3 |
+| "Overdue follow-ups" is wired but always 0 until follow-ups exist | FR-043 | 4.3 |
+| "Companies replied today" (UI §13 example) needs mail sync | FR-043 | 4.2 |
+| Tasks added by quick add are findable by search but have no screen yet | FR-051 | 2.3 |
+| Events added by quick add have no calendar screen, and are not mirrored to Google or Microsoft | FR-044 | 2.2 |
+| The funnel's "Shortlisted" step is the ACKNOWLEDGED stage; campus drives that skip it count as having passed it | UI §14 | revisit in 2.4 |
+
+### Notes
+
+- Readiness is deliberately modest: an even blend of applications in play and
+  applications that reached an assessment, each capped at a stated target. The
+  tooltip shows the breakdown. See D-024.
