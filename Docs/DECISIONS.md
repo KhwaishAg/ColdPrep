@@ -1,0 +1,195 @@
+# Decisions and deviations
+
+Every choice the spec left open, and every place the build departs from it.
+Newest last. Each entry says what was decided, why, and what it costs.
+
+---
+
+## D-001 — Better Auth, not Auth.js
+
+**Step 0** · SRS §3.2 allows "Better Auth/Auth.js or equivalent"; CLAUDE.md names
+Better Auth with Auth.js as the approved fallback.
+
+**Decided:** Better Auth. The schema carries its four core models (`User`,
+`Session`, `Account`, `Verification`) plus `TwoFactor` for the optional MFA in
+SRS §8.2, so step 1.1 adds the library rather than a migration.
+
+`Account` holds sign-in credentials only. Integration tokens for Gmail, Graph and
+calendar live in `ConnectedAccount`, which encrypts them (NFR-006) — keeping them
+apart means an auth-library upgrade can never touch the encrypted provider
+tokens.
+
+---
+
+## D-002 — LocalStack instead of MinIO for local object storage
+
+**Step 0** · SRS §3.2 and CLAUDE.md name MinIO as the local S3.
+
+**Deviation.** MinIO's container images are no longer freely pullable: the Docker
+Hub repository is delisted, and `quay.io/minio/minio` returns 401 without an
+account. Verified across `minio/minio:latest`, a pinned `RELEASE` tag and
+`bitnami/minio`.
+
+**Decided:** `localstack/localstack:4` for local development, pinned to the 4.x
+line because `:latest` (2026.x) requires a licence. Its S3 is API-compatible
+including presigned URLs, which is what the storage adapter in step 1.2 depends
+on. `PERSISTENCE` is a paid feature, so objects do not survive a container
+restart; the bucket is recreated on every start by `docker/localstack-init.sh`.
+
+**Cost:** uploaded files are lost when the container restarts in development.
+Acceptable — they are re-uploadable test files. **Nothing in production changes**:
+SRS §3.2 asks for S3-compatible storage, the adapter sits behind a port
+(NFR-014), and production uses a managed bucket either way.
+
+**Revisit if** MinIO becomes freely pullable again, or local object persistence
+starts to matter.
+
+---
+
+## D-003 — The sidebar runs full height; the bar sits inside the content column
+
+**Step 0** · UI §6 diagrams a top bar spanning the full width, above both the
+sidebar and the content.
+
+**Deviation,** and the one deliberate structural change to the specified layout.
+Agreed with the user before building: keep UI_SPEC's tokens and rules as the
+floor, and improve the structure where it can be improved.
+
+**Decided:** the 240px sidebar owns the whole left edge from top to bottom, and
+the bar with the breadcrumb, search, calendar indicator, notifications and avatar
+lives at the top of the content column.
+
+**Why:** navigation reads as one uninterrupted column instead of an L, and the
+content column scrolls independently — so a dense table scrolls under its own
+sticky header rather than under a bar shared with the navigation. Everything
+UI §8 requires is still present, in the same positions relative to each other.
+
+**Unchanged:** sidebar width (240px), content max-width (1440px), every nav item
+and group from UI §7, and all of UI §8's contents.
+
+---
+
+## D-004 — A design-system route that is not in the navigation
+
+**Step 0** · Not in the spec.
+
+**Decided:** `/design-system` renders every primitive the design system ships —
+tokens, typography, buttons, inputs, every status badge, metrics, the AI
+language, and all five data states — in one page.
+
+**Why:** Phase 0's exit condition is partly visual ("light and dark mode, at
+desktop, tablet and mobile widths"), and that is checked by eye. One page that
+shows everything makes a broken token or a missing tone obvious immediately, and
+gives the Playwright suite a single place to assert that the five data states and
+the status vocabulary all render.
+
+It is reachable by URL only and deliberately absent from the sidebar, so it is
+not a product screen.
+
+---
+
+## D-005 — A development-only authentication stand-in, deleted in step 1.1
+
+**Step 0** · FR-001 and the session layer are step 1.1.
+
+**Deviation, time-boxed.** Phase 0 ships the job-status endpoint and the
+ownership plumbing, both of which need an authenticated user to be demonstrable
+at all. The alternative was shipping endpoints that nobody could reach.
+
+**Decided:** `apps/api/src/common/dev-auth.middleware.ts` attaches the seeded
+demo user to every request, behind three independent guards — `NODE_ENV` must be
+`development`, `ALLOW_DEV_AUTH` must be explicitly true (it defaults to false),
+and the user must already exist. It logs a loud warning the first time it runs.
+
+**Step 1.1 must delete this file**, remove `ALLOW_DEV_AUTH` and `DEV_AUTH_EMAIL`
+from the environment schema and `.env.example`, and apply `AuthenticatedGuard`
+globally with public routes opted out explicitly. It is listed in PROGRESS.md
+under open items so it cannot be forgotten.
+
+---
+
+## D-006 — `consistent-type-imports` is off for the API and the worker
+
+**Step 0** · A lint rule that could break the application.
+
+**Decided:** `@typescript-eslint/consistent-type-imports` is disabled for
+`apps/api` and `apps/worker`. It stays on for the web app and the shared package.
+
+**Why:** Nest resolves a constructor dependency from the `design:paramtypes`
+metadata TypeScript emits, which carries the class as a *runtime value*. A
+type-only import erases it. The rule's autofix cannot tell an injected service
+from an ordinary type, so `pnpm lint --fix` rewrote
+`import { PrismaService }` to `import type { PrismaService }` across seven files
+and the API stopped booting with `Nest can't resolve dependencies of the
+OwnershipService (?)`. This was not theoretical — it happened during this step.
+
+A lint rule must not be able to break dependency injection, so it is off where
+decorator metadata matters.
+
+---
+
+## D-007 — `@swc/core` pinned to 1.15.47
+
+**Step 0** · Environment-specific.
+
+**Decided:** a workspace-wide pnpm override pinning `@swc/core` to 1.15.47.
+
+**Why:** 1.16.x validates the Windows DACL on its native-binding cache directory
+and refuses to materialise the addon on a default user profile
+(`ERR_SWC_NATIVE_CACHE`), which breaks the Vitest transform. The Nest builds use
+`tsc` and were unaffected, so this only ever showed up in tests. SWC is needed
+for the transform because esbuild does not emit `emitDecoratorMetadata`, which
+Nest's DI requires.
+
+**Revisit when** the upstream check is relaxed.
+
+---
+
+## D-008 — Prisma 7 with the `prisma-client-js` generator and the pg driver adapter
+
+**Step 0** · SRS §3.2 names Prisma.
+
+**Decided:** Prisma 7.10 with `provider = "prisma-client-js"` and the
+`@prisma/adapter-pg` driver adapter. The connection URL lives in
+`prisma.config.ts` rather than the schema, which Prisma 7 requires.
+
+**Why `prisma-client-js`:** Prisma 7's newer `prisma-client` generator emits
+TypeScript that each consumer must compile. In this monorepo the API and worker
+compile only their own `src`, so the generated client would have to be compiled
+separately on every build. `prisma-client-js` emits prebuilt CommonJS plus type
+declarations, so `packages/db` is a thin typed re-export and the apps consume it
+like any other package.
+
+A consequence: `@prisma/client-runtime-utils` is an explicit dependency of
+`packages/db`, because pnpm's strict linking does not expose a transitive
+requirement of generated code.
+
+---
+
+## D-009 — Playwright runs three viewports on one engine
+
+**Step 0** · UI §34 defines three layouts.
+
+**Decided:** desktop (1440px), tablet (834px) and mobile (Pixel 7) projects, all
+on Chromium. Viewport widths are set explicitly rather than taken from a device
+preset: `devices['Galaxy Tab S4 landscape']` is 1138px, which is the *desktop*
+layout, and naming it "tablet" would have quietly tested the wrong thing.
+
+**Why one engine:** what is under test is the layout at a width, not engine
+behaviour, and one browser download keeps CI quick. Cross-browser coverage
+belongs with the full accessibility and responsive passes in step 6.3.
+
+---
+
+## D-010 — The theme toggle's accessible name does not change
+
+**Step 0** · UI §46.
+
+**Decided:** `aria-label="Switch theme"`, fixed. The target state ("Switch to
+dark mode") is in the `title`, which appears only after hydration.
+
+**Why:** the resolved theme is unknowable during the server render, so a label
+naming the target state differs between the server and client renders — and a
+screen reader can announce the stale one. A stable name is correct for assistive
+technology; it also made the e2e test honest, since the tooltip's appearance is
+now a reliable hydration signal rather than something to poll for.

@@ -1,0 +1,156 @@
+# Progress
+
+What is built, step by step. Updated at the end of every step in
+`docs/BUILD_PHASES.md`.
+
+| Phase | Step | Status | Completed |
+| --- | --- | --- | --- |
+| 0 | Foundation | **Done** | 2026-10-03 |
+| 1 | 1.1 Identity and security baseline | Not started | — |
+| 1 | 1.2 Profile, AI layer and onboarding | Not started | — |
+| 1 | 1.3 Companies, opportunities and applications | Not started | — |
+| 1 | 1.4 Dashboard and global search | Not started | — |
+| 2 | 2.1 On-campus | Not started | — |
+| 2 | 2.2 Calendar, reminders and integrations | Not started | — |
+| 2 | 2.3 Tasks, Kanban and Today | Not started | — |
+| 2 | 2.4 Analytics | Not started | — |
+| 3 | 3.1 Company intelligence | Not started | — |
+| 3 | 3.2 Fit engine | Not started | — |
+| 3 | 3.3 Outreach drafts and composer | Not started | — |
+| 4 | 4.1 Email connection and sending | Not started | — |
+| 4 | 4.2 Inbox intelligence | Not started | — |
+| 4 | 4.3 Follow-ups | Not started | — |
+| 5 | 5.1 Preparation hub | Not started | — |
+| 5 | 5.2 Placement Memory | Not started | — |
+| 5 | 5.3 Adaptive plans | Not started | — |
+| 6 | 6.1 Security and privacy | Not started | — |
+| 6 | 6.2 Testing | Not started | — |
+| 6 | 6.3 Observability, performance and deployment | Not started | — |
+
+---
+
+## Phase 0 — Foundation
+
+Completed 3 October 2026. No user features, by design: this is everything the
+later steps stand on.
+
+### Built
+
+**Monorepo** — pnpm workspaces with Turborepo. `apps/web` (Next.js 16, React 19,
+Tailwind v4), `apps/api` (NestJS 12), `apps/worker` (BullMQ consumers),
+`packages/db` (Prisma 7), `packages/shared` (Zod schemas, enums, labels, queue
+registry). Stack per SRS §3.2 and UI §47.
+
+**Infrastructure** — `docker-compose.yml` with PostgreSQL 17, Redis 7 and an
+S3-compatible object store, each with a healthcheck, plus a bucket-creation
+script. (Object store is LocalStack rather than MinIO — see DECISIONS.md D-002.)
+
+**Data model** — every entity in SRS §3.4 and §9, with the relationships in
+§3.5: **61 tables and 46 enums** in one initial migration. Two invariants hold
+throughout: every user-owned row carries `userId` (NFR-007), and application
+status lives in `ApplicationEvent` with `Application.stage` as a derived cache
+(NFR-015). The §3.6 state machine is encoded as the `ApplicationStage` enum
+including `REJECTED` and `WITHDRAWN`.
+
+**API baseline** — Zod environment validation that refuses to start on a bad
+environment (NFR-005); Pino structured logging with a correlation id carried in
+async-local storage and a two-layer secret redactor (NFR-013); a global
+exception filter mapping every failure to one `ApiError` shape; `/health` with
+database and queue checks plus `/health/live`; helmet, cookie parsing, strict
+CORS allowlist and baseline rate limiting (SRS §8.2); one NestJS module per
+domain, each with an `adapters/` boundary (NFR-014).
+
+**Adapter ports** — the interfaces every external provider will sit behind,
+written now so the domain never grows a direct dependency: mail provider
+(SRS §6.2), calendar provider (§6.3), LLM (§6.4), web fetch (§6.5) and object
+storage. The LLM port carries the §11 guardrails in its shape — versioned
+prompts, a required output schema, a closed set of grounding facts, and
+untrusted text kept in its own field.
+
+**Job infrastructure** — eight BullMQ queues with per-queue retry, backoff,
+timeout and concurrency policy shared between API and worker (NFR-004); a
+durable `JobRecord` alongside each queue job so `GET /jobs/:id` can answer after
+Redis has forgotten it (NFR-002, §6.6); an idempotency guard that claims before
+the side effect and completes after it, and refuses rather than guessing when an
+attempt is already in flight; a worker process consuming all eight queues with a
+shared processor lifecycle.
+
+**Audit trail** — `AuditEvent` and an append-only `AuditService` whose failures
+never fail the action they describe (SRS §8.2).
+
+**Design system** — every colour token from UI §3 and §4 as CSS variables, with
+dark mode a redefinition rather than an override; Inter and the 400/500/600/700/800
+scale (UI §5); a twelve-value tone palette so no component holds a colour;
+Button, Card, Section, Input, Textarea, Badge, Kbd, CompanyAvatar, StatusBadge,
+Metric, MetricStrip, ProgressBar, Skeleton (four shapes), EmptyState, Toaster,
+AiMark, AiSurface; the five `DataState` wrappers (UI §48); animation timings with
+a reduced-motion escape (UI §35).
+
+**App shell** — 240px full-height sidebar with all four nav groups and the
+footer cluster (UI §7); a context bar with breadcrumb, ⌘K search control,
+calendar indicator, notifications and avatar (UI §8); theme toggle; navigation
+sheet for tablet; bottom navigation bar for mobile (UI §34). Every one of the 14
+sidebar routes renders a real page.
+
+**Accessibility baseline** — semantic landmarks at every width, a skip link,
+visible focus rings, labelled controls, and status never communicated by colour
+alone — enforced structurally by `StatusBadge`, which cannot take a tone without
+its label and icon (UI §46, NFR-012).
+
+**Seed** — 39 catalogue skills, 31 preparation topics, the demo student, the
+default five-column board, and the UI §43 companies (Amazon, Microsoft, Google,
+Epsilon, ZS Associates, Zomato, Razorpay, Sarvam AI) with one opportunity each,
+including an AI/ML internship. Every generated row carries `isDemo`. The script
+is idempotent.
+
+**Tooling** — ESLint flat config, Prettier, Vitest, Playwright across three
+viewports, and a three-job GitHub Actions workflow (verify / database / e2e).
+
+### Exit condition
+
+| Criterion | Result |
+| --- | --- |
+| `docker compose up -d` starts the services | Pass — Postgres, Redis and S3 all report healthy |
+| `pnpm dev` starts web, API and worker | Pass — web on :3000, API on :4000 (`/health` reports `ok` for database and queue), worker consuming 8 queues |
+| Every sidebar route renders inside the shell | Pass — 14 routes, asserted by the Playwright suite |
+| …in light and dark mode | Pass — asserted at every viewport |
+| …at desktop, tablet and mobile widths | Pass — 69 e2e tests across 1440px, 834px and 412px |
+| Migrations apply to an empty database | Pass — verified against a freshly created database: 61 tables, 46 enums |
+| CI is green | Workflow written and all three jobs reproduced locally; not yet run on a remote (no remote configured) |
+
+### Verified beyond the exit condition
+
+- `GET /jobs/:id` returns the single `ApiError` shape with a correlation id, and
+  an unknown id reads as 404 rather than leaking existence.
+- An inbound `x-correlation-id` is echoed back and appears on every log line for
+  that request; a malformed one is replaced rather than logged.
+- CORS returns no allow-origin header for an unlisted origin.
+- The seed run twice leaves row counts unchanged.
+- Lint, typecheck, format check and 61 unit tests pass.
+
+### Open items
+
+Nothing was deferred from the Phase 0 scope. These are known, intentional, and
+land in the step named:
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| `ALLOW_DEV_AUTH` development stand-in for the session layer | FR-001 | **1.1** — the file is deleted then |
+| Command palette is a placeholder; the ⌘K binding exists | UI §8, §6.1 | **1.4** |
+| Calendar indicator in the context bar shows a skeleton | UI §8 | **2.2** |
+| Sidebar account row shows the seeded demo user | UI §7 | **1.1** |
+| Domain modules are wired but empty | SRS §3.4 | each domain's own step |
+| Adapter ports have no implementations | NFR-014 | 1.2, 2.2, 3.1, 4.1 |
+| Queue consumers raise `NotImplementedYet` | — | 1.2, 2.2, 2.4, 3.1, 4.1, 4.2, 4.3 |
+| e2e runs on Chromium only | — | **6.3**, with the full accessibility and responsive passes |
+
+### Notes for the next step
+
+- `pnpm db:generate` is required before a fresh typecheck: the Prisma client is
+  generated and not committed.
+- `packages/shared` and `packages/db` must be built before the apps typecheck
+  against them (`pnpm --filter @coldprep/shared --filter @coldprep/db build`).
+- Step 1.1 should delete `apps/api/src/common/dev-auth.middleware.ts`, remove
+  `ALLOW_DEV_AUTH` and `DEV_AUTH_EMAIL` from the environment schema and
+  `.env.example`, and apply `AuthenticatedGuard` globally with public routes
+  opted out explicitly.

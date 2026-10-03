@@ -1,0 +1,170 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+  PNPM_VERSION: '11.5.0'
+
+jobs:
+  # Lint, typecheck and unit tests. No services needed — these do not touch a
+  # database, which is what keeps the common case fast.
+  verify:
+    name: Lint, typecheck and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The Prisma client is generated code: the apps cannot typecheck without
+      # it, and it is deliberately not committed.
+      - run: pnpm db:generate
+
+      - name: Build the shared packages
+        run: pnpm --filter @coldprep/shared --filter @coldprep/db build
+
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  # Migrations and the seed, against a real Postgres. Catches the class of
+  # problem a unit test cannot: a migration that does not apply, or a seed that
+  # is not idempotent.
+  database:
+    name: Migrations and seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: coldprep
+          POSTGRES_PASSWORD: coldprep
+          POSTGRES_DB: coldprep
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U coldprep -d coldprep"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://coldprep:coldprep@localhost:5432/coldprep?schema=public
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Apply migrations to an empty database
+        run: pnpm db:migrate:deploy
+
+      - name: Fail if the schema has drifted from the migrations
+        run: pnpm --filter @coldprep/db exec prisma migrate diff
+          --from-migrations prisma/migrations
+          --to-schema-datamodel prisma/schema.prisma
+          --shadow-database-url "$DATABASE_URL"
+          --exit-code
+
+      - run: pnpm --filter @coldprep/db build
+
+      - name: Seed, then seed again
+        # Running it twice is the test: NFR-004's idempotency discipline applies
+        # to the seed too, and a second run must change nothing.
+        run: |
+          pnpm db:seed
+          pnpm db:seed
+
+  # The Phase 0 exit condition: every route renders inside the shell, in both
+  # themes, at all three widths.
+  e2e:
+    name: End-to-end
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: coldprep
+          POSTGRES_PASSWORD: coldprep
+          POSTGRES_DB: coldprep
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U coldprep -d coldprep"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://coldprep:coldprep@localhost:5432/coldprep?schema=public
+      REDIS_URL: redis://localhost:6379
+      NEXT_PUBLIC_API_ORIGIN: http://localhost:4000
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm db:migrate:deploy
+      - run: pnpm --filter @coldprep/shared --filter @coldprep/db build
+      - run: pnpm db:seed
+
+      - name: Install the browser
+        run: pnpm --filter @coldprep/web exec playwright install chromium --with-deps
+
+      - run: pnpm --filter @coldprep/web build
+
+      - name: Run the suite at all three widths
+        run: pnpm --filter @coldprep/web exec playwright test
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report/
+          retention-days: 7

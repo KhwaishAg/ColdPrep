@@ -1,0 +1,41 @@
+import path from 'node:path';
+import { config as loadEnv } from 'dotenv';
+import { z } from 'zod';
+
+/**
+ * The worker's environment. A subset of the API's: it needs the data stores,
+ * the encryption key and the provider credentials, not the HTTP settings.
+ * NFR-005 applies identically — secrets come from the environment.
+ */
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  DATABASE_URL: z.string().min(1).startsWith('postgres'),
+  REDIS_URL: z.string().min(1).startsWith('redis'),
+  ENCRYPTION_KEY: z.string().min(1),
+  LLM_PROVIDER: z.string().default('anthropic'),
+  LLM_API_KEY: z.string().default(''),
+  LLM_MODEL: z.string().default(''),
+  LLM_BASE_URL: z.string().default(''),
+});
+
+export type WorkerEnv = z.infer<typeof schema>;
+
+loadEnv({ path: path.resolve(process.cwd(), '../../.env'), quiet: true });
+loadEnv({ quiet: true });
+
+let cached: WorkerEnv | undefined;
+
+export function workerEnv(): WorkerEnv {
+  if (!cached) {
+    const result = schema.safeParse(process.env);
+    if (!result.success) {
+      const problems = result.error.issues
+        .map((issue) => `  ${issue.path.join('.') || '(root)'}: ${issue.message}`)
+        .join('\n');
+      throw new Error(`Worker environment is not valid:\n${problems}`);
+    }
+    cached = result.data;
+  }
+  return cached;
+}

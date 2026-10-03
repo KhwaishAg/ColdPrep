@@ -1,0 +1,80 @@
+# Local development infrastructure for ColdPrep.
+# Production uses managed Postgres, managed Redis and S3 (SRS 3.8).
+
+name: coldprep
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: coldprep-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: coldprep
+      POSTGRES_PASSWORD: coldprep
+      POSTGRES_DB: coldprep
+      # Deterministic collation so ordering matches production.
+      POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C'
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U coldprep -d coldprep']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: coldprep-redis
+    restart: unless-stopped
+    # BullMQ needs keyspace notifications for delayed and repeatable jobs.
+    command: ['redis-server', '--appendonly', 'yes', '--notify-keyspace-events', 'Ex']
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # S3-compatible object storage for resumes and documents (SRS 3.2).
+  #
+  # The SRS suggests MinIO locally, but MinIO's images are no longer freely
+  # pullable — Docker Hub is delisted and quay.io returns 401 without an
+  # account. LocalStack's S3 is the closest stand-in: the same API, including
+  # presigned URLs, which is what the storage adapter in step 1.2 depends on.
+  # Production is unaffected, and the adapter sits behind a port either way
+  # (NFR-014). Recorded in docs/DECISIONS.md.
+  s3:
+    image: localstack/localstack:4
+    container_name: coldprep-s3
+    restart: unless-stopped
+    environment:
+      SERVICES: s3
+      DEBUG: '0'
+      AWS_DEFAULT_REGION: us-east-1
+    ports:
+      - '4566:4566'
+    volumes:
+      # Objects live in the container, not a volume: PERSISTENCE is a LocalStack
+      # Pro feature, so a restart starts from an empty bucket. That is fine for
+      # development — resumes are re-uploaded, and the init script below
+      # recreates the bucket every time.
+      - s3-data:/var/lib/localstack
+      # Runs once the S3 service is ready, so the bucket exists before the API
+      # needs it. No separate init container to wait on.
+      - ./docker/localstack-init.sh:/etc/localstack/init/ready.d/01-create-bucket.sh:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -sf http://localhost:4566/_localstack/health || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+volumes:
+  postgres-data:
+  redis-data:
+  s3-data:

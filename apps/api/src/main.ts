@@ -1,0 +1,78 @@
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Logger } from 'nestjs-pino';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import { AppModule } from './app.module';
+import { env } from './config/config.module';
+import { correlationMiddleware } from './common/logging/logging.module';
+import { CORRELATION_HEADER } from './common/logging/correlation';
+
+/**
+ * API bootstrap.
+ *
+ * The environment is validated before anything else, so a missing secret stops
+ * the process here rather than surfacing as a 500 later (NFR-005).
+ */
+async function bootstrap(): Promise<void> {
+  const config = env();
+
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+  });
+
+  app.useLogger(app.get(Logger));
+
+  // Opens the async-local correlation context. Registered first so every log
+  // line in the request, including the HTTP one, carries the id (NFR-013).
+  app.use(correlationMiddleware);
+
+  app.use(
+    helmet({
+      // The API serves JSON only; a CSP here would only confuse the browser
+      // about a document it never renders. The web app sets its own.
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: 'same-site' },
+    }),
+  );
+
+  app.use(cookieParser());
+
+  // SRS 8.2: strict CORS. An exact-origin allowlist, with credentials, because
+  // the session is a cookie. No wildcard — a wildcard and credentials cannot
+  // coexist, and silently dropping one of them is how CSRF holes appear.
+  app.enableCors({
+    origin: config.WEB_ORIGIN,
+    credentials: true,
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', CORRELATION_HEADER, 'Idempotency-Key'],
+    exposedHeaders: [CORRELATION_HEADER],
+    maxAge: 86_400,
+  });
+
+  // Express trusts the platform's proxy for `req.ip`, which the rate limiter
+  // and the audit trail both record.
+  app.set('trust proxy', 1);
+
+  // JSON only (SRS 6.6). The cap is well above any legitimate payload; file
+  // uploads go through multipart handling in 1.2, not through this parser.
+  app.useBodyParser('json', { limit: '1mb' });
+
+  app.enableShutdownHooks();
+
+  await app.listen(config.API_PORT, '0.0.0.0');
+
+  app
+    .get(Logger)
+    .log(
+      `ColdPrep API listening on ${config.API_ORIGIN} (${config.NODE_ENV}), ` +
+        `web origins: ${config.WEB_ORIGIN.join(', ')}`,
+    );
+}
+
+void bootstrap().catch((error: unknown) => {
+  // The logger may not exist yet, so this is the one place console is correct.
+  console.error('[api] failed to start:', error instanceof Error ? error.message : error);
+  process.exit(1);
+});

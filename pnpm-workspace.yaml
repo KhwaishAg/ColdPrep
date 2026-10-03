@@ -1,0 +1,37 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# Packages allowed to run install scripts. Everything here is a native binary
+# or a compiler we depend on directly; nothing else gets to run on install.
+allowBuilds:
+  '@prisma/client': true
+  '@prisma/engines': true
+  '@swc/core': true
+  '@tailwindcss/oxide': true
+  esbuild: true
+  msgpackr-extract: true
+  prisma: true
+  sharp: true
+  unrs-resolver: true
+
+# @swc/core 1.16.x validates the Windows DACL on its native-binding cache and
+# refuses to materialise the addon on a default user profile, which breaks the
+# vitest transform (the Nest builds use tsc and are unaffected). Pinned until
+# the check is relaxed upstream.
+overrides:
+  '@swc/core': 1.15.47
+
+minimumReleaseAgeExclude:
+  - '@turbo/darwin-64@2.11.7'
+  - '@turbo/darwin-arm64@2.11.7'
+  - '@turbo/linux-64@2.11.7'
+  - '@turbo/linux-arm64@2.11.7'
+  - '@turbo/windows-64@2.11.7'
+  - '@turbo/windows-arm64@2.11.7'
+  - eslint@10.12.0
+  - lucide-react@1.51.0
+  - nestjs-pino@5.3.1
+  - pino@10.4.0
+  - supertest@7.3.1
+  - turbo@2.11.7

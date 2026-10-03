@@ -1,0 +1,320 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/*
+ * ColdPrep design tokens.
+ *
+ * Every value in the two blocks below is fixed by UI 3 (light) and UI 4 (dark).
+ * Nothing in the app writes a hex value: components use the semantic tokens, so
+ * the palette has exactly one definition and dark mode is a re-definition
+ * rather than a set of overrides scattered through the components.
+ *
+ * UI 4 is explicit that dark mode is not an inversion. Light is a white
+ * workspace with pale blue surfaces and blue actions; dark is deep charcoal
+ * with violet and indigo. The two are different designs sharing a structure.
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* ---- surfaces and text (UI 3) ------------------------------------- */
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-3: #ffffff; /* light mode has no separate elevated surface */
+  --text: #0f172a;
+  --text-secondary: #64748b;
+  --text-muted: #94a3b8;
+  --border: #e2e8f0;
+  /* A second, fainter rule for dense tables and inset dividers. */
+  --border-subtle: #eef2f7;
+
+  /* ---- action colours ------------------------------------------------ */
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --accent: #38bdf8;
+  --tertiary: #7c3aed;
+  --accent-surface: #eff6ff;
+  --ai-surface: #f5f3ff;
+
+  /* ---- status (UI 3) -------------------------------------------------- */
+  --success: #16a34a;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+
+  /*
+   * Tone tokens. Every status in the product resolves to one of these, and
+   * UI 46 requires colour to travel with an icon and a label — the tone is
+   * only ever one of the three.
+   *
+   * Event tones are fixed by UI 23: PPT blue, OA purple, interview orange,
+   * task gray.
+   */
+  --tone-neutral: #64748b;
+  --tone-neutral-surface: #f1f5f9;
+  --tone-info: #2563eb;
+  --tone-info-surface: #eff6ff;
+  --tone-progress: #0284c7;
+  --tone-progress-surface: #f0f9ff;
+  --tone-success: #16a34a;
+  --tone-success-surface: #f0fdf4;
+  --tone-warning: #b45309;
+  --tone-warning-surface: #fffbeb;
+  --tone-danger: #dc2626;
+  --tone-danger-surface: #fef2f2;
+  --tone-ai: #7c3aed;
+  --tone-ai-surface: #f5f3ff;
+  --tone-ppt: #2563eb;
+  --tone-ppt-surface: #eff6ff;
+  --tone-assessment: #7c3aed;
+  --tone-assessment-surface: #f5f3ff;
+  --tone-interview: #c2410c;
+  --tone-interview-surface: #fff7ed;
+  --tone-offer: #15803d;
+  --tone-offer-surface: #f0fdf4;
+  --tone-task: #64748b;
+  --tone-task-surface: #f1f5f9;
+
+  /* ---- focus (UI 46, NFR-012) ---------------------------------------- */
+  --ring: #2563eb;
+
+  /*
+   * Shadows, restrained by UI 2 and UI 31. These are hairline lifts, not
+   * drop shadows: the card edge does the work and the shadow only separates
+   * an overlay from what is behind it.
+   */
+  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-md: 0 2px 8px -2px rgb(15 23 42 / 0.08), 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-lg: 0 12px 32px -8px rgb(15 23 42 / 0.14), 0 2px 8px -2px rgb(15 23 42 / 0.06);
+}
+
+:root.dark {
+  --bg: #0b0a13;
+  --surface: #11101c;
+  --surface-2: #171526;
+  --surface-3: #1d1a2b;
+  --text: #f8fafc;
+  --text-secondary: #a8a3b8;
+  --text-muted: #716c80;
+  --border: #28243a;
+  --border-subtle: #201d30;
+
+  --primary: #8b5cf6;
+  --primary-hover: #7c4ef0;
+  --primary-foreground: #0b0a13;
+  --accent: #a78bfa;
+  --tertiary: #6366f1;
+  --accent-surface: #1e1833;
+  --ai-surface: #1e1833;
+
+  --success: #22c55e;
+  --warning: #fbbf24;
+  --danger: #f87171;
+
+  /*
+   * Dark tones keep the same meaning with a lighter foreground and a dim
+   * surface, so a badge reads at 11 PM without glowing (UI 42).
+   */
+  --tone-neutral: #a8a3b8;
+  --tone-neutral-surface: #1d1a2b;
+  --tone-info: #a78bfa;
+  --tone-info-surface: #1e1833;
+  --tone-progress: #818cf8;
+  --tone-progress-surface: #1b1930;
+  --tone-success: #22c55e;
+  --tone-success-surface: #10231a;
+  --tone-warning: #fbbf24;
+  --tone-warning-surface: #241e12;
+  --tone-danger: #f87171;
+  --tone-danger-surface: #2a1518;
+  --tone-ai: #a78bfa;
+  --tone-ai-surface: #1e1833;
+  --tone-ppt: #818cf8;
+  --tone-ppt-surface: #1b1930;
+  --tone-assessment: #a78bfa;
+  --tone-assessment-surface: #1e1833;
+  --tone-interview: #fb923c;
+  --tone-interview-surface: #26190f;
+  --tone-offer: #22c55e;
+  --tone-offer-surface: #10231a;
+  --tone-task: #a8a3b8;
+  --tone-task-surface: #1d1a2b;
+
+  --ring: #a78bfa;
+
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+  --shadow-md: 0 2px 8px -2px rgb(0 0 0 / 0.5), 0 1px 2px 0 rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 16px 40px -12px rgb(0 0 0 / 0.65), 0 2px 8px -2px rgb(0 0 0 / 0.4);
+}
+
+/*
+ * `inline` is what makes dark mode work with one definition: the utilities
+ * compile to `var(--token)` rather than to the resolved colour, so redefining
+ * the variable under `.dark` is enough.
+ */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-text: var(--text);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-tertiary: var(--tertiary);
+  --color-accent-surface: var(--accent-surface);
+  --color-ai-surface: var(--ai-surface);
+
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+
+  --color-tone-neutral: var(--tone-neutral);
+  --color-tone-neutral-surface: var(--tone-neutral-surface);
+  --color-tone-info: var(--tone-info);
+  --color-tone-info-surface: var(--tone-info-surface);
+  --color-tone-progress: var(--tone-progress);
+  --color-tone-progress-surface: var(--tone-progress-surface);
+  --color-tone-success: var(--tone-success);
+  --color-tone-success-surface: var(--tone-success-surface);
+  --color-tone-warning: var(--tone-warning);
+  --color-tone-warning-surface: var(--tone-warning-surface);
+  --color-tone-danger: var(--tone-danger);
+  --color-tone-danger-surface: var(--tone-danger-surface);
+  --color-tone-ai: var(--tone-ai);
+  --color-tone-ai-surface: var(--tone-ai-surface);
+  --color-tone-ppt: var(--tone-ppt);
+  --color-tone-ppt-surface: var(--tone-ppt-surface);
+  --color-tone-assessment: var(--tone-assessment);
+  --color-tone-assessment-surface: var(--tone-assessment-surface);
+  --color-tone-interview: var(--tone-interview);
+  --color-tone-interview-surface: var(--tone-interview-surface);
+  --color-tone-offer: var(--tone-offer);
+  --color-tone-offer-surface: var(--tone-offer-surface);
+  --color-tone-task: var(--tone-task);
+  --color-tone-task-surface: var(--tone-task-surface);
+
+  --color-ring: var(--ring);
+
+  /* UI 5: Inter, with a system stack so the first paint is not blank. */
+  --font-sans:
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+
+  /* UI 31: 10–12px card radius. Nothing in the product is more rounded. */
+  --radius-card: 11px;
+  --radius-control: 8px;
+  --radius-chip: 6px;
+
+  /* The shell's fixed dimensions (UI 6). */
+  --spacing-sidebar: 240px;
+  --spacing-content: 1440px;
+  --spacing-bar: 56px;
+
+  /* UI 35: 150–250ms, and nothing bounces. */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --shadow-card: var(--shadow-sm);
+  --shadow-raised: var(--shadow-md);
+  --shadow-overlay: var(--shadow-lg);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    /* The shell scrolls its content column, not the document. */
+    @apply h-full;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply h-full bg-bg font-sans text-sm text-text antialiased;
+    /* UI 5: dense and readable. Inter's default tracking is slightly loose at
+       small sizes, so it is tightened a touch. */
+    letter-spacing: -0.006em;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+
+  /*
+   * UI 46 / NFR-012: a visible focus ring on everything reachable by keyboard.
+   * `:focus-visible` rather than `:focus`, so a mouse click does not ring.
+   */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+
+  /* Headings carry their weight from UI 5, never from a utility at the usage site. */
+  h1 {
+    @apply text-xl font-extrabold tracking-tight text-text;
+  }
+  h2 {
+    @apply text-base font-semibold text-text;
+  }
+  h3 {
+    @apply text-sm font-semibold text-text;
+  }
+
+  ::selection {
+    background-color: var(--accent-surface);
+    color: var(--text);
+  }
+
+  /* A thin scrollbar, so a dense table does not lose 15px to chrome. */
+  @supports (scrollbar-width: thin) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+  }
+}
+
+@layer utilities {
+  /*
+   * UI 5: dashboard numbers should be "large but elegant". Lining tabular
+   * figures stop a counter from shifting width as it changes, which is what
+   * makes a column of metrics look typeset rather than rendered.
+   */
+  .tabular {
+    font-variant-numeric: tabular-nums lining-nums;
+    letter-spacing: -0.02em;
+  }
+
+  /* The small uppercase label above a group or a metric. */
+  .eyebrow {
+    @apply text-[11px] font-medium text-text-muted uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  /*
+   * A 1px hairline that survives fractional device pixel ratios, used for the
+   * rules inside dense blocks where a border would double up.
+   */
+  .hairline {
+    box-shadow: inset 0 -1px 0 0 var(--border-subtle);
+  }
+
+  /* UI 35: everything that animates uses this, so timings cannot drift. */
+  .transition-ui {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: 180ms;
+    transition-timing-function: var(--ease-out-soft);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .transition-ui,
+    .transition-ui * {
+      transition-duration: 1ms !important;
+      animation-duration: 1ms !important;
+    }
+  }
+}
