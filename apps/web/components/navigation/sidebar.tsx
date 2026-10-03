@@ -7,8 +7,7 @@ import { cn } from '@/lib/utils';
 import { Icon } from '@/components/shared/icon';
 import { NAV_FOOTER, NAV_GROUPS, type NavItem, isActivePath } from './nav-config';
 import { BrandRow } from './brand';
-import { ThemeToggle } from './theme-toggle';
-import { UserAvatar } from '@/components/shared/company-avatar';
+import { AccountRow } from './account-row';
 
 /**
  * The sidebar (UI 7).
@@ -100,25 +99,5 @@ function SidebarLink({ item, active }: { item: NavItem; active: boolean }): Reac
 
       <span className="truncate">{item.label}</span>
     </Link>
-  );
-}
-
-/**
- * The account row at the very bottom.
- *
- * The real user arrives with authentication in step 1.1; until then this shows
- * the seeded demo account, which is what the API's development stand-in runs
- * as, so the two agree rather than the UI inventing a name.
- */
-function AccountRow(): React.ReactElement {
-  return (
-    <div className="flex h-14 items-center gap-2 border-t border-border px-3">
-      <UserAvatar name="Demo Student" />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-xs font-medium text-text">Demo Student</span>
-        <span className="truncate text-[11px] text-text-muted">Sample account</span>
-      </div>
-      <ThemeToggle />
-    </div>
   );
 }

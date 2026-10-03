@@ -59,13 +59,6 @@ describe('validateEnv', () => {
     expect(env.WEB_ORIGIN).toEqual(['http://localhost:3000', 'https://app.coldprep.dev']);
   });
 
-  it('leaves the development auth bypass off unless it is set explicitly', () => {
-    expect(validateEnv({ ...valid } as NodeJS.ProcessEnv).ALLOW_DEV_AUTH).toBe(false);
-    expect(
-      validateEnv({ ...valid, ALLOW_DEV_AUTH: 'true' } as NodeJS.ProcessEnv).ALLOW_DEV_AUTH,
-    ).toBe(true);
-  });
-
   it('rejects a port that is not a port', () => {
     for (const bad of ['0', '70000', 'abc']) {
       expect(() => validateEnv({ ...valid, API_PORT: bad } as NodeJS.ProcessEnv)).toThrow();

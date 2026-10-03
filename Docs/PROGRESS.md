@@ -6,7 +6,7 @@ What is built, step by step. Updated at the end of every step in
 | Phase | Step | Status | Completed |
 | --- | --- | --- | --- |
 | 0 | Foundation | **Done** | 2026-10-03 |
-| 1 | 1.1 Identity and security baseline | Not started | — |
+| 1 | 1.1 Identity and security baseline | **Done** | 2026-10-03 |
 | 1 | 1.2 Profile, AI layer and onboarding | Not started | — |
 | 1 | 1.3 Companies, opportunities and applications | Not started | — |
 | 1 | 1.4 Dashboard and global search | Not started | — |
@@ -154,3 +154,65 @@ land in the step named:
   `ALLOW_DEV_AUTH` and `DEV_AUTH_EMAIL` from the environment schema and
   `.env.example`, and apply `AuthenticatedGuard` globally with public routes
   opted out explicitly.
+
+---
+
+## Step 1.1 — Identity and security baseline
+
+Completed 3 October 2026.
+
+### Built
+
+**Authentication (FR-001)** — Better Auth on the API, behind one `AuthService`
+so the library stays replaceable (SRS §3.2 names a fallback). Sign up, sign in,
+sign out, email verification and password recovery. Sessions expire after seven
+days with a daily sliding refresh (SRS §8.2). Optional two-factor, handled
+inline on the sign-in screen rather than on a second page.
+
+**Authorisation (NFR-007)** — `AuthenticatedGuard` is registered globally, so
+every route requires a session unless it is marked `@Public()`. Protected by
+default: a new endpoint is covered the moment it exists. `AuthMiddleware`
+resolves the session on every request and leaves enforcement to the guard.
+
+**Security controls (SRS §8.2)** — CSRF through Better Auth's trusted-origin
+check on top of the strict CORS allowlist; per-route rate limiting on
+authentication; password changes revoke every other session; the audit trail
+records sign-ins and account creation, and the student can read their own.
+
+**Screens** — sign in (with the two-factor step), sign up, forgot password and
+reset password, all outside the app shell. Settings with all eight UI §30
+sections present; Profile, Security and Privacy work, and the rest name the step
+that builds them. The sidebar account row shows the real signed-in student and
+is where sign-out lives.
+
+**Route protection** — Next middleware redirects signed-out visitors to sign-in
+and remembers where they were going. It is a routing convenience only; every
+authorisation decision is still made on the API against the database.
+
+### Exit condition
+
+| Criterion | Result |
+| --- | --- |
+| §12.1: create an account, sign in, sign out, recover access | Pass — covered end to end by `e2e/auth.spec.ts`, and recovery verified manually through the emailed link |
+| A second user cannot read or change the first user's data, proven by an automated test | Pass — `apps/api/test/authorization.spec.ts`, 11 assertions against a real database and real session cookies |
+
+### Verified beyond the exit condition
+
+- A second user gets 404, not 403, on another user's record — and the message is
+  byte-identical to a genuine miss, so the response does not confirm the row
+  exists.
+- A forged session cookie is refused.
+- Sign-out is immediate: the cookie stops working on the next request.
+- Rate limiting returns 429 after the configured attempts.
+- The wrong-password message does not reveal whether the email is registered.
+- 93 end-to-end tests across three viewports; 71 unit and integration tests.
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| Verification and reset emails are logged, not sent | FR-001 | **4.1**, with the mail adapter |
+| Two-factor can be verified at sign-in but not yet enrolled from Settings | SRS §8.2 | **6.1**, with the security review |
+| Per-account lockout (the per-IP limits are deliberately loose — see D-013) | SRS §8.1 | **6.1** |
+| Sign-up goes straight to the dashboard | UI §44 | **1.2**, four-step onboarding |
+| Settings → Profile covers the account, not the placement profile | FR-002 | **1.2** |

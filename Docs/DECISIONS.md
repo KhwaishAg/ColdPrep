@@ -220,3 +220,66 @@ accent colour (UI §23 fixes the event colours), dot-only status indicators
 border (UI §31 specifies 1px), a display font (UI §5 specifies Inter), removing
 the sidebar group labels (UI §7 lists them), and illustrated empty states (UI §2
 rules out unnecessary illustrations).
+
+---
+
+## D-012 — The session cookie cache is off
+
+**Step 1.1** · SRS §8.2.
+
+Better Auth can keep a signed copy of the session in the cookie, saving a query
+per request. It was enabled, and the authorisation test caught what that means:
+the copy stays valid for its whole lifetime, so a cookie captured from a shared
+lab machine keeps working for minutes after the student signs out.
+
+**Decided:** off. Signing out has to mean signed out *now*, and a placement tool
+is used on exactly the kind of shared college machine where that matters. The
+cost is one indexed lookup per request, well inside NFR-001.
+
+---
+
+## D-013 — Authentication rate limits are tuned for a campus, not an attacker
+
+**Step 1.1** · SRS §8.2 asks for rate limiting on authentication.
+
+The first limits were the conventional ones: five sign-ins a minute, five
+sign-ups an hour. The end-to-end suite started returning 429, which surfaced the
+real problem — **these limits are per IP, and a college campus sits behind one
+NAT.** Hundreds of students share an address. Five sign-ups an hour would lock
+out a whole college during placement season, which is both worse than the attack
+it prevents and far more likely to happen.
+
+**Decided:** limits set to stop runaway automation rather than targeted
+guessing — 30 sign-ins a minute, 30 sign-ups an hour, 15 password resets an hour.
+
+**The gap this leaves** is credential guessing against one account, which a
+per-IP limit was never the right control for anyway. The right control is
+per-account throttling and lockout, which is a different mechanism; it belongs
+with the threat review in step 6.1, and the `TwoFactor` table already carries
+`failedVerificationCount` and `lockedUntil` for it. Recorded as an open item.
+
+---
+
+## D-014 — The Next middleware is routing, not authorisation
+
+**Step 1.1** · NFR-007.
+
+`apps/web/middleware.ts` redirects signed-out visitors to the sign-in screen. It
+checks only that a session *cookie exists* — it does not validate it, and it is
+not a security boundary. Every authorisation decision is made on the API,
+against the database, on every request.
+
+It is worth having anyway: without it the app shell renders, fires its data
+requests, takes a 401 and bounces — which looks broken even though it is
+correct. The worst a forged cookie buys is seeing an empty shell whose every
+request fails.
+
+---
+
+## D-015 — `consistent-type-imports` stays off, and here is the second reason
+
+**Step 1.1** · Follows D-006.
+
+The same rule that broke dependency injection in Phase 0 would have broken it
+again here: `AuthService`, `AuditService` and `PrismaService` are all injected by
+constructor type. The rule remains off for `apps/api` and `apps/worker`.

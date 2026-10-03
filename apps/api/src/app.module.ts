@@ -1,4 +1,4 @@
-import { Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -6,12 +6,11 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { AppConfigModule } from './config/config.module';
 import { LoggingModule } from './common/logging/logging.module';
 import { PrismaModule } from './prisma/prisma.module';
-import { PrismaService } from './prisma/prisma.service';
 import { CommonModule } from './common/common.module';
 import { JobsModule } from './jobs/jobs.module';
 import { HealthModule } from './health/health.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
-import { createDevAuthMiddleware } from './common/dev-auth.middleware';
+import { AuthenticatedGuard } from './common/decorators/current-user';
 
 // One module per domain (SRS 3.4). They are empty until the step that builds
 // them, but they are wired now so a step adds a service rather than restructures
@@ -65,14 +64,15 @@ import { AnalyticsModule } from './analytics/analytics.module';
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    /*
+     * NFR-007: every route requires a session unless it says otherwise with
+     * `@Public()`. Protected by default, so a new endpoint is covered the
+     * moment it exists rather than when someone remembers to guard it.
+     *
+     * Ordering matters: the throttler runs first, so an unauthenticated flood
+     * is rate-limited before it reaches session resolution.
+     */
+    { provide: APP_GUARD, useClass: AuthenticatedGuard },
   ],
 })
-export class AppModule implements NestModule {
-  constructor(private readonly prisma: PrismaService) {}
-
-  configure(consumer: MiddlewareConsumer): void {
-    // Development-only stand-in until step 1.1. It checks NODE_ENV and an
-    // explicit opt-in flag itself, and does nothing without both.
-    consumer.apply(createDevAuthMiddleware(this.prisma)).forRoutes('*');
-  }
-}
+export class AppModule {}

@@ -32,3 +32,11 @@ pnpm-debug.log*
 .idea/
 
 docker/volumes/
+
+# Playwright session state, created per run.
+apps/web/e2e/.auth/
+
+# tsc output that lands beside the integration tests if a config slips.
+apps/api/test/*.js
+apps/api/test/*.d.ts
+apps/api/test/*.map

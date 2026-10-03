@@ -7,6 +7,7 @@ import { Bell, CalendarClock, ChevronRight, Menu, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Kbd } from '@/components/ui/badge';
 import { UserAvatar } from '@/components/shared/company-avatar';
+import { useSession } from '@/lib/auth-client';
 import { Skeleton } from '@/components/shared/skeleton';
 import { navItemForPath } from '@/components/navigation/nav-config';
 import { useShortcutLabel } from '@/lib/client-only';
@@ -39,6 +40,7 @@ export function ContextBar({
 }: ContextBarProps): React.ReactElement {
   const pathname = usePathname();
   const current = navItemForPath(pathname);
+  const { data: session } = useSession();
   const shortcut = useShortcutLabel();
 
   return (
@@ -104,9 +106,11 @@ export function ContextBar({
           <Bell className="size-4" aria-hidden />
         </button>
 
-        <div className="lg:hidden">
-          <UserAvatar name="Demo Student" />
-        </div>
+        {/* Below lg the sidebar is hidden, so this is the only place the
+            signed-in student appears. */}
+        <Link href="/settings" className="lg:hidden" aria-label="Your account">
+          <UserAvatar name={session?.user?.name ?? ''} imageUrl={session?.user?.image} />
+        </Link>
       </div>
     </header>
   );

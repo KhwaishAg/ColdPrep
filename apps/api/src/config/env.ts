@@ -66,13 +66,6 @@ export const envSchema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().min(1),
   S3_FORCE_PATH_STYLE: booleanish.default(true),
 
-  /**
-   * Development-only authentication bypass, used until step 1.1 builds real
-   * sessions. Defaults to false and is ignored outside NODE_ENV=development.
-   */
-  ALLOW_DEV_AUTH: booleanish.default(false),
-  DEV_AUTH_EMAIL: z.string().default('demo@coldprep.app'),
-
   // ---- optional until the step that needs them -----------------------------
   LLM_PROVIDER: z.string().default('anthropic'),
   LLM_API_KEY: z.string().default(''),

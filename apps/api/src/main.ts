@@ -4,6 +4,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Logger } from 'nestjs-pino';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import { json } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
 import { env } from './config/config.module';
 import { correlationMiddleware } from './common/logging/logging.module';
@@ -20,6 +22,9 @@ async function bootstrap(): Promise<void> {
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
+    // Body parsing is registered by hand below, because the auth handler
+    // needs the raw stream.
+    bodyParser: false,
   });
 
   app.useLogger(app.get(Logger));
@@ -55,9 +60,24 @@ async function bootstrap(): Promise<void> {
   // and the audit trail both record.
   app.set('trust proxy', 1);
 
-  // JSON only (SRS 6.6). The cap is well above any legitimate payload; file
-  // uploads go through multipart handling in 1.2, not through this parser.
-  app.useBodyParser('json', { limit: '1mb' });
+  /*
+   * JSON only (SRS §6.6), and deliberately not applied to `/auth`.
+   *
+   * Better Auth reads the request body itself from the raw stream. If Express
+   * has already consumed it, every sign-in hangs waiting for a body that has
+   * gone — so the parser skips those routes and they are parsed downstream.
+   *
+   * The 1 MB cap is well above any legitimate payload; file uploads get
+   * multipart handling in step 1.2, not this parser.
+   */
+  const parseJson = json({ limit: '1mb' });
+  app.use((request: Request, response: Response, next: NextFunction) => {
+    if (request.path.startsWith('/auth')) {
+      next();
+      return;
+    }
+    parseJson(request, response, next);
+  });
 
   app.enableShutdownHooks();
 

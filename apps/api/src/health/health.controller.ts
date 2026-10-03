@@ -1,5 +1,6 @@
 import { Controller, Get, HttpCode } from '@nestjs/common';
 import type { Health } from '@coldprep/shared';
+import { Public } from '../common/decorators/public';
 import { PrismaService } from '../prisma/prisma.service';
 import { JobsService } from '../jobs/jobs.service';
 
@@ -20,12 +21,14 @@ export class HealthController {
     private readonly jobs: JobsService,
   ) {}
 
+  @Public()
   @Get('live')
   @HttpCode(200)
   live(): { status: 'ok' } {
     return { status: 'ok' };
   }
 
+  @Public()
   @Get()
   async readiness(): Promise<Health> {
     const checks: Health['checks'] = [];

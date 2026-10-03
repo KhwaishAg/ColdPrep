@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { STORAGE_STATE } from './e2e/storage-state';
 
 /**
  * UI 34 and UI 48 both have to hold at more than one width, so the suite runs
@@ -29,12 +30,18 @@ export default defineConfig({
    * step 6.3.
    */
   projects: [
-    // Widths are chosen to land inside each band the shell defines, not from a
-    // device name: a "tablet" preset is often 1100px+, which is the desktop
-    // layout, and would quietly test the wrong thing.
+    // Signs an account up once and saves the session for everything else.
+    { name: 'setup', testMatch: /auth\.setup\.ts/ },
+
     {
       name: 'desktop', // lg and up: sidebar always visible
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+        storageState: STORAGE_STATE,
+      },
+      dependencies: ['setup'],
+      testIgnore: /auth\.spec\.ts/,
     },
     {
       name: 'tablet', // md: sidebar collapses, no bottom bar
@@ -43,9 +50,24 @@ export default defineConfig({
         viewport: { width: 834, height: 1112 },
         hasTouch: true,
         isMobile: false,
+        storageState: STORAGE_STATE,
       },
+      dependencies: ['setup'],
+      testIgnore: /auth\.spec\.ts/,
     },
-    { name: 'mobile', use: { ...devices['Pixel 7'] } }, // below md: bottom bar
+    {
+      name: 'mobile', // below md: bottom bar
+      use: { ...devices['Pixel 7'], storageState: STORAGE_STATE },
+      dependencies: ['setup'],
+      testIgnore: /auth\.spec\.ts/,
+    },
+
+    // The signed-out screens, which must run without a session.
+    {
+      name: 'anonymous',
+      testMatch: /auth\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
   ],
 
   webServer: {

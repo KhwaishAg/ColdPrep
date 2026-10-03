@@ -1,20 +1,28 @@
-import { Module } from '@nestjs/common';
+import { Global, Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common';
+import { AuthService } from './auth.service';
+import { AuthController } from './auth.controller';
+import { AuthMiddleware } from './auth.middleware';
+import { SessionController } from './session.controller';
 
 /**
- * Identity domain (SRS 3.4).
+ * Identity domain (SRS §3.4).
  *
- * Entities: User, Session, ConnectedAccount
+ * Entities: User, Session, ConnectedAccount.
  *
- * Authentication, sessions and provider connections. Built in 1.1 (auth) and 2.2 (connections).
+ * Authentication, sessions and the audit trail around them (FR-001, SRS §8.2).
+ * Provider connections join in step 2.2.
  *
- * NFR-014: domain logic lives here; every call to an outside service goes
- * through a port in `adapters/`, so a provider can be replaced without the
- * domain noticing.
+ * Global because `AuthService` is what the session middleware runs on, and
+ * that middleware applies to every route.
  */
+@Global()
 @Module({
-  imports: [],
-  controllers: [],
-  providers: [],
-  exports: [],
+  controllers: [AuthController, SessionController],
+  providers: [AuthService],
+  exports: [AuthService],
 })
-export class IdentityModule {}
+export class IdentityModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(AuthMiddleware).forRoutes('*');
+  }
+}

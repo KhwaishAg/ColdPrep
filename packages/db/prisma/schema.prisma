@@ -161,6 +161,13 @@ model TwoFactor {
   id          String   @id @default(cuid())
   secret      String
   backupCodes String
+  /// Set once the student has confirmed a code, so a half-finished enrolment
+  /// never locks them out of their own account.
+  verified    Boolean  @default(false)
+  /// Throttles code guessing: SRS 8.2 asks for rate limiting on authentication,
+  /// and a six-digit code is worth brute forcing without it.
+  failedVerificationCount Int @default(0)
+  lockedUntil DateTime?
   createdAt   DateTime @default(now())
 
   userId String

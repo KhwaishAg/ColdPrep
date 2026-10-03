@@ -5,16 +5,17 @@ import {
   UnauthorizedException,
   createParamDecorator,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { setCurrentUserId } from '../logging/correlation';
+import { IS_PUBLIC_KEY } from './public';
 
 /**
- * The authenticated user, as attached to the request by the auth layer.
+ * The authenticated user, attached to the request by `AuthMiddleware`.
  *
- * Phase 0 defines the contract; step 1.1 supplies the session provider that
- * fills it. Nothing reads `req.user` directly — everything goes through
- * `@CurrentUser()` and `AuthenticatedGuard`, so when 1.1 lands there is one
- * place to change.
+ * Nothing reads `req.user` directly — everything goes through `@CurrentUser()`
+ * and `AuthenticatedGuard`, so there is one place that decides what counts as
+ * signed in.
  */
 export interface AuthenticatedUser {
   readonly id: string;
@@ -51,17 +52,29 @@ export const CurrentUserId = createParamDecorator(
 );
 
 /**
- * Requires a signed-in user. Applied globally in 1.1, with public routes opted
- * out explicitly, so a new endpoint is protected by default rather than by
- * remembering to protect it.
+ * Requires a signed-in user.
+ *
+ * Registered globally in `app.module.ts`, with public routes opting out via
+ * `@Public()`. Protected-by-default is the point: a new endpoint is covered
+ * the moment it exists, rather than when someone remembers to guard it
+ * (NFR-007).
  */
 @Injectable()
 export class AuthenticatedGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+
   canActivate(context: ExecutionContext): boolean {
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (isPublic) return true;
+
     const request = context.switchToHttp().getRequest<RequestWithUser>();
     if (!request.user) {
       throw new UnauthorizedException('Sign in to continue.');
     }
+
     // Puts the user id on every log line for the rest of the request (NFR-013).
     setCurrentUserId(request.user.id);
     return true;
