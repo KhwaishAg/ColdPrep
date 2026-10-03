@@ -7,3 +7,6 @@ export * from './schemas/resume';
 export * from './stages';
 export * from './schemas/crm';
 export * from './funnel';
+export * from './eligibility';
+export * from './campus';
+export * from './schemas/campus';

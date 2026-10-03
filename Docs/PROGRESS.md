@@ -10,7 +10,7 @@ What is built, step by step. Updated at the end of every step in
 | 1 | 1.2 Profile, AI layer and onboarding | **Done**, verified against a live model | 2026-10-03 |
 | 1 | 1.3 Companies, opportunities and applications | **Done** (UI gaps listed below) | 2026-10-03 |
 | 1 | 1.4 Dashboard and global search | **Done** | 2026-10-04 |
-| 2 | 2.1 On-campus | Not started | — |
+| 2 | 2.1 On-campus | **Done** | 2026-10-04 |
 | 2 | 2.2 Calendar, reminders and integrations | Not started | — |
 | 2 | 2.3 Tasks, Kanban and Today | Not started | — |
 | 2 | 2.4 Analytics | Not started | — |
@@ -431,3 +431,94 @@ SRS Phase 1: *the student can track a complete manual placement pipeline.* Met.
 - Readiness is deliberately modest: an even blend of applications in play and
   applications that reached an assessment, each capped at a stated target. The
   tooltip shows the breakdown. See D-024.
+
+
+---
+
+## Step 2.1 — On-campus
+
+Completed 4 October 2026.
+
+### Built
+
+**Drives (FR-010)** — a campus drive is the campus view of an opportunity: creating
+one also creates (or reuses, by domain then name) the company, the opportunity, an
+`ON_CAMPUS` application with its `CREATED` event, and the default process (PPT,
+Online assessment, Technical interview, HR interview). Date, compensation, bond,
+place, registration window, placement-cell reference and the pasted notice are kept;
+the notice is stored as text and never acted on. Stages can be added and removed.
+
+**Eligibility (FR-011)** — rules are data (`EligibilityRule`): minimum CGPA (scale
+aware), allowed branches, graduation year, active and total backlogs, no existing
+offer, plus two the profile cannot answer (gender-specific, custom). Evaluated by a
+pure function in `@coldprep/shared`, live on every read, naming the failed rule with
+what was expected and what the student has. A snapshot is stored when the rules
+change or the student re-checks (`EligibilityCheck`).
+
+**Events (FR-012)** — PPT, OA, group discussion, technical, HR, managerial, result,
+documents; date, time, place or meeting link, instructions. Each also writes a
+`CalendarEvent`, so it reaches the dashboard's Upcoming list, and an
+`EVENT_SCHEDULED` entry on the application's timeline.
+
+**Registration, attendance, results (FR-013)** — registering moves the application
+to Applied; attending an event moves it to that event's stage; a stage result
+(cleared, not cleared, waitlisted, skipped) is recorded per stage; "not cleared"
+rejects the application. The offer, rejection and withdrawal are recorded through the
+shared application endpoint, so the funnel and timeline agree.
+
+**Counts (FR-014)** — opportunities, OAs received, attempted and cleared, interviews
+and offers, derived from stage results, events and the application's event history.
+
+**Corrections (FR-015)** — changing a recorded result needs confirmation, is stored
+as a new event pointing at the one it replaces, and an application rejected by a
+result that is then corrected is restored to the stage it had reached. The history on
+the drive page shows both, the old one marked as replaced.
+
+**Screens** — On-Campus (UI §15): summary strip, Upcoming / All drives table with
+eligibility, date, stage and status, and Add drive. Drive detail (UI §16): process
+stepper, final-result controls, events, eligibility with per-rule reasoning and a
+"I meet this" tick for rules only the student can answer, registration, details,
+history. Add and edit drive, event, rule, stage and result dialogs.
+
+**API** — `GET /campus/summary`, `GET/POST /campus/drives`, `GET/PATCH/DELETE
+/campus/drives/:id`, `POST /campus/drives/:id/{eligibility,rules,stages,events}`,
+`PATCH/DELETE /campus/rules/:id`, `POST /campus/rules/:id/confirm`,
+`PATCH/DELETE /campus/stages/:id`, `POST /campus/stages/:id/outcome`,
+`PATCH/DELETE /campus/events/:id`.
+
+**Seed** — eight demo drives covering every state: eligible, not eligible (CGPA
+8.75 against the demo student's 8.42), needs-your-check, mid-process, offer and
+rejected. The 1.4 dashboard events for Epsilon (already at the offer) and ZS (already
+rejected) described rounds that cannot still be ahead of them, so they now belong to
+Infosys and Accenture, whose drives really are at those rounds.
+
+### Exit condition (SRS §12.2, "a real campus season can be managed end to end")
+
+| Criterion | Result |
+| --- | --- |
+| A drive can be created with eligibility rules and event dates | Pass — `test/campus.spec.ts`, `e2e/on-campus.spec.ts` |
+| A student meeting the rules is marked eligible; failing one, the failed rule is named | Pass — unit tests for every rule type, API test, and the table shows "Not eligible: Minimum CGPA 9" |
+| Adding an OA event updates the upcoming list and the application timeline | Pass — the event appears in `/calendar/events/upcoming`, on the dashboard, and as an `EVENT_SCHEDULED` entry |
+| Changing from OA to interview does not delete the OA history | Pass — history keeps the OA result after the interview is attended |
+| Corrections preserve history | Pass — reject then restore leaves three entries, the earlier ones marked replaced |
+| Counts reconcile with the underlying records | Pass — OA received / attempted / cleared, interviews and offers asserted step by step in the API test |
+| A second student cannot see or change a drive, rule, stage or event | Pass — ten foreign-id probes return the same 404 as a missing id |
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| **Add to calendar** is disabled: events are in ColdPrep's own calendar and on the dashboard, but are not yet mirrored to Google or Outlook | FR-044 | 2.2 |
+| The **preparation bars** and **checklist** on drive detail say what they will hold; nothing real feeds them yet | UI §16 | 5.1 |
+| Stage **rename** has an endpoint but no UI | FR-010 | with 2.2 polish or on request |
+| Drive-level attendance and per-event attendance are separate fields; the drive-level one is only a record | FR-013 | revisit in 2.4 |
+| No import of a placement notice into rules (it is stored as text; the student enters the rules) | FR-010 | later, if wanted: it would be an AI extraction behind the existing guardrails |
+| Eligibility reads the profile's single CGPA, branch, batch and backlog counts; policies like dream/tier offers are a custom rule the student ticks | FR-011 | by design |
+
+### Notes
+
+- On a phone, Playwright cannot reliably click inside the tall add-drive dialog under
+  emulation, so that spec dispatches one click and submits with Enter. Checked by hand
+  with a hit-test: the controls are reachable.
+- Rules and results are stored on `CampusProcessStage` and `EligibilityRule`; no new
+  tables or migrations were needed.

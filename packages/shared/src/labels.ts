@@ -1,6 +1,7 @@
 import type {
   ApplicationChannel,
   ApplicationStage,
+  AttendanceStatus,
   CalendarEventCategory,
   CampusEventType,
   ConfidenceLevel,
@@ -204,4 +205,22 @@ export const TARGET_ROLE_LABELS: Readonly<Record<TargetRoleCategory, string>> = 
   QUANT: 'Quant',
   CONSULTING: 'Consulting',
   OTHER: 'Other',
+};
+
+export const ATTENDANCE_LABELS: Readonly<Record<AttendanceStatus, StatusDescriptor>> = {
+  NOT_APPLICABLE: { label: 'Not applicable', icon: 'Minus', tone: 'neutral' },
+  REGISTERED: { label: 'Registered', icon: 'ClipboardCheck', tone: 'info' },
+  ATTENDED: { label: 'Attended', icon: 'CheckCircle2', tone: 'success' },
+  MISSED: { label: 'Missed', icon: 'XCircle', tone: 'danger' },
+  EXCUSED: { label: 'Excused', icon: 'MinusCircle', tone: 'neutral' },
+};
+
+/** FR-011. How an eligibility verdict is shown: icon and words, never colour alone (UI 46). */
+export const ELIGIBILITY_VERDICT_LABELS: Readonly<
+  Record<'ELIGIBLE' | 'NOT_ELIGIBLE' | 'NEEDS_CHECK' | 'NO_RULES', StatusDescriptor>
+> = {
+  ELIGIBLE: { label: 'Eligible', icon: 'CheckCircle2', tone: 'success' },
+  NOT_ELIGIBLE: { label: 'Not eligible', icon: 'XCircle', tone: 'danger' },
+  NEEDS_CHECK: { label: 'Needs your check', icon: 'HelpCircle', tone: 'warning' },
+  NO_RULES: { label: 'No rules set', icon: 'Minus', tone: 'neutral' },
 };

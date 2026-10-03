@@ -469,3 +469,84 @@ which loaded from a separate request and showed stale numbers. Rather than make
 every call site remember every dependent section, a write dispatches
 `coldprep:changed` and `useApiResource` reloads on it. It costs an extra request
 or two; showing numbers that disagree with each other costs more.
+
+
+---
+
+## D-028 — What the FR-014 counts mean
+
+**Step 2.1** · FR-014.
+
+"OAs received, attempted, cleared, interviews, offers" is not self-defining. Counts
+are per drive, not per round:
+
+- **OA received** — an OA is scheduled, or its stage has a result.
+- **OA attempted** — it was attended, or its stage has a result. A missed OA is received, not attempted.
+- **OA cleared** — its stage is marked cleared.
+- **Interviews** — an interview is scheduled or decided, or the application reached an interview stage.
+- **Offers** — the application reached the offer stage and the offer is still in force, taken from events the same way as the dashboard funnel (D-025), so a corrected-away offer does not count.
+
+A default stage that is merely pending counts for nothing, so adding a drive does not
+inflate "OAs received".
+
+---
+
+## D-029 — Eligibility is live, and unanswerable rules never pass
+
+**Step 2.1** · FR-011.
+
+Eligibility is evaluated against the current profile on every read, so it cannot be
+stale. A snapshot (`EligibilityCheck`) is stored when the rules change or the student
+re-checks. A rule the profile cannot answer — gender-specific, custom, or a profile
+field left empty — is **Needs your check**, never a pass; the student ticks "I meet
+this" for the first two, and the verdict is "Eligible" only once nothing is
+outstanding. A failed rule outranks one that merely needs checking. A drive with no
+rules says "No rules set" rather than "Eligible". Chosen over ignoring such rules,
+which would quietly err in the dangerous direction.
+
+---
+
+## D-030 — Branches match by canonical name, not substring
+
+**Step 2.1** · FR-011.
+
+"CSE", "Computer Science" and "Computer Science and Engineering" are the same
+branch to a student and different strings to a computer. Matching uses a small alias
+table for the common engineering branches and otherwise compares the normalised
+text. Substring matching was rejected: "IT" would match words that merely contain it.
+
+---
+
+## D-031 — A campus result moves the application only through the one writer
+
+**Step 2.1** · NFR-015, FR-015.
+
+Registering, attending an event, and recording a stage result move the application's
+stage only by calling `ApplicationService.changeStage`, so there is one place that
+writes stage history. They only move it **forward** (or reject it): a campus event can
+never quietly rewind a pipeline. Changing a result already recorded is a confirmed
+correction; the new event points at the one it replaces, and an application rejected
+by a result that is then corrected is put back at the stage the student had actually
+reached, derived from events still in force. The result and the stage change are two
+transactions, not one; if the second fails the result is still recorded and the
+counts, which read from results, stay right.
+
+---
+
+## D-032 — Preparation bars say what they will hold
+
+**Step 2.1** · UI §16, UI §43.
+
+UI §16 shows DSA, SQL, OOP and project bars; BUILD_PHASES says the bars show real data
+from 5.1. Until then the panels state that preparation is not tracked yet rather than
+drawing invented bars. Confirmed with the student before building.
+
+---
+
+## D-033 — Edits can clear a field
+
+**Step 2.1.**
+
+The create-side helpers turn an empty string into "not provided". On an edit that reads
+as "unchanged", so a location or drive date could never be removed. The update schemas
+keep the empty string, which the service stores as null.

@@ -21,6 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config as loadEnv } from 'dotenv';
 import { PrismaClient } from '../generated/prisma';
+import { describeRule } from '@coldprep/shared';
 import { createPgAdapter } from '../src/index';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -848,13 +849,6 @@ async function main(): Promise<void> {
     category: 'PPT' | 'ONLINE_ASSESSMENT' | 'INTERVIEW';
     inHours: number;
   }[] = [
-    {
-      domain: 'epsilon.com',
-      title: 'Online assessment',
-      category: 'ONLINE_ASSESSMENT',
-      inHours: 5,
-    },
-    { domain: 'zs.com', title: 'Technical interview', category: 'INTERVIEW', inHours: 28 },
     { domain: 'amazon.com', title: 'Technical interview', category: 'INTERVIEW', inHours: 50 },
     { domain: 'microsoft.com', title: 'Pre-placement talk', category: 'PPT', inHours: 100 },
   ];
@@ -917,6 +911,432 @@ async function main(): Promise<void> {
     seededTasks += 1;
   }
   console.log(`  ${seededEvents} demo events, ${seededTasks} demo tasks`);
+
+  // --- step 2.1: campus drives ------------------------------------------------
+  // Drives for the companies already visiting in the demo season, plus four new
+  // ones, so the table shows every state: eligible, not eligible (naming the rule
+  // that failed), needs-your-check, a drive mid-process and one that ended in an
+  // offer. Rules and stage results are consistent with each application's own
+  // timeline, which is what the funnel counts from.
+  type SeedOutcome = 'PENDING' | 'CLEARED' | 'NOT_CLEARED';
+  type SeedRule =
+    | { type: 'MIN_CGPA'; min: number }
+    | { type: 'ALLOWED_BRANCHES'; branches: string[] }
+    | { type: 'GRADUATION_YEAR'; years: number[] }
+    | { type: 'MAX_ACTIVE_BACKLOGS'; max: number }
+    | { type: 'CUSTOM'; description: string };
+  interface DriveSeed {
+    domain: string;
+    role: string;
+    /** Set for the companies that are new to the demo; existing ones already have a role. */
+    create?: {
+      name: string;
+      industry: string;
+      headquarters: string;
+      stage: 'DISCOVERED' | 'APPLIED' | 'OA_PPT';
+      type: 'FULL_TIME' | 'INTERNSHIP_PLUS_PPO';
+      ctcText: string;
+    };
+    driveDaysFromNow: number;
+    registered: boolean;
+    rules: SeedRule[];
+    stages: [SeedOutcome, SeedOutcome, SeedOutcome, SeedOutcome];
+    events: {
+      title: string;
+      type: 'PPT' | 'ONLINE_ASSESSMENT' | 'TECHNICAL_INTERVIEW' | 'HR_INTERVIEW';
+      inHours: number;
+      attended?: boolean;
+      /** The dashboard's existing calendar row for this event, if there is one. */
+      calendarTitle?: string;
+    }[];
+  }
+
+  const nextGradYear = new Date().getFullYear() + 1;
+  const commonRules: SeedRule[] = [
+    { type: 'ALLOWED_BRANCHES', branches: ['CSE', 'IT', 'ECE'] },
+    { type: 'GRADUATION_YEAR', years: [nextGradYear] },
+    { type: 'MAX_ACTIVE_BACKLOGS', max: 0 },
+  ];
+
+  const driveSeeds: DriveSeed[] = [
+    {
+      domain: 'amazon.com',
+      role: 'Software Development Engineer Intern',
+      driveDaysFromNow: -21,
+      registered: true,
+      rules: [{ type: 'MIN_CGPA', min: 7.5 }, ...commonRules],
+      stages: ['CLEARED', 'CLEARED', 'PENDING', 'PENDING'],
+      events: [
+        { title: 'Pre-placement talk', type: 'PPT', inHours: -21 * 24, attended: true },
+        {
+          title: 'Online assessment',
+          type: 'ONLINE_ASSESSMENT',
+          inHours: -14 * 24,
+          attended: true,
+        },
+        {
+          title: 'Technical interview',
+          type: 'TECHNICAL_INTERVIEW',
+          inHours: 50,
+          calendarTitle: 'Technical interview',
+        },
+      ],
+    },
+    {
+      domain: 'microsoft.com',
+      role: 'Software Engineer (Campus)',
+      driveDaysFromNow: 4,
+      registered: true,
+      rules: [{ type: 'MIN_CGPA', min: 8 }, ...commonRules],
+      stages: ['PENDING', 'PENDING', 'PENDING', 'PENDING'],
+      events: [
+        {
+          title: 'Pre-placement talk',
+          type: 'PPT',
+          inHours: 100,
+          calendarTitle: 'Pre-placement talk',
+        },
+      ],
+    },
+    {
+      domain: 'epsilon.com',
+      role: 'Associate Software Engineer',
+      driveDaysFromNow: -30,
+      registered: true,
+      rules: [{ type: 'MIN_CGPA', min: 7 }, ...commonRules],
+      stages: ['CLEARED', 'CLEARED', 'CLEARED', 'CLEARED'],
+      events: [
+        { title: 'Pre-placement talk', type: 'PPT', inHours: -30 * 24, attended: true },
+        {
+          title: 'Online assessment',
+          type: 'ONLINE_ASSESSMENT',
+          inHours: -26 * 24,
+          attended: true,
+        },
+        {
+          title: 'Technical interview',
+          type: 'TECHNICAL_INTERVIEW',
+          inHours: -22 * 24,
+          attended: true,
+        },
+        { title: 'HR interview', type: 'HR_INTERVIEW', inHours: -20 * 24, attended: true },
+      ],
+    },
+    {
+      domain: 'zs.com',
+      role: 'Decision Analytics Associate',
+      driveDaysFromNow: -18,
+      registered: true,
+      rules: [{ type: 'MIN_CGPA', min: 7.5 }, ...commonRules],
+      stages: ['CLEARED', 'CLEARED', 'NOT_CLEARED', 'PENDING'],
+      events: [
+        { title: 'Pre-placement talk', type: 'PPT', inHours: -18 * 24, attended: true },
+        {
+          title: 'Online assessment',
+          type: 'ONLINE_ASSESSMENT',
+          inHours: -15 * 24,
+          attended: true,
+        },
+        {
+          title: 'Technical interview',
+          type: 'TECHNICAL_INTERVIEW',
+          inHours: -12 * 24,
+          attended: true,
+        },
+      ],
+    },
+    {
+      domain: 'infosys.com',
+      role: 'Systems Engineer',
+      create: {
+        name: 'Infosys',
+        industry: 'IT services',
+        headquarters: 'Bengaluru, India',
+        stage: 'APPLIED',
+        type: 'FULL_TIME',
+        ctcText: 'INR 6.5 LPA',
+      },
+      driveDaysFromNow: 0,
+      registered: true,
+      rules: [
+        { type: 'MIN_CGPA', min: 6.5 },
+        { type: 'MAX_ACTIVE_BACKLOGS', max: 0 },
+      ],
+      stages: ['PENDING', 'PENDING', 'PENDING', 'PENDING'],
+      events: [
+        {
+          title: 'Online assessment',
+          type: 'ONLINE_ASSESSMENT',
+          inHours: 5,
+        },
+      ],
+    },
+    {
+      domain: 'accenture.com',
+      role: 'Advanced Application Engineer',
+      create: {
+        name: 'Accenture',
+        industry: 'Consulting & technology',
+        headquarters: 'Dublin, Ireland',
+        stage: 'OA_PPT',
+        type: 'FULL_TIME',
+        ctcText: 'INR 4.6 LPA',
+      },
+      driveDaysFromNow: -6,
+      registered: true,
+      rules: [{ type: 'MIN_CGPA', min: 6 }, ...commonRules],
+      stages: ['CLEARED', 'CLEARED', 'PENDING', 'PENDING'],
+      events: [
+        { title: 'Pre-placement talk', type: 'PPT', inHours: -6 * 24, attended: true },
+        { title: 'Online assessment', type: 'ONLINE_ASSESSMENT', inHours: -4 * 24, attended: true },
+        {
+          title: 'Technical interview',
+          type: 'TECHNICAL_INTERVIEW',
+          inHours: 28,
+        },
+      ],
+    },
+    {
+      // The demo student has a CGPA of 8.42, so this one fails on the CGPA rule.
+      domain: 'deloitte.com',
+      role: 'Analyst, Technology',
+      create: {
+        name: 'Deloitte',
+        industry: 'Consulting',
+        headquarters: 'London, UK',
+        stage: 'DISCOVERED',
+        type: 'FULL_TIME',
+        ctcText: 'INR 8 LPA',
+      },
+      driveDaysFromNow: 8,
+      registered: false,
+      rules: [{ type: 'MIN_CGPA', min: 8.75 }, ...commonRules],
+      stages: ['PENDING', 'PENDING', 'PENDING', 'PENDING'],
+      events: [{ title: 'Pre-placement talk', type: 'PPT', inHours: 8 * 24 }],
+    },
+    {
+      // A rule only the student can answer, so the verdict is "Needs your check".
+      domain: 'wipro.com',
+      role: 'Project Engineer',
+      create: {
+        name: 'Wipro',
+        industry: 'IT services',
+        headquarters: 'Bengaluru, India',
+        stage: 'DISCOVERED',
+        type: 'FULL_TIME',
+        ctcText: 'INR 4 LPA',
+      },
+      driveDaysFromNow: 6,
+      registered: false,
+      rules: [
+        { type: 'MIN_CGPA', min: 6 },
+        { type: 'CUSTOM', description: 'Must hold a valid passport' },
+      ],
+      stages: ['PENDING', 'PENDING', 'PENDING', 'PENDING'],
+      events: [{ title: 'Pre-placement talk', type: 'PPT', inHours: 6 * 24 }],
+    },
+  ];
+
+  const STAGE_KINDS = ['PPT', 'ONLINE_ASSESSMENT', 'TECHNICAL_INTERVIEW', 'HR_INTERVIEW'] as const;
+  const STAGE_NAMES = ['PPT', 'Online assessment', 'Technical interview', 'HR interview'];
+  const CALENDAR_CATEGORY = {
+    PPT: 'PPT',
+    ONLINE_ASSESSMENT: 'ONLINE_ASSESSMENT',
+    TECHNICAL_INTERVIEW: 'INTERVIEW',
+    HR_INTERVIEW: 'INTERVIEW',
+  } as const;
+
+  // The 1.4 dashboard events for Epsilon (already at the offer) and ZS (already
+  // rejected) described rounds that cannot still be ahead of them. They now
+  // belong to the companies whose drives are really at those rounds.
+  await prisma.calendarEvent.deleteMany({
+    where: {
+      userId: user.id,
+      isDemo: true,
+      campusEventId: null,
+      application: { opportunity: { company: { domain: { in: ['epsilon.com', 'zs.com'] } } } },
+    },
+  });
+
+  let seededDrives = 0;
+  for (const seed of driveSeeds) {
+    if (seed.create) {
+      const company = await prisma.company.upsert({
+        where: { userId_domain: { userId: user.id, domain: seed.domain } },
+        create: {
+          userId: user.id,
+          name: seed.create.name,
+          domain: seed.domain,
+          industry: seed.create.industry,
+          headquarters: seed.create.headquarters,
+          source: 'USER_ENTERED',
+          confidence: 'CONFIRMED',
+          isDemo: true,
+        },
+        update: {},
+      });
+      companyIdByDomain.set(seed.domain, company.id);
+    }
+    const companyId = companyIdByDomain.get(seed.domain);
+    if (!companyId) continue;
+
+    const opportunity = seed.create
+      ? await prisma.opportunity.upsert({
+          where: {
+            userId_companyId_title_type: {
+              userId: user.id,
+              companyId,
+              title: seed.role,
+              type: seed.create.type,
+            },
+          },
+          create: {
+            userId: user.id,
+            companyId,
+            title: seed.role,
+            type: seed.create.type,
+            status: 'OPEN',
+            ctcText: seed.create.ctcText,
+            source: 'CAMPUS_NOTICE',
+            confidence: 'CONFIRMED',
+            isDemo: true,
+          },
+          update: {},
+        })
+      : await prisma.opportunity.findFirst({ where: { userId: user.id, companyId } });
+    if (!opportunity) continue;
+
+    if (await prisma.campusDrive.findUnique({ where: { opportunityId: opportunity.id } })) continue;
+
+    // New companies need an on-campus application with a timeline of their own.
+    let application = await prisma.application.findFirst({
+      where: { userId: user.id, opportunityId: opportunity.id },
+    });
+    if (!application && seed.create) {
+      const route =
+        seed.create.stage === 'DISCOVERED'
+          ? (['DISCOVERED'] as const)
+          : seed.create.stage === 'APPLIED'
+            ? (['DISCOVERED', 'APPLIED'] as const)
+            : (['DISCOVERED', 'APPLIED', 'OA_PPT'] as const);
+      application = await prisma.application.create({
+        data: {
+          userId: user.id,
+          opportunityId: opportunity.id,
+          channel: 'ON_CAMPUS',
+          stage: seed.create.stage,
+          outcome: seed.create.stage === 'DISCOVERED' ? 'PENDING' : 'IN_PROGRESS',
+          isDemo: true,
+          appliedAt: route.length > 1 ? new Date(Date.now() - 5 * DAY) : null,
+        },
+      });
+      for (const [i, stage] of route.entries()) {
+        await prisma.applicationEvent.create({
+          data: {
+            userId: user.id,
+            applicationId: application.id,
+            type: i === 0 ? 'CREATED' : 'STAGE_CHANGED',
+            fromStage: i === 0 ? null : route[i - 1],
+            toStage: stage,
+            summary:
+              i === 0 ? 'Campus drive added' : `Moved to ${stage.toLowerCase().replace(/_/g, ' ')}`,
+            occurredAt: new Date(Date.now() - (route.length - i) * DAY),
+          },
+        });
+      }
+    }
+
+    const rules = seed.rules.map((rule, index) => {
+      const config =
+        rule.type === 'MIN_CGPA'
+          ? { min: rule.min, scale: 10 }
+          : rule.type === 'ALLOWED_BRANCHES'
+            ? { branches: rule.branches }
+            : rule.type === 'GRADUATION_YEAR'
+              ? { years: rule.years }
+              : rule.type === 'MAX_ACTIVE_BACKLOGS'
+                ? { max: rule.max }
+                : { description: rule.description, confirmed: false };
+      return { type: rule.type, config, label: describeRule(rule.type, config), sortOrder: index };
+    });
+
+    const drive = await prisma.campusDrive.create({
+      data: {
+        userId: user.id,
+        companyId,
+        opportunityId: opportunity.id,
+        driveDate: new Date(Date.now() + seed.driveDaysFromNow * DAY),
+        compensationText: opportunity.ctcText ?? opportunity.stipendText ?? null,
+        locationText: 'Placement hall, main block',
+        isRegistered: seed.registered,
+        registeredAt: seed.registered ? new Date(Date.now() - 20 * DAY) : null,
+        attendance: seed.registered ? 'REGISTERED' : 'NOT_APPLICABLE',
+        isDemo: true,
+        eligibilityRules: { create: rules },
+        processStages: {
+          create: STAGE_KINDS.map((kind, index) => ({
+            kind,
+            name: STAGE_NAMES[index] as string,
+            sortOrder: index,
+            outcome: seed.stages[index] as SeedOutcome,
+            resultAt:
+              seed.stages[index] === 'PENDING' ? null : new Date(Date.now() - (5 - index) * DAY),
+          })),
+        },
+      },
+    });
+
+    for (const event of seed.events) {
+      const startsAt = new Date(Date.now() + event.inHours * HOUR);
+      const campusEvent = await prisma.campusEvent.create({
+        data: {
+          userId: user.id,
+          campusDriveId: drive.id,
+          applicationId: application?.id ?? null,
+          type: event.type,
+          title: event.title,
+          startsAt,
+          location: 'Placement hall, main block',
+          attendance: event.attended ? 'ATTENDED' : 'REGISTERED',
+          isDemo: true,
+        },
+      });
+      // Reuse the dashboard's calendar row for this event, or make one, so the
+      // calendar and the campus screen describe the same thing.
+      const calendar = event.calendarTitle
+        ? await prisma.calendarEvent.findFirst({
+            where: {
+              userId: user.id,
+              isDemo: true,
+              title: event.calendarTitle,
+              applicationId: application?.id ?? null,
+              campusEventId: null,
+            },
+          })
+        : null;
+      if (calendar) {
+        await prisma.calendarEvent.update({
+          where: { id: calendar.id },
+          data: { campusEventId: campusEvent.id },
+        });
+      } else {
+        await prisma.calendarEvent.create({
+          data: {
+            userId: user.id,
+            campusEventId: campusEvent.id,
+            applicationId: application?.id ?? null,
+            title: event.title,
+            category: CALENDAR_CATEGORY[event.type],
+            startsAt,
+            isDemo: true,
+          },
+        });
+      }
+    }
+    seededDrives += 1;
+  }
+
+  console.log(`  ${seededDrives} demo campus drives`);
 
   console.log('Done. Everything above is marked isDemo, so a real import replaces it cleanly.');
 }

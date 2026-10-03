@@ -82,3 +82,23 @@ export function formatRate(numerator: number, denominator: number): string {
   if (denominator === 0) return '—';
   return `${Math.round((numerator / denominator) * 100)}%`;
 }
+
+/**
+ * A date with no time, such as a drive date, is stored as midnight UTC. Showing
+ * it in the viewer's zone would move it to the previous day anywhere west of
+ * Greenwich, so it is always formatted in UTC.
+ */
+export function formatDateOnly(iso: string): string {
+  const date = new Date(iso);
+  return new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: date.getUTCFullYear() === new Date().getUTCFullYear() ? undefined : 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
+/** The value a `<input type="date">` expects for a stored date-only value. */
+export function dateInputValue(iso: string | null | undefined): string {
+  return iso ? iso.slice(0, 10) : '';
+}
