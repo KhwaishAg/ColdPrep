@@ -41,16 +41,18 @@ async function postJson(
   }
 
   if (!response.ok) {
-    // Retry on rate limits and server errors; a 4xx is our request being wrong.
+    // 429 (rate limit) and 5xx (overload) are worth retrying; any other 4xx is
+    // our request being wrong. They get different wording because the right
+    // response differs: a free tier that has hit its limit needs a longer wait.
     const retryable = response.status === 429 || response.status >= 500;
     // The provider's body is deliberately not forwarded: it can echo the prompt.
-    throw new LlmError(
-      provider,
-      retryable
-        ? 'The AI service is busy right now. Try again shortly.'
-        : 'The AI service rejected that request.',
-      retryable,
-    );
+    const message =
+      response.status === 429
+        ? 'The AI service has hit its usage limit for now. Try again in a few minutes.'
+        : retryable
+          ? 'The AI service is overloaded right now. Try again shortly.'
+          : 'The AI service rejected that request.';
+    throw new LlmError(provider, message, retryable);
   }
 
   return response.json();

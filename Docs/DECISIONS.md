@@ -372,3 +372,35 @@ The shared form hook replaced any error carrying `details` with a generic "some 
 those details need another look". That is right for a 400, where each field is
 already marked. It hid the one thing that mattered for a 409 duplicate — "You
 already track Stripe" — so the generic line now applies only to a 400.
+
+
+---
+
+## D-023 — A free hosted model (Gemini) through the OpenAI-compatible transport
+
+**Step 1.2 verification** · the user does not want to pay for an LLM.
+
+**Decided:** Google Gemini's free tier, reached through the existing
+OpenAI-compatible transport, so no new provider code was needed. In `.env`,
+`LLM_PROVIDER` is only a label: `anthropic` selects the Anthropic transport and
+any other value means "an OpenAI-compatible endpoint at `LLM_BASE_URL`". It does
+not call OpenAI. The key is an AI Studio key with no billing account attached, so
+exceeding the free limit makes calls fail rather than cost money.
+
+**Model names rot.** The first model tried, `gemini-2.5-flash`, had already been
+retired for new accounts (a 404 with a replacement named in the message). Rather
+than chase names, the configuration uses the `gemini-flash-lite-latest` alias,
+which tracks a current model. Overload (503) is intermittent and per model, and
+the queue already retries it with backoff.
+
+**Two hardening changes the live run suggested:**
+- The resume prompt's output cap went from 4,000 to 8,000 tokens. "Thinking"
+  models spend output tokens on reasoning first, so a tight cap truncates the
+  JSON and fails validation.
+- A 429 (usage limit) and a 5xx (overload) now say different things, since the
+  right response differs: a free tier at its limit needs minutes, not seconds.
+
+**Trade-off, stated plainly:** free hosted tiers have typically allowed prompts to
+be used to improve the provider's products, and a resume is personal data. Ollama
+is already installed on this machine for a fully local alternative; switching is
+three lines in `.env`. A local small model on a 4 GB GPU will be slower and weaker.

@@ -68,7 +68,9 @@ Rules specific to this task:
   substantial use of it.`,
   task: 'Extract the profile from the resume below.',
   outputSchema: resumeExtractionSchema,
-  maxOutputTokens: 4000,
+  // Headroom for "thinking" models, which spend output tokens on reasoning
+  // before the answer; a tight cap truncates the JSON and fails validation.
+  maxOutputTokens: 8000,
   timeoutMs: 90_000,
 };
 
