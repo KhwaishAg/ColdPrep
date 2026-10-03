@@ -8,6 +8,7 @@ import { AccountSection } from '@/components/settings/account-section';
 import { SecuritySection } from '@/components/settings/security-section';
 import { PrivacySection } from '@/components/settings/privacy-section';
 import { PendingSection } from '@/components/settings/pending-section';
+import { AiPreferencesSection } from '@/components/settings/ai-preferences-section';
 
 /**
  * Settings (UI §30).
@@ -17,9 +18,9 @@ import { PendingSection } from '@/components/settings/pending-section';
  * whose feature has not been built say which step builds them, rather than
  * showing a control that does nothing.
  *
- * Working now: Profile (the account itself) and Privacy. Email Accounts and
+ * Working now: Profile (the account itself), Security, AI Preferences and Privacy. Email Accounts and
  * Calendar arrive with the integrations in 2.2 and 4.1, Notifications in 2.2,
- * AI Preferences in 1.2, and Data Export and Delete Account in 6.1.
+ * and Data Export and Delete Account in 6.1.
  */
 export default function SettingsPage(): React.ReactElement {
   return (
@@ -57,13 +58,7 @@ export default function SettingsPage(): React.ReactElement {
           detail="Reminders for assessments, interviews, offer deadlines and follow-ups that have gone quiet."
         />
 
-        <PendingSection
-          title="AI Preferences"
-          iconName="Sparkles"
-          step="1.2"
-          description="How much ColdPrep drafts for you, and what it is allowed to use."
-          detail="Generated text only ever draws on the profile you approved. Nothing it writes is sent without your review."
-        />
+        <AiPreferencesSection />
 
         <PrivacySection />
 
@@ -87,7 +82,7 @@ export default function SettingsPage(): React.ReactElement {
 
       <p className="mt-6 text-xs leading-relaxed text-text-muted">
         Building your profile — education, skills, projects and experience — happens on{' '}
-        <Link href="/dashboard" className="text-primary hover:underline">
+        <Link href="/profile" className="text-primary hover:underline">
           your placement profile
         </Link>
         , not here.

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { completeOnboarding } from './helpers';
 
 /**
  * Acceptance criterion §12.1, first clause:
@@ -27,6 +28,10 @@ test.describe('getting in and out (§12.1)', () => {
     await page.getByLabel('Password').fill(PASSWORD);
     await page.getByRole('button', { name: 'Create account' }).click();
 
+    // UI 44: a new student sees onboarding, not an empty dashboard.
+    await page.waitForURL('**/onboarding');
+    await completeOnboarding(page);
+    await page.goto('/dashboard');
     await page.waitForURL('**/dashboard');
 
     // --- sign out ----------------------------------------------------------
@@ -104,7 +109,7 @@ test.describe('protected routes', () => {
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(PASSWORD);
     await page.getByRole('button', { name: 'Create account' }).click();
-    await page.waitForURL('**/dashboard');
+    await page.waitForURL('**/onboarding');
 
     await page.goto('/sign-in');
     await page.waitForURL('**/dashboard');

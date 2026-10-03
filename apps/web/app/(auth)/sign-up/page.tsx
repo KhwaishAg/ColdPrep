@@ -41,8 +41,8 @@ export default function SignUpPage(): React.ReactElement {
       return;
     }
 
-    // Step 1.2 replaces this with the four-step onboarding in UI §44.
-    router.push('/dashboard');
+    // UI §44: a new student sees onboarding, not an empty dashboard.
+    router.push('/onboarding');
     router.refresh();
   }
 

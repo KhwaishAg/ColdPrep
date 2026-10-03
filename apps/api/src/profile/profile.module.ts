@@ -1,20 +1,27 @@
 import { Module } from '@nestjs/common';
+import { ProfileController } from './profile.controller';
+import { ProfileService } from './profile.service';
+import { ResumeController } from './resume.controller';
+import { ResumeService } from './resume.service';
+import { S3ObjectStorage } from './adapters/s3-object-storage';
+import { OBJECT_STORAGE_PORT } from './adapters/object-storage.port';
+import { AiStatusController } from './ai-status.controller';
 
 /**
- * Profile domain (SRS 3.4).
+ * Profile domain (SRS 3.4): the student knowledge base everything else is
+ * matched against (FR-002 to FR-005).
  *
- * Entities: StudentProfile, Skill, Project, Experience, Education, Resume
- *
- * The student knowledge base everything else is matched against. Built in 1.2.
- *
- * NFR-014: domain logic lives here; every call to an outside service goes
- * through a port in `adapters/`, so a provider can be replaced without the
- * domain noticing.
+ * Storage is injected as a port (NFR-014); only this module chooses the S3
+ * implementation.
  */
 @Module({
-  imports: [],
-  controllers: [],
-  providers: [],
-  exports: [],
+  controllers: [ProfileController, ResumeController, AiStatusController],
+  providers: [
+    ProfileService,
+    ResumeService,
+    S3ObjectStorage,
+    { provide: OBJECT_STORAGE_PORT, useExisting: S3ObjectStorage },
+  ],
+  exports: [ProfileService],
 })
 export class ProfileModule {}

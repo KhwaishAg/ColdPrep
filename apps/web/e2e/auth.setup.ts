@@ -1,6 +1,7 @@
 import { test as setup, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { STORAGE_STATE } from './storage-state';
+import { completeOnboarding } from './helpers';
 
 /**
  * Creates an account once per run and saves the session for the other specs.
@@ -25,7 +26,10 @@ setup('create an account and keep the session', async ({ page }) => {
 
   // Signing up lands in the app, which is also the proof the session cookie
   // survived the hop between the two origins.
-  await page.waitForURL('**/dashboard', { timeout: 30_000 });
+  await page.waitForURL('**/onboarding', { timeout: 30_000 });
+  await completeOnboarding(page);
+  await page.goto('/dashboard');
+  await page.waitForURL('**/dashboard');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
   await page.context().storageState({ path: STORAGE_STATE });

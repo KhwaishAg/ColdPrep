@@ -131,10 +131,23 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
 
     env:
+      # `test` also switches off the per-IP sign-up limit, which the suite would
+      # otherwise exhaust: it creates an account per spec (see D-013).
       NODE_ENV: test
+      LOG_LEVEL: warn
       DATABASE_URL: postgresql://coldprep:coldprep@localhost:5432/coldprep?schema=public
       REDIS_URL: redis://localhost:6379
       NEXT_PUBLIC_API_ORIGIN: http://localhost:4000
+      WEB_ORIGIN: http://localhost:3000
+      API_ORIGIN: http://localhost:4000
+      BETTER_AUTH_URL: http://localhost:4000
+      # Throwaway values: this job's database is destroyed with the runner.
+      BETTER_AUTH_SECRET: Y2ktb25seS1iZXR0ZXItYXV0aC1zZWNyZXQtMzJieXQ=
+      ENCRYPTION_KEY: Y2ktb25seS1lbmNyeXB0aW9uLWtleS1mb3ItMzJieXQ=
+      S3_ENDPOINT: http://localhost:4566
+      S3_BUCKET: coldprep-documents
+      S3_ACCESS_KEY_ID: test
+      S3_SECRET_ACCESS_KEY: test
 
     steps:
       - uses: actions/checkout@v5
@@ -157,7 +170,18 @@ jobs:
       - name: Install the browser
         run: pnpm --filter @coldprep/web exec playwright install chromium --with-deps
 
+      - run: pnpm --filter @coldprep/ai build
+      - run: pnpm --filter @coldprep/api build
+      - run: pnpm --filter @coldprep/worker build
       - run: pnpm --filter @coldprep/web build
+
+      # Every signed-in screen talks to the API, so the e2e job has to run it.
+      - name: Start the API and worker
+        run: |
+          node apps/api/dist/main.js > api.log 2>&1 &
+          node apps/worker/dist/main.js > worker.log 2>&1 &
+          for i in $(seq 1 40); do curl -sf http://localhost:4000/health/live && break; sleep 1; done
+        working-directory: .
 
       - name: Run the suite at all three widths
         run: pnpm --filter @coldprep/web exec playwright test

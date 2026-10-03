@@ -287,6 +287,11 @@ model StudentProfile {
   linkedinUrl    String?
   portfolioUrl   String?
 
+  /// UI 30 AI Preferences. Off means no profile text is ever sent to a model.
+  aiEnabled        Boolean @default(true)
+  /// FR-064 / FR-065: whether ColdPrep may suggest plans and tasks (always overridable).
+  aiSuggestPlans   Boolean @default(true)
+
   /// UI 44 / 45: tracks whether onboarding was finished, and when.
   onboardingCompletedAt DateTime?
   onboardingStep        Int       @default(1)
@@ -438,6 +443,9 @@ model Resume {
   scanStatus  String   @default("pending")
   isPrimary   Boolean  @default(false)
 
+  /// Plain text pulled from the file at upload. The worker reads this rather
+  /// than the stored file, so it needs no storage credentials.
+  textContent       String?
   /// FR-005: structured extraction, held here until confirmed. Null means not parsed yet.
   extraction        Json?
   extractionJobId   String?

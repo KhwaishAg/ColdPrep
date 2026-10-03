@@ -35,3 +35,5 @@ minimumReleaseAgeExclude:
   - pino@10.4.0
   - supertest@7.3.1
   - turbo@2.11.7
+  - '@aws-sdk/client-s3@3.1146.0'
+  - '@aws-sdk/s3-request-presigner@3.1146.0'

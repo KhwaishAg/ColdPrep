@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { ChevronsUpDown, LogOut, Settings as SettingsIcon } from 'lucide-react';
+import { ChevronsUpDown, LogOut, Settings as SettingsIcon, UserRound } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { signOut, useSession } from '@/lib/auth-client';
 import { UserAvatar } from '@/components/shared/company-avatar';
@@ -39,6 +39,9 @@ export function AccountRow(): React.ReactElement {
           <Skeleton className="h-2.5 w-24" />
           <Skeleton className="h-2 w-32 opacity-70" />
         </div>
+        {/* The theme toggle does not depend on who is signed in, so it must not
+            vanish while the session loads. */}
+        <ThemeToggle />
       </div>
     );
   }
@@ -81,6 +84,16 @@ export function AccountRow(): React.ReactElement {
               'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
             )}
           >
+            <DropdownMenu.Item asChild>
+              <Link
+                href="/profile"
+                className="transition-ui flex cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-[13px] text-text-secondary outline-none hover:bg-surface-hover hover:text-text data-[highlighted]:bg-surface-hover data-[highlighted]:text-text"
+              >
+                <UserRound className="size-4" aria-hidden />
+                Placement profile
+              </Link>
+            </DropdownMenu.Item>
+
             <DropdownMenu.Item asChild>
               <Link
                 href="/settings"

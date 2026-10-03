@@ -41,7 +41,7 @@ export default defineConfig({
         storageState: STORAGE_STATE,
       },
       dependencies: ['setup'],
-      testIgnore: /auth\.spec\.ts/,
+      testIgnore: /(auth|onboarding)\.spec\.ts/,
     },
     {
       name: 'tablet', // md: sidebar collapses, no bottom bar
@@ -53,19 +53,19 @@ export default defineConfig({
         storageState: STORAGE_STATE,
       },
       dependencies: ['setup'],
-      testIgnore: /auth\.spec\.ts/,
+      testIgnore: /(auth|onboarding)\.spec\.ts/,
     },
     {
       name: 'mobile', // below md: bottom bar
       use: { ...devices['Pixel 7'], storageState: STORAGE_STATE },
       dependencies: ['setup'],
-      testIgnore: /auth\.spec\.ts/,
+      testIgnore: /(auth|onboarding)\.spec\.ts/,
     },
 
     // The signed-out screens, which must run without a session.
     {
       name: 'anonymous',
-      testMatch: /auth\.spec\.ts/,
+      testMatch: /(auth|onboarding)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
   ],

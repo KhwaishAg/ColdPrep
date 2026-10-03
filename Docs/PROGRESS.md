@@ -7,7 +7,7 @@ What is built, step by step. Updated at the end of every step in
 | --- | --- | --- | --- |
 | 0 | Foundation | **Done** | 2026-10-03 |
 | 1 | 1.1 Identity and security baseline | **Done** | 2026-10-03 |
-| 1 | 1.2 Profile, AI layer and onboarding | Not started | — |
+| 1 | 1.2 Profile, AI layer and onboarding | **Done** (see note on the live model call) | 2026-10-03 |
 | 1 | 1.3 Companies, opportunities and applications | Not started | — |
 | 1 | 1.4 Dashboard and global search | Not started | — |
 | 2 | 2.1 On-campus | Not started | — |
@@ -216,3 +216,68 @@ authorisation decision is still made on the API against the database.
 | Per-account lockout (the per-IP limits are deliberately loose — see D-013) | SRS §8.1 | **6.1** |
 | Sign-up goes straight to the dashboard | UI §44 | **1.2**, four-step onboarding |
 | Settings → Profile covers the account, not the placement profile | FR-002 | **1.2** |
+
+
+---
+
+## Step 1.2 — Profile, AI layer and onboarding
+
+Completed 3 October 2026.
+
+### Built
+
+**Profile (FR-002 to FR-004)** — education, skills, projects, experience and
+target roles, each with add, edit and delete. Skills resolve onto the shared
+catalogue, so "React.js" and "react" are one row, and a skill carries a
+proficiency plus links to the projects and experiences that back it (FR-003). A
+skill with nothing behind it is flagged "No evidence yet" rather than hidden.
+Every meaningful change appends a `ProfileChange` row, shown as a history list
+(FR-004).
+
+**AI layer (SRS §6.4, §11)** — a new `@coldprep/ai` package shared by the API and
+worker, so there is one implementation of the guardrails. A versioned prompt
+registry; provider-agnostic transports (Anthropic and any OpenAI-compatible
+endpoint); `PromptedLlm`, which applies the timeout, requires JSON that passes
+the caller's Zod schema, retries once on invalid output, and fails rather than
+returning partial text. Untrusted text is fenced and cannot close its own fence.
+Every call writes an `AIJob` row with provider, model, prompt id and version,
+digest (not the prompt), tokens, latency and outcome.
+
+**Resume import (FR-005)** — upload (PDF or .docx, 5 MB, type decided by the
+file's own bytes rather than its name), text extraction at upload, a queued read
+with real progress text, and a review screen. **Nothing is written to the profile
+until the student confirms**, and only the rows they kept are written. Each
+suggestion shows the resume text it came from, and the server discards any item
+whose quote does not actually appear in the resume.
+
+**Storage** — an S3 adapter behind the existing port; keys are prefixed with the
+owner id; downloads use short-lived signed links.
+
+**Screens** — My Placement Profile; the four-step onboarding with progress saved
+as the student goes (UI §44); the first-dashboard summary built from real counts
+(UI §45); Settings → AI Preferences with working switches.
+
+### Exit condition
+
+| Criterion | Result |
+| --- | --- |
+| §12.1: skills, projects, experiences added, edited, deleted, persist after refresh | Pass — `e2e/profile.spec.ts` and `test/profile.spec.ts` |
+| A resume upload produces extracted fields for review and saves only what was confirmed | **Partly verified.** The confirm-only-what-was-kept rule, ownership, upload rejection and the grounding check are all tested. The live model call has **not** been run: no LLM key is configured. The AI layer is tested against a fake provider (12 tests). |
+| Profile change history is visible | Pass |
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| **Run a real resume through a real model.** Set `LLM_API_KEY` and `LLM_MODEL`, upload a resume, confirm the extraction is sensible. | FR-005 | next session, first thing |
+| Malware scanning is recorded as `not-scanned`; no scanner is wired | SRS §7 | 6.1 |
+| The AI evaluation set (known resumes and expected output) is not started | SRS §14 | 3.3 |
+| Skill proficiency is chosen from a list, not a slider with evidence thresholds | FR-003 | 6.2 usability pass |
+| Onboarding step 4 buttons are disabled placeholders | UI §44 | 2.2 and 4.1 |
+
+### Notes for the next step
+
+- E2E must run against an API started with `NODE_ENV=test`, which switches off the
+  per-IP sign-up limit (the suite creates an account per spec). CI now starts the
+  API and worker for this.
+- `pnpm --filter @coldprep/ai build` is required before the API or worker build.

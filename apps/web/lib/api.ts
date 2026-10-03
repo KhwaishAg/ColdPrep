@@ -64,3 +64,18 @@ function correlationId(): string {
     ? crypto.randomUUID()
     : `web-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
+
+/** A write to the API. Thin on purpose: errors come back as `ApiRequestError`. */
+export function apiSend<T = unknown>(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  return apiFetch<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+}
+
+/** Field-level messages from a 400, keyed by path, for putting next to inputs. */
+export function fieldErrors(error: unknown): Record<string, string> {
+  if (!(error instanceof ApiRequestError) || !error.body?.details) return {};
+  return Object.fromEntries(Object.entries(error.body.details).map(([k, v]) => [k, v[0] ?? '']));
+}

@@ -598,6 +598,140 @@ async function main(): Promise<void> {
   }
   console.log(`  ${OPPORTUNITIES.length} demo opportunities`);
 
+  // --- step 1.2: the demo student's profile ---------------------------------
+  // Projects carry real-looking metrics, and skills link to them as evidence
+  // (FR-003) — except two, left unsupported on purpose so the "nothing backing
+  // this up yet" state has something to show.
+  const projectSeeds = [
+    {
+      name: 'Campus ticket router',
+      description:
+        'Routes helpdesk tickets to the right team using keyword rules and a small classifier.',
+      stack: ['Python', 'PostgreSQL', 'scikit-learn'],
+      metrics: [
+        'Cut average triage time from 3 hours to 25 minutes',
+        'Handled about 400 tickets a week',
+      ],
+    },
+    {
+      name: 'Placement tracker API',
+      description:
+        'REST API for tracking applications and interview rounds, with role-based access.',
+      stack: ['Node.js', 'TypeScript', 'PostgreSQL', 'Docker'],
+      metrics: ['Covered by 60 integration tests'],
+    },
+    {
+      name: 'Hindi-English sentiment baseline',
+      description:
+        'Fine-tuned a small transformer on code-mixed social posts for a course project.',
+      stack: ['Python', 'PyTorch'],
+      metrics: [],
+    },
+  ];
+
+  const projectIdByName = new Map<string, string>();
+  for (const seed of projectSeeds) {
+    const existing = await prisma.project.findFirst({
+      where: { userId: user.id, name: seed.name },
+    });
+    const row =
+      existing ??
+      (await prisma.project.create({ data: { userId: user.id, ...seed, isHighlighted: true } }));
+    projectIdByName.set(seed.name, row.id);
+  }
+
+  if ((await prisma.experience.count({ where: { userId: user.id } })) === 0) {
+    await prisma.experience.create({
+      data: {
+        userId: user.id,
+        organization: 'Sample Labs (demo)',
+        role: 'Software Engineering Intern',
+        location: 'Bengaluru',
+        description:
+          'Built internal reporting tooling and fixed performance issues in a Django service.',
+        startDate: new Date('2026-05-15'),
+        endDate: new Date('2026-07-31'),
+      },
+    });
+  }
+
+  if ((await prisma.education.count({ where: { userId: user.id } })) === 0) {
+    await prisma.education.create({
+      data: {
+        userId: user.id,
+        institution: 'Sample Institute of Technology',
+        degree: 'B.Tech',
+        branch: 'Computer Science & Engineering',
+        score: '8.42 CGPA',
+        isCurrent: true,
+      },
+    });
+  }
+
+  for (const role of [
+    { title: 'Backend engineering intern', category: 'SOFTWARE' as const },
+    { title: 'AI/ML research intern', category: 'AI_ML' as const },
+    { title: 'Data analyst', category: 'DATA' as const },
+  ]) {
+    const exists = await prisma.targetRole.findFirst({
+      where: { userId: user.id, title: role.title },
+    });
+    if (!exists) await prisma.targetRole.create({ data: { userId: user.id, ...role } });
+  }
+
+  const skillSeeds: {
+    slug: string;
+    level: 'AWARE' | 'FAMILIAR' | 'PROFICIENT' | 'ADVANCED';
+    projects: string[];
+  }[] = [
+    {
+      slug: 'python',
+      level: 'PROFICIENT',
+      projects: ['Campus ticket router', 'Hindi-English sentiment baseline'],
+    },
+    {
+      slug: 'postgresql',
+      level: 'PROFICIENT',
+      projects: ['Campus ticket router', 'Placement tracker API'],
+    },
+    { slug: 'typescript', level: 'FAMILIAR', projects: ['Placement tracker API'] },
+    { slug: 'pytorch', level: 'FAMILIAR', projects: ['Hindi-English sentiment baseline'] },
+    { slug: 'docker', level: 'FAMILIAR', projects: ['Placement tracker API'] },
+    { slug: 'sql', level: 'PROFICIENT', projects: [] },
+    { slug: 'dsa', level: 'PROFICIENT', projects: [] },
+    { slug: 'kubernetes', level: 'AWARE', projects: [] },
+  ];
+
+  for (const seed of skillSeeds) {
+    const skillId = skillIdBySlug.get(seed.slug);
+    if (!skillId) continue;
+    const row = await prisma.studentSkill.upsert({
+      where: { userId_skillId: { userId: user.id, skillId } },
+      create: { userId: user.id, skillId, proficiency: seed.level },
+      update: { proficiency: seed.level },
+    });
+    for (const name of seed.projects) {
+      const projectId = projectIdByName.get(name);
+      if (!projectId) continue;
+      await prisma.skillEvidence.upsert({
+        where: { studentSkillId_projectId: { studentSkillId: row.id, projectId } },
+        create: { studentSkillId: row.id, projectId },
+        update: {},
+      });
+    }
+  }
+
+  if ((await prisma.profileChange.count({ where: { userId: user.id } })) === 0) {
+    await prisma.profileChange.createMany({
+      data: [
+        { userId: user.id, entityType: 'profile', summary: 'Updated college, degree, branch' },
+        { userId: user.id, entityType: 'project', summary: 'Added project: Campus ticket router' },
+        { userId: user.id, entityType: 'skill', summary: 'Added skill: Python' },
+      ],
+    });
+  }
+  console.log('  demo profile: 3 projects, 1 experience, 8 skills, 3 target roles');
+
   console.log('Done. Everything above is marked isDemo, so a real import replaces it cleanly.');
 }
 

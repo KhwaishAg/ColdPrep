@@ -283,3 +283,55 @@ request fails.
 The same rule that broke dependency injection in Phase 0 would have broken it
 again here: `AuthService`, `AuditService` and `PrismaService` are all injected by
 constructor type. The rule remains off for `apps/api` and `apps/worker`.
+
+
+---
+
+## D-016 — The LLM layer is its own package
+
+**Step 1.2** · SRS §6.4, NFR-014.
+
+The API enqueues AI work and the worker runs it (NFR-002), which means both
+processes need the prompt registry, the transports and the validation logic. A
+copy in each would let the guardrails drift apart.
+
+**Decided:** `packages/ai`. Provider-specific code is a thin `LlmTransport`
+(send text, get text); everything the spec asks of "all LLM calls" — prompt
+versioning, timeout, schema validation, bounded retry, audit metadata — lives
+once in `PromptedLlm`. Adding a provider cannot change the guardrails.
+
+Resume text is extracted at upload and stored on the `Resume` row, so the worker
+reads the database rather than object storage and needs no storage credentials.
+
+---
+
+## D-017 — Resume extraction is verified against the resume, not just trusted
+
+**Step 1.2** · SRS §11: "never invent".
+
+Asking the model to quote its sources is not a guardrail on its own: a model can
+fabricate a plausible quote. So every extracted item carries a `sourceQuote`, and
+the server checks that quote against the resume text (ignoring case and
+whitespace) and discards the item if it is absent. What survives is grounded in
+the document by construction. The number dropped is recorded on the `AIJob`.
+
+---
+
+## D-018 — Concurrent first requests must not collide on profile creation
+
+**Step 1.2** · found by the e2e suite.
+
+`getProfile` used `upsert`, and the onboarding page fires several requests at
+once. Two concurrent creates collide on the unique `userId` and surfaced to the
+student as "You already have that one" — a 409 on a screen with nothing to
+duplicate. It now reads first, creates, and treats losing the race as a read.
+
+---
+
+## D-019 — The theme toggle never depends on the session
+
+**Step 1.2** · found by the e2e suite.
+
+While the session loaded, the sidebar account row rendered a skeleton and the
+theme toggle disappeared with it. The toggle has nothing to do with who is signed
+in, so it now renders in every state of that row.

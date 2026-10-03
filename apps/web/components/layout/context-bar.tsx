@@ -121,9 +121,12 @@ export function ContextBar({
  * "Design system". Only reached by routes outside the navigation map; showing
  * the product name twice would read as a bug.
  */
+const EXTRA_TITLES: Record<string, string> = { profile: 'My Placement Profile' };
+
 function titleFromPath(pathname: string): string {
   const last = pathname.split('/').filter(Boolean).at(-1);
   if (!last) return 'ColdPrep';
+  if (EXTRA_TITLES[last]) return EXTRA_TITLES[last];
   const spaced = last.replace(/-/g, ' ');
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
