@@ -27,6 +27,7 @@ import { CalendarModule } from './calendar/calendar.module';
 import { IntelligenceModule } from './intelligence/intelligence.module';
 import { MemoryModule } from './memory/memory.module';
 import { AnalyticsModule } from './analytics/analytics.module';
+import { SearchModule } from './search/search.module';
 
 @Module({
   imports: [
@@ -60,6 +61,7 @@ import { AnalyticsModule } from './analytics/analytics.module';
     IntelligenceModule,
     MemoryModule,
     AnalyticsModule,
+    SearchModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

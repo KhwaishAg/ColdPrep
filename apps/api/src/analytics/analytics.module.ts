@@ -1,20 +1,17 @@
 import { Module } from '@nestjs/common';
+import { CalendarModule } from '../calendar/calendar.module';
+import { AnalyticsController } from './analytics.controller';
+import { AnalyticsService } from './analytics.service';
 
 /**
- * Analytics domain (SRS 3.4).
- *
- * Entities: MetricSnapshot, FunnelEvent
- *
- * Conversion rates, activity trends and the funnel. Built in 2.4.
- *
- * NFR-014: domain logic lives here; every call to an outside service goes
- * through a port in `adapters/`, so a provider can be replaced without the
- * domain noticing.
+ * Analytics domain (SRS 3.4). Step 1.4 adds the dashboard and funnel reads,
+ * derived from application events; metric snapshots and the aggregation job
+ * arrive in 2.4.
  */
 @Module({
-  imports: [],
-  controllers: [],
-  providers: [],
-  exports: [],
+  imports: [CalendarModule],
+  controllers: [AnalyticsController],
+  providers: [AnalyticsService],
+  exports: [AnalyticsService],
 })
 export class AnalyticsModule {}

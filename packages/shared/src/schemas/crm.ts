@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { APPLICATION_CHANNELS, APPLICATION_STAGES, OPPORTUNITY_TYPES, WORK_MODES } from '../enums';
+import {
+  APPLICATION_CHANNELS,
+  APPLICATION_STAGES,
+  CALENDAR_EVENT_CATEGORIES,
+  OPPORTUNITY_TYPES,
+  TASK_CATEGORIES,
+  TASK_PRIORITIES,
+  WORK_MODES,
+} from '../enums';
 import { domainSchema, emailSchema, httpUrlSchema, idSchema } from './common';
 
 /**
@@ -102,3 +110,29 @@ export const applicationListQuerySchema = z.object({
     .transform((v) => v === 'true'),
 });
 export type ApplicationListQuery = z.infer<typeof applicationListQuerySchema>;
+
+/**
+ * Quick-add inputs (NFR-011, step 1.4). Deliberately small: the full calendar and
+ * task screens arrive in 2.2 and 2.3 and extend these, they do not replace them.
+ */
+export const quickEventSchema = z.object({
+  title: text(160).min(1, 'Give the event a title.'),
+  category: z.enum(CALENDAR_EVENT_CATEGORIES),
+  startsAt: z.iso.datetime({ offset: true }),
+  endsAt: z.iso.datetime({ offset: true }).optional(),
+  location: optional(160),
+  meetingUrl: optionalUrl,
+  applicationId: idSchema.optional(),
+});
+export type QuickEventInput = z.infer<typeof quickEventSchema>;
+
+export const quickTaskSchema = z.object({
+  title: text(200).min(1, 'What needs doing?'),
+  category: z.enum(TASK_CATEGORIES).default('OTHER'),
+  priority: z.enum(TASK_PRIORITIES).default('SHOULD_DO'),
+  estimateMinutes: z.coerce.number().int().min(5).max(600).optional(),
+  dueAt: z.iso.datetime({ offset: true }).optional(),
+  applicationId: idSchema.optional(),
+  companyId: idSchema.optional(),
+});
+export type QuickTaskInput = z.infer<typeof quickTaskSchema>;

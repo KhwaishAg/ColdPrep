@@ -1,20 +1,14 @@
 import { Module } from '@nestjs/common';
+import { TasksController } from './tasks.controller';
+import { TasksService } from './tasks.service';
 
 /**
- * Tasks domain (SRS 3.4).
- *
- * Entities: Task, Board, BoardColumn, TaskLabel
- *
- * Today list and the weekly Kanban board. Built in 2.3.
- *
- * NFR-014: domain logic lives here; every call to an outside service goes
- * through a port in `adapters/`, so a provider can be replaced without the
- * domain noticing.
+ * Tasks domain (SRS 3.4): the Today list and the weekly Kanban board (2.3). Step
+ * 1.4 adds quick-add only.
  */
 @Module({
-  imports: [],
-  controllers: [],
-  providers: [],
-  exports: [],
+  controllers: [TasksController],
+  providers: [TasksService],
+  exports: [TasksService],
 })
 export class TasksModule {}

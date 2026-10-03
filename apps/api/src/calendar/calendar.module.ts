@@ -1,20 +1,15 @@
 import { Module } from '@nestjs/common';
+import { CalendarController } from './calendar.controller';
+import { CalendarService } from './calendar.service';
 
 /**
- * Calendar domain (SRS 3.4).
- *
- * Entities: CalendarEvent, Reminder
- *
- * Scheduling and reminders, mirrored to Google and Microsoft. Built in 2.2.
- *
- * NFR-014: domain logic lives here; every call to an outside service goes
- * through a port in `adapters/`, so a provider can be replaced without the
- * domain noticing.
+ * Calendar domain (SRS 3.4): scheduling and reminders. Provider adapters
+ * (Google, Microsoft) sit behind `adapters/calendar-provider.port.ts` and arrive
+ * in step 2.2; until then every event is local (SRS 6.3).
  */
 @Module({
-  imports: [],
-  controllers: [],
-  providers: [],
-  exports: [],
+  controllers: [CalendarController],
+  providers: [CalendarService],
+  exports: [CalendarService],
 })
 export class CalendarModule {}
