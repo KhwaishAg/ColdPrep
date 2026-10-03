@@ -1,20 +1,14 @@
 import { Module } from '@nestjs/common';
+import { OpportunityController } from './opportunity.controller';
+import { OpportunityService } from './opportunity.service';
 
 /**
- * Opportunity domain (SRS 3.4).
- *
- * Entities: Opportunity, Company, Contact, Requirement
- *
- * Companies, roles and contacts. Manual entry in 1.3; ingestion in 3.1.
- *
- * NFR-014: domain logic lives here; every call to an outside service goes
- * through a port in `adapters/`, so a provider can be replaced without the
- * domain noticing.
+ * Opportunity domain (SRS 3.4): companies, contacts and roles. Manual entry in
+ * 1.3; ingestion from a URL arrives in 3.1 behind the web-fetch port.
  */
 @Module({
-  imports: [],
-  controllers: [],
-  providers: [],
-  exports: [],
+  controllers: [OpportunityController],
+  providers: [OpportunityService],
+  exports: [OpportunityService],
 })
 export class OpportunityModule {}

@@ -1,20 +1,14 @@
 import { Module } from '@nestjs/common';
+import { ApplicationController } from './application.controller';
+import { ApplicationService } from './application.service';
 
 /**
- * Application domain (SRS 3.4).
- *
- * Entities: Application, ApplicationEvent, Outcome
- *
- * The pipeline and its event history (SRS 3.6, NFR-015). Built in 1.3.
- *
- * NFR-014: domain logic lives here; every call to an outside service goes
- * through a port in `adapters/`, so a provider can be replaced without the
- * domain noticing.
+ * Application domain (SRS 3.4): the pipeline and its event history (SRS 3.6,
+ * NFR-015). Status is event-backed; `Application.stage` is a cache.
  */
 @Module({
-  imports: [],
-  controllers: [],
-  providers: [],
-  exports: [],
+  controllers: [ApplicationController],
+  providers: [ApplicationService],
+  exports: [ApplicationService],
 })
 export class ApplicationModule {}
