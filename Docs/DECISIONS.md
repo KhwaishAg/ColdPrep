@@ -335,3 +335,40 @@ duplicate. It now reads first, creates, and treats losing the race as a read.
 While the session loaded, the sidebar account row rendered a skeleton and the
 theme toggle disappeared with it. The toggle has nothing to do with who is signed
 in, so it now renders in every state of that row.
+
+
+---
+
+## D-020 — E2E runs against a production build
+
+**Step 1.3** · found while testing.
+
+The full suite became unreliable against `next dev`: `page.goto` timed out across
+unrelated specs once new routes were added, which looked like regressions and was
+not. Against `next build` plus `next start` the same 111 tests pass in about 48
+seconds. Production is also the more honest target: it immediately failed to
+prerender `/sign-in`, because the page read `useSearchParams` without a Suspense
+boundary — a bug dev mode never reports and that would have broken deployment.
+CI now serves the production build.
+
+---
+
+## D-021 — TanStack Table v8, not v9
+
+**Step 1.3** · UI §47.
+
+`pnpm add` resolved `@tanstack/react-table` to v9, which replaces
+`useReactTable` with a `useTable` feature registry. v8 is the stable, widely
+documented line and satisfies the spec's "TanStack Table", so it is pinned. Revisit
+when v9 settles.
+
+---
+
+## D-022 — A non-400 error shows the server's sentence
+
+**Step 1.3** · found by the e2e suite.
+
+The shared form hook replaced any error carrying `details` with a generic "some of
+those details need another look". That is right for a 400, where each field is
+already marked. It hid the one thing that mattered for a 409 duplicate — "You
+already track Stripe" — so the generic line now applies only to a 400.

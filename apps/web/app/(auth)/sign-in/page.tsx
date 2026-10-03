@@ -14,6 +14,16 @@ import { AuthShell, FormError, SubmitButton, TextField } from '@/components/auth
  * swaps to the code field, keeping the flow in one place.
  */
 export default function SignInPage(): React.ReactElement {
+  // `useSearchParams` opts the page out of static rendering unless it sits under
+  // a Suspense boundary; without this the production build fails to prerender it.
+  return (
+    <React.Suspense fallback={null}>
+      <SignInForm />
+    </React.Suspense>
+  );
+}
+
+function SignInForm(): React.ReactElement {
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get('next') ?? '/dashboard';

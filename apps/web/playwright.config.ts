@@ -71,7 +71,9 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: 'pnpm dev',
+    // CI serves the production build: it is faster, and it catches what dev mode hides
+    // (a page that cannot be prerendered, say). Locally, dev is fine.
+    command: process.env.CI ? 'pnpm start' : 'pnpm dev',
     url: 'http://localhost:3000',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

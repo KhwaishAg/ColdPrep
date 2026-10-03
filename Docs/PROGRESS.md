@@ -8,7 +8,7 @@ What is built, step by step. Updated at the end of every step in
 | 0 | Foundation | **Done** | 2026-10-03 |
 | 1 | 1.1 Identity and security baseline | **Done** | 2026-10-03 |
 | 1 | 1.2 Profile, AI layer and onboarding | **Done** (see note on the live model call) | 2026-10-03 |
-| 1 | 1.3 Companies, opportunities and applications | **In progress** (state machine done) | — |
+| 1 | 1.3 Companies, opportunities and applications | **Done** (UI gaps listed below) | 2026-10-03 |
 | 1 | 1.4 Dashboard and global search | Not started | — |
 | 2 | 2.1 On-campus | Not started | — |
 | 2 | 2.2 Calendar, reminders and integrations | Not started | — |
@@ -285,27 +285,58 @@ as the student goes (UI §44); the first-dashboard summary built from real count
 
 ---
 
-## Step 1.3 — in progress
+## Step 1.3 — Companies, opportunities and applications
 
-**Done so far:** the application state machine, in `packages/shared/src/stages.ts`
-with 16 tests. Pure functions shared by the API (which will enforce it) and the
-web app (which will use it to decide where a card may be dropped), so the board
-cannot offer a move the server refuses.
+Completed 3 October 2026.
 
-- A normal change moves forward, and skipping stages is allowed — campus drives
-  and warm introductions do it constantly.
-- REJECTED and WITHDRAWN are reachable from any live stage.
-- Moving backward, or out of a terminal stage, is a **correction**: a new
-  `STAGE_CORRECTED` event, with the original left in place (FR-015, NFR-015).
-- `deriveStage(events)` defines the current stage from the event stream, so a
-  test can prove the cached `Application.stage` has not drifted.
+### Built
 
-**Still to build for 1.3:** Company, Contact, Opportunity and Application CRUD
-with duplicate prevention on company domain; the stage-change endpoint that
-writes `ApplicationEvent` and an audit entry; the Applications CRM table
-(TanStack Table); Application Detail with the timeline; the Off-Campus section
-with its tabs; the dnd-kit pipeline board; Company Detail; seed data for
-applications and events.
+**State machine** (`packages/shared/src/stages.ts`, 16 tests) — pure rules shared
+by the API and the board. Forward moves may skip stages; REJECTED and WITHDRAWN
+are reachable from any live stage; a backward move or a move out of a terminal
+stage is a *correction*. `deriveStage(events)` defines the current stage.
 
-**Start next session with:** the open item from 1.2 — run a real resume through
-a real model — then continue 1.3 from the CRUD endpoints.
+**API** — Company, Contact, Opportunity and Application, with duplicate
+prevention by company domain (the error names the existing company). A stage
+change writes an `ApplicationEvent` in the same transaction as the cached stage,
+a correction must be confirmed and points at the event it supersedes, and a major
+change writes an audit entry (FR-015, NFR-015, SRS §8.2).
+
+**Screens** — Applications CRM (TanStack Table, server-side filters, sortable
+with `aria-sort`); Application Detail with Overview, Timeline, Emails,
+Preparation and Notes tabs; the Off-Campus section with Pipeline, Companies,
+Contacts and Outreach tabs; the dnd-kit pipeline board with a keyboard sensor and
+horizontal scroll on small screens; Companies and Company Detail. The timeline
+marks a correction as one and shows the entry it supersedes dimmed and labelled,
+never hidden. A backward drag is held for confirmation rather than applied.
+
+**Seed** — eight demo applications across both channels and every major stage,
+each with a real event per step.
+
+### Exit condition
+
+| Criterion | Result |
+| --- | --- |
+| An opportunity can be taken by hand from DISCOVERED to OFFER, every step on the timeline | Pass — `test/crm.spec.ts` (API) and `e2e/applications.spec.ts` (UI) |
+| Correcting a stage adds an event and removes none | Pass — both layers |
+| Cached stage always equals `deriveStage(events)` | Pass |
+| Ownership (NFR-007) | Pass — a second user gets the same 404 as a miss, and cannot attach to another user's company or opportunity |
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| No UI to **edit or delete** a company, opportunity or contact, or to **add a contact** (the API endpoints exist and are tested) | FR-020 | next session, first |
+| "Find Companies" is a disabled button | FR-020 | 3.1 |
+| Company Detail has no sourced About, links or requirements | UI §19, FR-021 | 3.1 |
+| Company Detail has no Why You Fit / Gaps / Match | FR-023 | 3.2 |
+| Fit is not shown on pipeline cards | UI §18 | 3.2 |
+| Application Detail Emails and Preparation tabs are placeholders | UI §21 | 4.2, 5.1 |
+| **Resume import is still unverified against a real model** (no `LLM_API_KEY`) | FR-005 | needs a key |
+
+### Notes
+
+- `@tanstack/react-table` is pinned to v8; the v9 release has a different API.
+- E2E now runs against a **production build**. The dev server became unreliable
+  under parallel load, and the production build caught a bug dev mode hid.
+

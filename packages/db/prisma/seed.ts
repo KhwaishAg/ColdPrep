@@ -732,6 +732,111 @@ async function main(): Promise<void> {
   }
   console.log('  demo profile: 3 projects, 1 experience, 8 skills, 3 target roles');
 
+  // --- step 1.3: applications and their event timelines ---------------------
+  // A spread of stages across both channels, so the CRM table, the pipeline
+  // board and the funnel all have something realistic to show. Each application
+  // gets a real event per step, because the timeline is the record (NFR-015).
+  const STAGE_PATH = [
+    'DISCOVERED',
+    'SAVED',
+    'APPLIED',
+    'ACKNOWLEDGED',
+    'OA_PPT',
+    'TECHNICAL_INTERVIEW',
+    'HR_INTERVIEW',
+    'OFFER',
+  ] as const;
+  type SeedStage = (typeof STAGE_PATH)[number] | 'REJECTED' | 'WITHDRAWN' | 'CONTACTED';
+
+  const applicationSeeds: {
+    domain: string;
+    channel: 'ON_CAMPUS' | 'OFF_CAMPUS';
+    stage: SeedStage;
+    daysAgo: number;
+  }[] = [
+    { domain: 'amazon.com', channel: 'ON_CAMPUS', stage: 'TECHNICAL_INTERVIEW', daysAgo: 21 },
+    { domain: 'microsoft.com', channel: 'ON_CAMPUS', stage: 'OA_PPT', daysAgo: 12 },
+    { domain: 'google.com', channel: 'OFF_CAMPUS', stage: 'APPLIED', daysAgo: 9 },
+    { domain: 'epsilon.com', channel: 'ON_CAMPUS', stage: 'OFFER', daysAgo: 30 },
+    { domain: 'zs.com', channel: 'ON_CAMPUS', stage: 'REJECTED', daysAgo: 18 },
+    { domain: 'zomato.com', channel: 'OFF_CAMPUS', stage: 'CONTACTED', daysAgo: 6 },
+    { domain: 'razorpay.com', channel: 'OFF_CAMPUS', stage: 'SAVED', daysAgo: 3 },
+    { domain: 'sarvam.ai', channel: 'OFF_CAMPUS', stage: 'DISCOVERED', daysAgo: 1 },
+  ];
+
+  const DAY = 24 * 60 * 60 * 1000;
+  let seededApplications = 0;
+  for (const seed of applicationSeeds) {
+    const companyId = companyIdByDomain.get(seed.domain);
+    if (!companyId) continue;
+    const opportunity = await prisma.opportunity.findFirst({
+      where: { userId: user.id, companyId },
+    });
+    if (!opportunity) continue;
+    if (
+      await prisma.application.findFirst({
+        where: { userId: user.id, opportunityId: opportunity.id },
+      })
+    )
+      continue;
+
+    const started = Date.now() - seed.daysAgo * DAY;
+    // The path the application actually took, ending at its current stage.
+    const reached: SeedStage[] =
+      seed.stage === 'REJECTED'
+        ? ['DISCOVERED', 'APPLIED', 'OA_PPT', 'REJECTED']
+        : seed.stage === 'CONTACTED'
+          ? ['DISCOVERED', 'CONTACTED']
+          : (STAGE_PATH.slice(
+              0,
+              STAGE_PATH.indexOf(seed.stage as (typeof STAGE_PATH)[number]) + 1,
+            ) as SeedStage[]);
+
+    const outcome =
+      seed.stage === 'OFFER'
+        ? 'OFFER'
+        : seed.stage === 'REJECTED'
+          ? 'REJECTED'
+          : seed.stage === 'DISCOVERED' || seed.stage === 'SAVED'
+            ? 'PENDING'
+            : 'IN_PROGRESS';
+    const application = await prisma.application.create({
+      data: {
+        userId: user.id,
+        opportunityId: opportunity.id,
+        channel: seed.channel,
+        stage: seed.stage,
+        outcome,
+        isDemo: true,
+        lastActivityAt: new Date(Date.now() - Math.max(1, seed.daysAgo - reached.length) * DAY),
+        appliedAt:
+          reached.includes('APPLIED') || reached.includes('CONTACTED')
+            ? new Date(started + 2 * DAY)
+            : null,
+      },
+    });
+
+    const step = (seed.daysAgo * DAY) / (reached.length + 1);
+    for (const [i, stage] of reached.entries()) {
+      await prisma.applicationEvent.create({
+        data: {
+          userId: user.id,
+          applicationId: application.id,
+          type: i === 0 ? 'CREATED' : 'STAGE_CHANGED',
+          fromStage: i === 0 ? null : reached[i - 1],
+          toStage: stage,
+          summary:
+            i === 0
+              ? 'Added to your pipeline'
+              : `Moved to ${stage.toLowerCase().replace(/_/g, ' ')}`,
+          occurredAt: new Date(started + step * i),
+        },
+      });
+    }
+    seededApplications += 1;
+  }
+  console.log(`  ${seededApplications} demo applications with timelines`);
+
   console.log('Done. Everything above is marked isDemo, so a real import replaces it cleanly.');
 }
 

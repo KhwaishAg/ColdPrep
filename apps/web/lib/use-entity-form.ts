@@ -58,8 +58,13 @@ export function useEntityForm<TOut>({
     } catch (error) {
       const fields = fieldErrors(error);
       for (const [name, message] of Object.entries(fields)) form.setError(name, { message });
+      // A 400 is "some fields are wrong", already shown beside each field. Anything
+      // else (a 409 duplicate, say) has a specific sentence from the server, and
+      // replacing it with a generic line would hide what actually happened.
+      const fieldProblem =
+        error instanceof ApiRequestError && error.status === 400 && Object.keys(fields).length > 0;
       setFormError(
-        Object.keys(fields).length > 0
+        fieldProblem
           ? 'Some of those details need another look.'
           : error instanceof ApiRequestError
             ? error.message
