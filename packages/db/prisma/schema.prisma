@@ -292,6 +292,15 @@ model StudentProfile {
   /// FR-064 / FR-065: whether ColdPrep may suggest plans and tasks (always overridable).
   aiSuggestPlans   Boolean @default(true)
 
+  /// UI 30 Calendar and Notifications (step 2.2). Which connected account events are
+  /// pushed to, and whether every new event is pushed without being asked.
+  calendarAccountId String?
+  calendarAutoSync  Boolean @default(false)
+  /// FR-045: minutes before an event, applied to a new event unless it says otherwise.
+  defaultReminderOffsets Int[] @default([60, 1440])
+  /// Off means no reminder is delivered; they stay stored.
+  remindersEnabled  Boolean @default(true)
+
   /// UI 44 / 45: tracks whether onboarding was finished, and when.
   onboardingCompletedAt DateTime?
   onboardingStep        Int       @default(1)

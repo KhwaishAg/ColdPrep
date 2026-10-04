@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ApplicationModule } from '../application/application.module';
+import { CalendarModule } from '../calendar/calendar.module';
 import { CampusController } from './campus.controller';
 import { CampusService } from './campus.service';
 
@@ -16,7 +17,7 @@ import { CampusService } from './campus.service';
  * off the `CalendarEvent` rows this module writes, behind its own port.
  */
 @Module({
-  imports: [ApplicationModule],
+  imports: [ApplicationModule, CalendarModule],
   controllers: [CampusController],
   providers: [CampusService],
   exports: [CampusService],

@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, CalendarPlus, Pencil, Plus, RefreshCw, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeft, Pencil, Plus, RefreshCw, Trash2, Undo2 } from 'lucide-react';
 import {
   ATTENDANCE_LABELS,
   ATTENDANCE_STATUSES,
@@ -33,6 +33,7 @@ import { Icon } from '@/components/shared/icon';
 import { SkeletonRows } from '@/components/shared/skeleton';
 import { StatusBadge, StatusInline } from '@/components/shared/status-badge';
 import { toast } from '@/components/shared/toaster';
+import { AddToCalendarButton } from '@/components/calendar/add-to-calendar';
 import { AddStageDialog } from './add-stage-dialog';
 import { EditDriveDialog } from './edit-drive-dialog';
 import { EventDialog, type EventDialogTarget } from './event-dialog';
@@ -233,14 +234,9 @@ function Header({ drive, onEdit }: { drive: DriveDetail; onEdit: () => void }): 
         </div>
 
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <Button
-            variant="secondary"
-            disabled
-            title="Adding to Google or Outlook calendar arrives in step 2.2. Events already appear in ColdPrep's own calendar and your dashboard."
-          >
-            <CalendarPlus className="size-4" aria-hidden />
-            Add to calendar
-          </Button>
+          {drive.application ? (
+            <AddToCalendarButton target={{ applicationId: drive.application.id }} />
+          ) : null}
           <Button variant="secondary" onClick={onEdit}>
             <Pencil className="size-4" aria-hidden />
             Edit

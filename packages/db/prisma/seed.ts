@@ -21,7 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config as loadEnv } from 'dotenv';
 import { PrismaClient } from '../generated/prisma';
-import { describeRule } from '@coldprep/shared';
+import { DEFAULT_REMINDER_OFFSETS, describeRule, planReminders } from '@coldprep/shared';
 import { createPgAdapter } from '../src/index';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -1337,6 +1337,42 @@ async function main(): Promise<void> {
   }
 
   console.log(`  ${seededDrives} demo campus drives`);
+
+  // --- step 2.2: reminders and a notification ---------------------------------
+  // Every upcoming demo event gets the default reminders (1 hour and 1 day before,
+  // those still ahead), which is what a student's own events get. One notification
+  // is seeded so the bell is not empty on a first look; it is a normal unread one.
+  const upcomingDemoEvents = await prisma.calendarEvent.findMany({
+    where: { userId: user.id, isDemo: true, startsAt: { gt: new Date() } },
+    include: { reminders: { select: { id: true } } },
+  });
+  let seededReminders = 0;
+  for (const event of upcomingDemoEvents) {
+    if (event.reminders.length > 0) continue;
+    for (const planned of planReminders(event.startsAt, DEFAULT_REMINDER_OFFSETS)) {
+      await prisma.reminder.create({
+        data: {
+          userId: user.id,
+          calendarEventId: event.id,
+          remindAt: planned.remindAt,
+          offsetMinutes: planned.offsetMinutes,
+        },
+      });
+      seededReminders += 1;
+    }
+  }
+  if ((await prisma.notification.count({ where: { userId: user.id } })) === 0) {
+    await prisma.notification.create({
+      data: {
+        userId: user.id,
+        title: 'Infosys online assessment',
+        body: 'Starts today. Log in 10 minutes early to check your connection.',
+        href: '/calendar',
+        category: 'ONLINE_ASSESSMENT',
+      },
+    });
+  }
+  console.log(`  ${seededReminders} demo reminders`);
 
   console.log('Done. Everything above is marked isDemo, so a real import replaces it cleanly.');
 }

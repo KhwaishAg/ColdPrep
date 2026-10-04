@@ -33,6 +33,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { ApplicationService } from '../application/application.service';
+import { CalendarService } from '../calendar/calendar.service';
 import { OwnershipService } from '../common/ownership.service';
 import { DomainError, NotFoundError, ValidationError } from '../common/errors';
 
@@ -94,6 +95,7 @@ export class CampusService {
     private readonly ownership: OwnershipService,
     private readonly audit: AuditService,
     private readonly applications: ApplicationService,
+    private readonly calendar: CalendarService,
   ) {}
 
   // ---- reads ---------------------------------------------------------------
@@ -357,6 +359,10 @@ export class CampusService {
 
   async remove(userId: string, id: string) {
     const drive = await this.loadDrive(userId, id);
+    const mirrored = await this.prisma.calendarEvent.findMany({
+      where: { userId, campusEvent: { campusDriveId: id } },
+      select: { connectedAccountId: true, providerEventId: true },
+    });
     await this.prisma.$transaction(async (tx) => {
       // Calendar rows mirror campus events; they would be orphaned, not cascaded.
       await tx.calendarEvent.deleteMany({ where: { userId, campusEvent: { campusDriveId: id } } });
@@ -369,6 +375,7 @@ export class CampusService {
       entityType: 'CampusDrive',
       entityId: id,
     });
+    await this.calendar.purge(userId, mirrored);
   }
 
   // ---- eligibility ---------------------------------------------------------
@@ -608,6 +615,7 @@ export class CampusService {
     const application = drive.opportunity.applications[0];
     const title = input.title || CAMPUS_EVENT_LABELS[input.type].label;
 
+    let calendarEventId: string | undefined;
     await this.prisma.$transaction(async (tx) => {
       const event = await tx.campusEvent.create({
         data: {
@@ -627,7 +635,7 @@ export class CampusService {
       // ColdPrep stays the system of record: the calendar row is ours, and any
       // provider mirror (2.2) hangs off it. This is what puts the event on the
       // dashboard's Upcoming list.
-      await tx.calendarEvent.create({
+      const mirror = await tx.calendarEvent.create({
         data: {
           userId,
           campusEventId: event.id,
@@ -640,6 +648,7 @@ export class CampusService {
           meetingUrl: input.meetingUrl ?? null,
         },
       });
+      calendarEventId = mirror.id;
       if (application) {
         await tx.applicationEvent.create({
           data: {
@@ -657,6 +666,9 @@ export class CampusService {
         });
       }
     });
+
+    // Reminders, and the push to a connected calendar if the student mirrors everything.
+    if (calendarEventId) await this.calendar.afterCreate(userId, calendarEventId);
 
     if (application && input.attendance === 'ATTENDED') {
       const stage = applicationStageFor(input.type);
@@ -716,6 +728,15 @@ export class CampusService {
       }
     });
 
+    const mirrors = await this.prisma.calendarEvent.findMany({
+      where: { campusEventId: eventId, userId },
+      select: { id: true },
+    });
+    await this.calendar.afterChange(
+      userId,
+      mirrors.map((m) => m.id),
+    );
+
     if (input.attendance === 'ATTENDED' && event.attendance !== 'ATTENDED' && event.applicationId) {
       const stage = applicationStageFor(type);
       if (stage)
@@ -727,6 +748,10 @@ export class CampusService {
   async removeEvent(userId: string, eventId: string) {
     const event = await this.prisma.campusEvent.findFirst({ where: { id: eventId, userId } });
     if (!event) throw new NotFoundError('That event');
+    const mirrored = await this.prisma.calendarEvent.findMany({
+      where: { campusEventId: eventId, userId },
+      select: { connectedAccountId: true, providerEventId: true },
+    });
     await this.prisma.$transaction(async (tx) => {
       await tx.calendarEvent.deleteMany({ where: { campusEventId: eventId, userId } });
       await tx.campusEvent.delete({ where: { id: eventId } });
@@ -743,6 +768,7 @@ export class CampusService {
         });
       }
     });
+    await this.calendar.purge(userId, mirrored);
     return this.get(userId, event.campusDriveId);
   }
 

@@ -16,6 +16,7 @@ import { ApiRequestError, apiSend } from '@/lib/api';
 import { useApiResource } from '@/lib/use-api-resource';
 import { formatDateTime } from '@/lib/format';
 import { Section, SectionRow } from '@/components/layout/section';
+import { AddToCalendarButton } from '@/components/calendar/add-to-calendar';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/input';
 import { CompanyAvatar } from '@/components/shared/company-avatar';
@@ -74,7 +75,10 @@ function Body({ app, reload }: { app: Detail; reload: () => void }): React.React
             <StatusBadge status={CHANNEL_LABELS[app.channel]} />
           </div>
         </div>
-        <StageControl app={app} onMoved={reload} />
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
+          <StageControl app={app} onMoved={reload} />
+          <AddToCalendarButton target={{ applicationId: app.id }} size="sm" />
+        </div>
       </div>
 
       <Tabs.Root defaultValue="overview">

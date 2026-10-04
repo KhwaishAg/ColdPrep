@@ -351,3 +351,7 @@ export type FunnelEventType = (typeof FUNNEL_EVENT_TYPES)[number];
 /** FR-073 — analytics must show which numbers were entered and which were estimated. */
 export const VALUE_PROVENANCE = ['USER_ENTERED', 'DERIVED', 'AI_ESTIMATED'] as const;
 export type ValueProvenance = (typeof VALUE_PROVENANCE)[number];
+
+/** Whether a local event is mirrored to a provider calendar (SRS 6.3). */
+export const CALENDAR_SYNC_STATUSES = ['LOCAL_ONLY', 'PENDING', 'SYNCED', 'FAILED'] as const;
+export type CalendarSyncStatus = (typeof CALENDAR_SYNC_STATUSES)[number];

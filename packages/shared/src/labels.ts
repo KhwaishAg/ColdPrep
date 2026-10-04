@@ -3,6 +3,9 @@ import type {
   ApplicationStage,
   AttendanceStatus,
   CalendarEventCategory,
+  CalendarSyncStatus,
+  ConnectionStatus,
+  IntegrationProvider,
   CampusEventType,
   ConfidenceLevel,
   ProficiencyLevel,
@@ -223,4 +226,27 @@ export const ELIGIBILITY_VERDICT_LABELS: Readonly<
   NOT_ELIGIBLE: { label: 'Not eligible', icon: 'XCircle', tone: 'danger' },
   NEEDS_CHECK: { label: 'Needs your check', icon: 'HelpCircle', tone: 'warning' },
   NO_RULES: { label: 'No rules set', icon: 'Minus', tone: 'neutral' },
+};
+
+/** Where an event stands with the connected calendar. Always a label and an icon, never colour alone (UI 46). */
+export const SYNC_STATUS_LABELS: Readonly<Record<CalendarSyncStatus, StatusDescriptor>> = {
+  LOCAL_ONLY: { label: 'Only in ColdPrep', icon: 'Calendar', tone: 'neutral' },
+  PENDING: { label: 'Adding to calendar', icon: 'Clock', tone: 'info' },
+  SYNCED: { label: 'On your calendar', icon: 'CheckCircle2', tone: 'success' },
+  FAILED: { label: 'Calendar sync failed', icon: 'XCircle', tone: 'danger' },
+};
+
+export const CONNECTION_STATUS_LABELS: Readonly<Record<ConnectionStatus, StatusDescriptor>> = {
+  CONNECTED: { label: 'Connected', icon: 'CheckCircle2', tone: 'success' },
+  EXPIRED: { label: 'Needs reconnecting', icon: 'AlarmClock', tone: 'warning' },
+  REVOKED: { label: 'Access removed', icon: 'XCircle', tone: 'danger' },
+  DISCONNECTED: { label: 'Not connected', icon: 'Minus', tone: 'neutral' },
+  ERROR: { label: 'Problem connecting', icon: 'XCircle', tone: 'danger' },
+};
+
+export const PROVIDER_LABELS: Readonly<
+  Record<IntegrationProvider, { name: string; calendar: string }>
+> = {
+  GOOGLE: { name: 'Google', calendar: 'Google Calendar' },
+  MICROSOFT: { name: 'Microsoft', calendar: 'Outlook Calendar' },
 };

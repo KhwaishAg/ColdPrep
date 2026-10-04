@@ -6,7 +6,8 @@ import { JobRecordService } from './job-record.service';
 
 import { MailSyncProcessor } from './processors/mail-sync.processor';
 import { MailSendProcessor } from './processors/mail-send.processor';
-import { RemindersProcessor } from './processors/reminders.processor';
+import { ReminderScheduler, RemindersProcessor } from './processors/reminders.processor';
+import { WorkerIntegrations } from './integrations.service';
 import { FollowUpsProcessor } from './processors/follow-ups.processor';
 import { AiProcessor } from './processors/ai.processor';
 import { CompanyIngestionProcessor } from './processors/company-ingestion.processor';
@@ -33,6 +34,8 @@ import { CalendarSyncProcessor } from './processors/calendar-sync.processor';
   ],
   providers: [
     JobRecordService,
+    WorkerIntegrations,
+    ReminderScheduler,
     MailSyncProcessor,
     MailSendProcessor,
     RemindersProcessor,

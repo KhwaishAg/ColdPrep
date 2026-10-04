@@ -8,6 +8,8 @@ import { AccountSection } from '@/components/settings/account-section';
 import { SecuritySection } from '@/components/settings/security-section';
 import { PrivacySection } from '@/components/settings/privacy-section';
 import { PendingSection } from '@/components/settings/pending-section';
+import { CalendarSection } from '@/components/settings/calendar-section';
+import { NotificationsSection } from '@/components/settings/notifications-section';
 import { AiPreferencesSection } from '@/components/settings/ai-preferences-section';
 
 /**
@@ -18,8 +20,7 @@ import { AiPreferencesSection } from '@/components/settings/ai-preferences-secti
  * whose feature has not been built say which step builds them, rather than
  * showing a control that does nothing.
  *
- * Working now: Profile (the account itself), Security, AI Preferences and Privacy. Email Accounts and
- * Calendar arrive with the integrations in 2.2 and 4.1, Notifications in 2.2,
+ * Working now: Profile (the account itself), Security, Calendar, Notifications, AI Preferences and Privacy. Calendar and Notifications arrive in 2.2, Email Accounts in 4.1,
  * and Data Export and Delete Account in 6.1.
  */
 export default function SettingsPage(): React.ReactElement {
@@ -42,21 +43,9 @@ export default function SettingsPage(): React.ReactElement {
           detail="Nothing is ever sent without you confirming it first, and ColdPrep reads only the threads it started."
         />
 
-        <PendingSection
-          title="Calendar"
-          iconName="CalendarDays"
-          step="2.2"
-          description="Mirror assessments and interviews into Google Calendar or Outlook."
-          detail="ColdPrep stays the record of what is happening; the calendar entry is a copy you can see on your phone."
-        />
+        <CalendarSection />
 
-        <PendingSection
-          title="Notifications"
-          iconName="Bell"
-          step="2.2"
-          description="Choose what you want reminding about, and how far in advance."
-          detail="Reminders for assessments, interviews, offer deadlines and follow-ups that have gone quiet."
-        />
+        <NotificationsSection />
 
         <AiPreferencesSection />
 

@@ -14,6 +14,7 @@ import { apiSend } from '@/lib/api';
 import { useApiResource } from '@/lib/use-api-resource';
 import { Button } from '@/components/ui/button';
 import { ColdPrepMark } from '@/components/navigation/brand';
+import { ConnectChoices } from './connect-choices';
 import { BasicsForm } from '@/components/profile/basics-section';
 import { ResumeImport } from '@/components/profile/resume-import';
 import type { ProfileData, TargetRoleRow } from '@/components/profile/types';
@@ -113,19 +114,7 @@ export function OnboardingFlow(): React.ReactElement {
               title="Connect your workflow"
               body="All optional. You can connect these later in Settings, and ColdPrep never sends anything without you confirming it first."
             />
-            <div className="grid gap-2 sm:grid-cols-2">
-              {['Gmail', 'Outlook', 'Google Calendar', 'Microsoft Calendar'].map((name) => (
-                <Button
-                  key={name}
-                  variant="secondary"
-                  disabled
-                  title="Available in a later release"
-                >
-                  {name}
-                  <span className="ml-auto text-[11px] font-normal text-text-muted">Soon</span>
-                </Button>
-              ))}
-            </div>
+            <ConnectChoices />
             <div className="mt-6 flex items-center justify-between">
               <Button variant="ghost" size="sm" onClick={() => void go(3)}>
                 Back

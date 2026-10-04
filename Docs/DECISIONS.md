@@ -550,3 +550,100 @@ drawing invented bars. Confirmed with the student before building.
 The create-side helpers turn an empty string into "not provided". On an edit that reads
 as "unchanged", so a location or drive date could never be removed. The update schemas
 keep the empty string, which the service stores as null.
+
+
+---
+
+## D-034 — Provider code lives in a shared package, behind ports
+
+**Step 2.2** · NFR-014.
+
+Both the API (connect, disconnect, describe) and the worker (refresh tokens, push events,
+deliver reminders) need the provider clients, the token cipher and the sync logic. Rather
+than duplicate them or have the worker import API code, they live in
+`packages/integrations`: OAuth clients, calendar adapters, the cipher, and two runners
+(`CalendarSyncRunner`, `deliverDueReminders`). The domain depends on interfaces
+(`OAuthProvider`, `CalendarProvider`); `FakeOAuth` and `FakeCalendar` implement the same
+ones, which is how the connect, push, failure and disconnect paths are tested end to end
+without a network. Providers use plain `fetch` with a timeout on every call, not SDKs.
+
+---
+
+## D-035 — Reminders are rows swept by a scheduled job
+
+**Step 2.2** · FR-045.
+
+A reminder is a row with an absolute `remindAt` and the offset beside it. The worker runs
+one repeatable job every 30 seconds that delivers whatever is due, rather than one delayed
+job per reminder. When an event moves, the row changes and there is no stale delayed job
+in Redis to find and cancel; if Redis loses its state the next sweep still sees
+everything, because the database is the record. Delivery is idempotent: a reminder is
+claimed (SCHEDULED to SENT) in the same transaction that writes its notification, and
+only the attempt whose update changed a row writes it, so overlapping sweeps or a retry
+cannot notify twice. A reminder for an event that has begun is cancelled; with reminders
+switched off they are dismissed, not lost. In-app only until the mailbox exists (4.1).
+
+---
+
+## D-036 — A provider failure never touches the event
+
+**Step 2.2** · SRS §6.3, §7, NFR-004.
+
+The event is written locally first; the push is a queued job that only records how it
+went (`syncStatus`, `syncError`). Errors are classified once: rate limits, outages and
+network failures are retryable and back off; a revoked permission or a rejected event is
+not, because retrying changes nothing. On the final failure the event says so in a
+sentence written for the student, and a notification says it is still saved. Provider
+response bodies are inspected to classify, never stored or shown.
+
+---
+
+## D-037 — Microsoft cannot be revoked from outside, so the app says so
+
+**Step 2.2** · NFR-006.
+
+Google has a per-token revoke endpoint and ColdPrep uses it. Microsoft's v2 endpoint has
+none; the only server-side option, `revokeSignInSessions`, signs the student out of every
+Microsoft app, which is far too blunt to run on a disconnect. So for Microsoft the stored
+tokens are deleted and the screen says plainly that access must also be removed in the
+student's Microsoft account permissions, with the link. In every case the tokens are
+deleted locally whatever the provider answered, because a provider outage must not trap a
+student in a connection they asked to end. This is the honest reading of "revokes access";
+claiming a revocation that did not happen would be worse.
+
+---
+
+## D-038 — Tokens: purpose-bound encryption and signed state
+
+**Step 2.2** · NFR-005, NFR-006.
+
+AES-256-GCM with a random IV per value, the purpose bound in as additional authenticated
+data (an access token cannot decrypt as a refresh token), and the key version stored beside
+each value so a rotation is a background re-encryption rather than an outage. The OAuth
+`state` is HMAC-signed with a key derived from the encryption key (never the key itself),
+names the student and provider, and expires in ten minutes; a callback whose state is
+someone else's, altered or stale is refused.
+
+---
+
+## D-039 — Pushing is the student's choice
+
+**Step 2.2** · FR-044, SRS §6.3.
+
+Nothing is copied to a personal calendar unless asked: per event ("Add to calendar", on
+the event, a drive or an application) or by a Settings switch that mirrors every new
+event. The least scopes are requested: Google `calendar.events`, which cannot read the
+calendar resource itself, so the calendar's name is read from an events listing instead.
+
+---
+
+## D-040 — Week is day columns, not an hour grid
+
+**Step 2.2** · UI §23.
+
+UI §23 says not to build a generic Google Calendar clone. A placement season has a handful
+of events a day, and what a student scans for is what is on and when, not an empty
+timetable, so Week is a column per day listing events in time order (stacked on a phone).
+Month shows chips with the category icon, time and title from tablet up, and icons only on
+a phone, where tapping a day lists it underneath. Recorded as a layout deviation under the
+"spec as floor" choice.

@@ -11,7 +11,7 @@ What is built, step by step. Updated at the end of every step in
 | 1 | 1.3 Companies, opportunities and applications | **Done** (UI gaps listed below) | 2026-10-03 |
 | 1 | 1.4 Dashboard and global search | **Done** | 2026-10-04 |
 | 2 | 2.1 On-campus | **Done** | 2026-10-04 |
-| 2 | 2.2 Calendar, reminders and integrations | Not started | — |
+| 2 | 2.2 Calendar, reminders and the integrations framework | **Done** (live Google/Microsoft check pending credentials) | 2026-10-04 |
 | 2 | 2.3 Tasks, Kanban and Today | Not started | — |
 | 2 | 2.4 Analytics | Not started | — |
 | 3 | 3.1 Company intelligence | Not started | — |
@@ -522,3 +522,101 @@ Infosys and Accenture, whose drives really are at those rounds.
   with a hit-test: the controls are reachable.
 - Rules and results are stored on `CampusProcessStage` and `EligibilityRule`; no new
   tables or migrations were needed.
+
+
+---
+
+## Step 2.2 — Calendar, reminders and the integrations framework
+
+Completed 4 October 2026.
+
+### Built
+
+**Calendar page (UI §23)** — Month, Week and Agenda, a Today button and paging, and an
+Upcoming panel on the right (Today, Tomorrow, then dates). Every category shows an icon
+and a label as well as its colour: PPT blue, OA purple, interview orange, offer green,
+task gray. Month is six whole weeks; on a phone each cell shows category icons and
+tapping a day lists it underneath. Week is a column per day listing that day's events,
+not an hour grid (D-040). Add, edit and delete an event from the page, with its place,
+meeting link and notes.
+
+**Reminders (FR-045)** — choose when to be reminded (10 minutes to 2 days before) on any
+event, with defaults in Settings → Notifications. A reminder is stored as an absolute
+time with the offset beside it, so an event that moves reschedules its reminders; one
+whose time has passed is skipped or cancelled rather than firing at once. Delivered by a
+scheduled job in the worker every 30 seconds as an in-app notification. A bell in the top
+bar shows the unread count, the list, and mark-as-read.
+
+**Integrations framework (NFR-006, §10)** — new package `@coldprep/integrations`, used by
+the API and the worker: token encryption, OAuth clients for Google and Microsoft,
+calendar adapters, the sync runner and reminder delivery. `GET /integrations`,
+`POST /integrations/:provider/connect`, `GET /integrations/:provider/callback`,
+`DELETE /integrations/:provider`, `GET /integrations/:provider/calendar`. Tokens are
+encrypted at rest (AES-256-GCM, a key version beside each, the purpose bound in so an
+access token cannot decrypt as a refresh token), never returned, logged or audited. The
+OAuth `state` is signed, expires in ten minutes and names the student, so a callback
+cannot be replayed by someone else.
+
+**Calendar sync (FR-044, SRS §6.3)** — Google Calendar and Microsoft Graph adapters behind
+a port. ColdPrep stays the system of record: an event is saved first and pushed by a
+queued job afterwards. Pushing is the student's choice: "Add to calendar" on one event,
+on a campus drive, or on an application (all its upcoming events), or a Settings switch
+to mirror every new event. Editing or deleting a pushed event updates or removes the
+provider copy. Scopes are the least that work: Google `calendar.events` only; Microsoft
+`Calendars.ReadWrite`, `User.Read` and `offline_access`.
+
+**Failure handling (SRS §7)** — a provider failure never touches the event. Temporary
+trouble (a rate limit, an outage, the network) retries with exponential backoff; a
+revoked permission or a rejected event does not, because retrying cannot help. The
+event shows "Calendar sync failed" with the reason in plain words, the student gets a
+notification saying it is still saved, and "Try again" works once the provider is back.
+A revoked grant marks the account "Needs reconnecting".
+
+**Disconnect (NFR-006)** — revokes access at the provider where the provider allows,
+then deletes the stored tokens whatever the answer was, so a provider outage cannot trap
+a student in a connection they asked to end. Google revokes; Microsoft offers no way to
+(D-037), and the screen says so and links to where to remove the permission.
+
+**Settings, onboarding, integrations** — Settings → Calendar (connect, reconnect,
+disconnect, which calendar, mirror switch) and Notifications (reminders on or off,
+defaults) replace the placeholders. The Integrations page lists the calendars.
+Onboarding step 4's calendar buttons connect for real; mail stays "Soon" until 4.1.
+The top bar's calendar indicator shows the real next event.
+
+**Data** — one migration: calendar and notification preferences on `StudentProfile`.
+
+### Exit condition
+
+| Criterion | Result |
+| --- | --- |
+| A new OA event shows on the calendar, in the dashboard Upcoming list and in the connected provider calendar | Pass against fakes and recorded HTTP — an OA added to a drive appears in the calendar window and `/calendar/events/upcoming`, and is pushed (and updated, and removed) through the same sync runner the worker uses. **Not yet verified against a real Google or Microsoft account**: that needs the OAuth credentials (open item) |
+| Disconnecting revokes access and deletes stored tokens | Pass — the revoke call is made with the refresh token, the tokens are null in the database, the status is `DISCONNECTED`, pending pushes stop claiming to be on their way, and an audit entry exists. Verified for Google (revoked), Microsoft (unsupported, said plainly) and a provider that cannot be reached (tokens still deleted) |
+| A provider failure leaves local data unchanged | Pass — title, description, category and time are identical before and after; the event is marked failed with a plain reason and the student is notified |
+| Reminders are delivered by a scheduled job | Pass — the running worker delivered a due reminder to the bell within its 30-second sweep; delivery is idempotent under three concurrent sweeps |
+| A second student cannot read, change, push or delete another's events, nor point at their connected account | Pass |
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| **Live verification with a real Google and Microsoft account.** Everything is built and tested against fakes and canned provider responses; the first real connection needs the OAuth client credentials in `.env` (see `.env.example`) | FR-044 | when credentials are added |
+| Reminders are in-app only; the email channel exists in the schema but needs the mailbox | FR-045 | 4.1 |
+| All-day events: the API and both adapters support them, the event form does not offer it | FR-012 | on request |
+| Key rotation: ciphertext carries a key version so rotation is possible, but there is no re-encryption job or documented procedure yet | NFR-006 | 6.1 |
+| Calendar sync is push only (SRS §6.3: the calendar is a copy); changes made in Google or Outlook are not read back | FR-044 | by design |
+| The dashboard's Upcoming list does not show an event's sync status | UI §11 | 2.3 polish |
+| Microsoft's calendar time zone is reported as UTC, because times are sent in UTC | FR-044 | with live verification |
+
+### Notes
+
+- Found by the end-to-end suite: events opened from the Upcoming panel had no
+  reminders loaded, so the edit dialog showed none and saving would have deleted them.
+  The API now includes them, and the dialog never sends reminders it does not know.
+- Found by the end-to-end suite: "Add to calendar" inside the edit dialog was a submit
+  button, so pressing Enter in the title ran it instead of saving. Now `type="button"`.
+- A 1-day reminder for an event tomorrow morning is skipped once it is past that time,
+  as designed; the dialog says so beside the choices.
+- Found by the end-to-end suite: opening an event straight after saving it could use a
+  slightly stale list row and show the old reminders, so saving again would put them
+  back. The edit dialog now loads the event afresh, and falls back to not touching
+  reminders if that load fails.

@@ -96,10 +96,13 @@ test.describe('dashboard and search', () => {
     await page.getByLabel('What is it').fill('Epsilon online assessment');
     await page.getByRole('button', { name: 'Add event' }).last().click();
 
-    await expect(page.getByText('Epsilon online assessment', { exact: true })).toBeVisible();
+    // Scoped to the page: the top bar's next-event indicator shows the same title.
+    await expect(
+      page.locator('#main').getByText('Epsilon online assessment', { exact: true }),
+    ).toBeVisible();
     // UI 11: a day heading and a countdown, and a status that is not colour alone.
-    await expect(page.getByText('Tomorrow').first()).toBeVisible();
-    await expect(page.getByText('Online assessment').first()).toBeVisible();
+    await expect(page.locator('#main').getByText('Tomorrow').first()).toBeVisible();
+    await expect(page.locator('#main').getByText('Online assessment').first()).toBeVisible();
   });
 
   test('the command palette finds an application and opens it from the keyboard', async ({

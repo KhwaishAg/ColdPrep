@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bell, CalendarClock, ChevronRight, Menu, Search } from 'lucide-react';
+import { CalendarClock, ChevronRight, Menu, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Kbd } from '@/components/ui/badge';
 import { UserAvatar } from '@/components/shared/company-avatar';
@@ -11,6 +11,9 @@ import { useSession } from '@/lib/auth-client';
 import { Skeleton } from '@/components/shared/skeleton';
 import { navItemForPath } from '@/components/navigation/nav-config';
 import { useShortcutLabel } from '@/lib/client-only';
+import { useApiResource } from '@/lib/use-api-resource';
+import { countdown } from '@/lib/format';
+import { NotificationBell } from './notification-bell';
 
 /**
  * The bar at the top of the content column (UI 8).
@@ -94,17 +97,7 @@ export function ContextBar({
 
         <CalendarIndicator />
 
-        <button
-          type="button"
-          aria-label="Notifications"
-          className={cn(
-            'transition-ui relative text-text-secondary hover:bg-surface-hover hover:text-text',
-            'flex size-8 items-center justify-center rounded-control',
-            'focus-visible:outline-2 focus-visible:outline-ring',
-          )}
-        >
-          <Bell className="size-4" aria-hidden />
-        </button>
+        <NotificationBell />
 
         {/* Below lg the sidebar is hidden, so this is the only place the
             signed-in student appears. */}
@@ -151,19 +144,31 @@ function Breadcrumb({ current }: { current: string }): React.ReactElement {
 }
 
 /**
- * UI 8's calendar indicator: the next thing on the calendar, at a glance.
- *
- * A skeleton until step 2.2 builds the calendar — showing a made-up next event
- * would be worse than showing it is still loading (UI 43: no fake data).
+ * UI 8's calendar indicator: the next thing on the calendar, at a glance. A link
+ * to the calendar, so the answer to "what is next?" is one click from anywhere.
  */
 function CalendarIndicator(): React.ReactElement {
+  const upcoming = useApiResource<{ id: string; title: string; startsAt: string }[]>(
+    '/calendar/events/upcoming?limit=1',
+  );
+  const next = upcoming.data?.[0];
   return (
-    <div
-      className="hidden h-8 items-center gap-2 rounded-control border border-border bg-surface px-2.5 md:flex"
+    <Link
+      href="/calendar"
+      className="transition-ui hidden h-8 max-w-56 items-center gap-2 rounded-control border border-border bg-surface px-2.5 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-ring md:flex"
       title="Your next scheduled event"
     >
-      <CalendarClock className="size-3.5 text-text-muted" aria-hidden />
-      <Skeleton className="h-2.5 w-16" />
-    </div>
+      <CalendarClock className="size-3.5 shrink-0 text-text-muted" aria-hidden />
+      {upcoming.status === 'loading' ? (
+        <Skeleton className="h-2.5 w-16" />
+      ) : next ? (
+        <span className="truncate text-xs text-text-secondary">
+          <span className="font-medium text-text">{next.title}</span> ·{' '}
+          {countdown(new Date(next.startsAt))}
+        </span>
+      ) : (
+        <span className="text-xs text-text-muted">Nothing scheduled</span>
+      )}
+    </Link>
   );
 }

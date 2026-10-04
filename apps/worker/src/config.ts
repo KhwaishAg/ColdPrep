@@ -17,6 +17,16 @@ const schema = z.object({
   LLM_API_KEY: z.string().default(''),
   LLM_MODEL: z.string().default(''),
   LLM_BASE_URL: z.string().default(''),
+
+  // Needed to refresh tokens and push calendar events (step 2.2). Optional: a provider
+  // with no credentials is simply unavailable, never an error at startup.
+  GOOGLE_CLIENT_ID: z.string().default(''),
+  GOOGLE_CLIENT_SECRET: z.string().default(''),
+  GOOGLE_REDIRECT_URI: z.string().default(''),
+  MICROSOFT_CLIENT_ID: z.string().default(''),
+  MICROSOFT_CLIENT_SECRET: z.string().default(''),
+  MICROSOFT_TENANT_ID: z.string().default('common'),
+  MICROSOFT_REDIRECT_URI: z.string().default(''),
 });
 
 export type WorkerEnv = z.infer<typeof schema>;

@@ -28,6 +28,8 @@ import { IntelligenceModule } from './intelligence/intelligence.module';
 import { MemoryModule } from './memory/memory.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { SearchModule } from './search/search.module';
+import { IntegrationsModule } from './integrations/integrations.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -62,6 +64,8 @@ import { SearchModule } from './search/search.module';
     MemoryModule,
     AnalyticsModule,
     SearchModule,
+    IntegrationsModule,
+    NotificationsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

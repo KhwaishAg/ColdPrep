@@ -158,7 +158,7 @@ test.describe('on-campus drives', () => {
 
     // The OA is on the dashboard's Upcoming list.
     await page.goto('/dashboard');
-    await expect(page.getByText('Online assessment').first()).toBeVisible();
+    await expect(page.locator('#main').getByText('Online assessment').first()).toBeVisible();
 
     // And the campus counts follow.
     await page.goto('/on-campus');

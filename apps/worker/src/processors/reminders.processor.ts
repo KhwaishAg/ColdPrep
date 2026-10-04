@@ -1,42 +1,77 @@
-import { Processor } from '@nestjs/bullmq';
+import { InjectQueue, Processor } from '@nestjs/bullmq';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
+import type { Job, Queue } from 'bullmq';
+import { deliverDueReminders } from '@coldprep/integrations';
 import { QUEUE_NAMES, QUEUE_POLICIES } from '@coldprep/shared';
 import { BaseProcessor, type EnvelopedJob, type JobOutcome } from './base.processor';
 import { JobRecordService } from '../job-record.service';
 
+/** How often due reminders are looked for. Reminders are minutes-grained, so this is generous. */
+const SWEEP_EVERY_MS = 30_000;
+
 /**
- * FR-045. Delivered from a delayed job, so a reminder fires at an absolute
- * time rather than drifting with the process.
+ * FR-045. Registers the scheduled job that delivers reminders.
  *
- * The consumer and its lifecycle are wired now; the work itself lands in step 2.2.
+ * A repeatable job rather than one delayed job per reminder: a reminder is a row
+ * with an absolute time, so when an event moves the row simply changes, with no
+ * stale delayed job left in Redis to cancel. If Redis loses its state, the next
+ * sweep still finds everything that is due, because the database is the record.
+ */
+@Injectable()
+export class ReminderScheduler implements OnModuleInit {
+  constructor(@InjectQueue(QUEUE_NAMES.reminders) private readonly queue: Queue) {}
+
+  async onModuleInit(): Promise<void> {
+    await this.queue.upsertJobScheduler(
+      'reminder-sweep',
+      { every: SWEEP_EVERY_MS },
+      {
+        name: 'sweep',
+        data: {},
+        opts: { removeOnComplete: true, removeOnFail: 50, attempts: 1 },
+      },
+    );
+  }
+}
+
+/**
+ * Delivers every reminder that has come due as an in-app notification. The
+ * delivery itself is idempotent (see `deliverDueReminders`), so overlapping
+ * sweeps or a retry cannot notify twice.
  */
 @Processor(QUEUE_NAMES.reminders, {
   concurrency: QUEUE_POLICIES[QUEUE_NAMES.reminders].concurrency,
 })
 export class RemindersProcessor extends BaseProcessor {
-  constructor(jobRecords: JobRecordService) {
-    super(jobRecords, QUEUE_NAMES.reminders);
+  constructor(private readonly records: JobRecordService) {
+    super(records, QUEUE_NAMES.reminders);
   }
 
   protected startMessage(): string {
-    return 'Preparing your reminder...';
+    return 'Delivering your reminders...';
   }
 
-  protected async handle(_job: EnvelopedJob): Promise<JobOutcome> {
-    throw new NotImplementedYet('reminders', '2.2');
+  /**
+   * The sweep is a scheduled job, not student-initiated work, so it has no job
+   * record to update; it bypasses the base class's record keeping.
+   */
+  override async process(job: Job): Promise<JobOutcome> {
+    const { delivered, skipped } = await deliverDueReminders(this.records.client);
+    if (delivered > 0 || skipped > 0) {
+      console.warn(
+        JSON.stringify({
+          level: 'info',
+          queue: QUEUE_NAMES.reminders,
+          msg: `reminder sweep: ${delivered} delivered, ${skipped} skipped`,
+          jobId: job.id,
+          time: new Date().toISOString(),
+        }),
+      );
+    }
+    return {};
   }
-}
 
-/**
- * Thrown by a consumer whose step has not been built yet. Carries a
- * `userMessage` so the job record shows something honest rather than a stack
- * trace, and is non-retryable in spirit — retrying will not implement it.
- */
-class NotImplementedYet extends Error {
-  readonly userMessage: string;
-
-  constructor(queue: string, step: string) {
-    super(`The ${queue} queue is wired but its work arrives in step ${step}.`);
-    this.name = 'NotImplementedYet';
-    this.userMessage = 'That part of ColdPrep is not built yet.';
+  protected handle(_job: EnvelopedJob): Promise<JobOutcome> {
+    return Promise.resolve({});
   }
 }

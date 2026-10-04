@@ -10,3 +10,5 @@ export * from './funnel';
 export * from './eligibility';
 export * from './campus';
 export * from './schemas/campus';
+export * from './reminders';
+export * from './schemas/calendar';
