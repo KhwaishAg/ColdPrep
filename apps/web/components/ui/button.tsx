@@ -59,6 +59,9 @@ export function Button({
   return (
     <Component
       data-slot="button"
+      // A button is not a submit button unless it says so: inside a form, the default
+      // would quietly turn any action button into one (Enter in a field would run it).
+      {...(asChild ? {} : { type: 'button' as const })}
       className={cn(buttonVariants({ variant, size }), className)}
       {...props}
     />

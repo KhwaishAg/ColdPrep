@@ -57,13 +57,34 @@ test.describe('application shell', () => {
     await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
   });
 
-  test('has no horizontal overflow at this width', async ({ page }) => {
-    await page.goto('/design-system');
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
-    );
-    expect(overflow).toBe(false);
-  });
+  // Compared with the visual viewport, not clientWidth: on a phone the browser widens the
+  // layout viewport to fit overflowing content, so scrollWidth and clientWidth grow together
+  // and an overflowing page looks fine to a naive check.
+  for (const path of [
+    '/dashboard',
+    '/today',
+    '/tasks',
+    '/calendar',
+    '/on-campus',
+    '/applications',
+    '/companies',
+    '/off-campus',
+    '/profile',
+    '/settings',
+    '/integrations',
+    '/design-system',
+  ]) {
+    test(`${path} has no horizontal overflow at this width`, async ({ page }) => {
+      await page.goto(path);
+      await page.waitForLoadState('networkidle');
+      const overflow = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          Math.ceil(window.visualViewport?.width ?? window.innerWidth) + 1,
+      );
+      expect(overflow).toBe(false);
+    });
+  }
 });
 
 test.describe('theme', () => {

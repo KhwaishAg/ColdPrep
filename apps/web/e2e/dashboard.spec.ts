@@ -48,7 +48,11 @@ test.describe('dashboard and search', () => {
     page,
   }) => {
     await expect(page.getByRole('heading', { name: 'Placement Readiness' })).toBeVisible();
-    await page.getByRole('button', { name: 'How Placement Readiness is calculated' }).focus();
+    const info = page.getByRole('button', { name: 'How Placement Readiness is calculated' });
+    // Scrolled into view first: Radix closes a tooltip when the page scrolls, and focusing
+    // a control below the fold would scroll it.
+    await info.scrollIntoViewIfNeeded();
+    await info.focus();
     const tip = page.getByRole('tooltip');
     await expect(tip).toContainText('Calculated from application activity, preparation progress');
     // UI 10: not a fake scientific measurement, so what is missing is stated.

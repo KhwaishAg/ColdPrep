@@ -338,9 +338,26 @@
     transition-timing-function: var(--ease-out-soft);
   }
 
+  /* UI 12, UI 35: ticking a task off. A small pop on the box, 220ms, nothing more. */
+  @keyframes task-check-pop {
+    0% {
+      transform: scale(0.8);
+    }
+    55% {
+      transform: scale(1.18);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  .task-check-pop {
+    animation: task-check-pop 220ms var(--ease-out-soft);
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .transition-ui,
-    .transition-ui * {
+    .transition-ui *,
+    .task-check-pop {
       transition-duration: 1ms !important;
       animation-duration: 1ms !important;
     }

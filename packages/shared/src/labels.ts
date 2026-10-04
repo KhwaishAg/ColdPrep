@@ -11,6 +11,7 @@ import type {
   ProficiencyLevel,
   StageOutcome,
   TargetRoleCategory,
+  TaskCategory,
   TaskPriority,
   TopicCategory,
 } from './enums';
@@ -249,4 +250,14 @@ export const PROVIDER_LABELS: Readonly<
 > = {
   GOOGLE: { name: 'Google', calendar: 'Google Calendar' },
   MICROSOFT: { name: 'Microsoft', calendar: 'Outlook Calendar' },
+};
+
+export const TASK_CATEGORY_LABELS: Readonly<Record<TaskCategory, StatusDescriptor>> = {
+  PREPARATION: { label: 'Preparation', icon: 'BookOpen', tone: 'progress' },
+  APPLICATION: { label: 'Application', icon: 'Briefcase', tone: 'info' },
+  OUTREACH: { label: 'Outreach', icon: 'Send', tone: 'info' },
+  FOLLOW_UP: { label: 'Follow-up', icon: 'CornerUpRight', tone: 'info' },
+  ADMIN: { label: 'Admin', icon: 'FileText', tone: 'neutral' },
+  INTERVIEW: { label: 'Interview', icon: 'CalendarClock', tone: 'interview' },
+  OTHER: { label: 'Other', icon: 'CheckSquare', tone: 'task' },
 };

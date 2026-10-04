@@ -12,3 +12,5 @@ export * from './campus';
 export * from './schemas/campus';
 export * from './reminders';
 export * from './schemas/calendar';
+export * from './tasks';
+export * from './schemas/tasks';

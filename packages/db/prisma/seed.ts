@@ -529,8 +529,9 @@ async function main(): Promise<void> {
         name,
         sortOrder: index,
         isDoneColumn: name === 'Done',
+        isTodayColumn: name === 'Today',
       },
-      update: { sortOrder: index, isDoneColumn: name === 'Done' },
+      update: { sortOrder: index, isDoneColumn: name === 'Done', isTodayColumn: name === 'Today' },
     });
   }
   console.log(`  board "${board.name}" with ${columns.length} columns`);
@@ -1373,6 +1374,240 @@ async function main(): Promise<void> {
     });
   }
   console.log(`  ${seededReminders} demo reminders`);
+
+  // --- step 2.3: tasks on the board ---------------------------------------------
+  // Spread across the columns so the board, Today and the dashboard all have
+  // something real to show: due today, overdue, in progress, and a few finished
+  // over the last fortnight (which is also what the analytics study-time chart
+  // draws from).
+  const columnByName = new Map(
+    (await prisma.boardColumn.findMany({ where: { boardId: board.id } })).map((c) => [
+      c.name,
+      c.id,
+    ]),
+  );
+  const dsaLabel = await prisma.taskLabel.upsert({
+    where: { userId_name: { userId: user.id, name: 'dsa' } },
+    create: { userId: user.id, name: 'dsa', tone: 'progress' },
+    update: {},
+  });
+  const behavioralLabel = await prisma.taskLabel.upsert({
+    where: { userId_name: { userId: user.id, name: 'behavioral' } },
+    create: { userId: user.id, name: 'behavioral', tone: 'interview' },
+    update: {},
+  });
+  const topics = await prisma.topic.findMany({ orderBy: { sortOrder: 'asc' }, take: 6 });
+  const endOfToday = new Date(Date.now() + 3 * HOUR);
+  const daysFromNow = (n: number) => new Date(Date.now() + n * DAY);
+
+  const boardTaskSeeds: {
+    title: string;
+    column: string;
+    category:
+      'PREPARATION' | 'APPLICATION' | 'OUTREACH' | 'FOLLOW_UP' | 'ADMIN' | 'INTERVIEW' | 'OTHER';
+    priority: 'MUST_DO' | 'SHOULD_DO' | 'IF_TIME';
+    estimateMinutes: number;
+    dueAt?: Date;
+    domain?: string;
+    labels?: string[];
+    doneDaysAgo?: number;
+  }[] = [
+    {
+      title: 'Solve 2 binary search problems',
+      column: 'Today',
+      category: 'PREPARATION',
+      priority: 'MUST_DO',
+      estimateMinutes: 45,
+      dueAt: endOfToday,
+      labels: [dsaLabel.id],
+    },
+    {
+      title: 'Revise SQL joins',
+      column: 'Today',
+      category: 'PREPARATION',
+      priority: 'SHOULD_DO',
+      estimateMinutes: 30,
+      dueAt: endOfToday,
+    },
+    {
+      title: 'Send 3 targeted outreach emails',
+      column: 'Today',
+      category: 'OUTREACH',
+      priority: 'SHOULD_DO',
+      estimateMinutes: 20,
+      dueAt: endOfToday,
+    },
+    {
+      title: 'Prepare Amazon LP answers',
+      column: 'This Week',
+      category: 'INTERVIEW',
+      priority: 'MUST_DO',
+      estimateMinutes: 45,
+      dueAt: daysFromNow(2),
+      domain: 'amazon.com',
+      labels: [behavioralLabel.id],
+    },
+    {
+      title: 'Follow up with Zomato recruiter',
+      column: 'This Week',
+      category: 'FOLLOW_UP',
+      priority: 'MUST_DO',
+      estimateMinutes: 10,
+      dueAt: daysFromNow(-1),
+      domain: 'zomato.com',
+    },
+    {
+      title: 'Mock interview with a senior',
+      column: 'In Progress',
+      category: 'INTERVIEW',
+      priority: 'SHOULD_DO',
+      estimateMinutes: 60,
+      dueAt: daysFromNow(3),
+    },
+    {
+      title: 'Practise DBMS normalisation',
+      column: 'Backlog',
+      category: 'PREPARATION',
+      priority: 'IF_TIME',
+      estimateMinutes: 40,
+    },
+    {
+      title: 'Add DriftWatch metrics to the resume',
+      column: 'Backlog',
+      category: 'ADMIN',
+      priority: 'SHOULD_DO',
+      estimateMinutes: 25,
+    },
+    {
+      title: 'Arrays and hashing, 4 problems',
+      column: 'Done',
+      category: 'PREPARATION',
+      priority: 'SHOULD_DO',
+      estimateMinutes: 60,
+      doneDaysAgo: 1,
+      labels: [dsaLabel.id],
+    },
+    {
+      title: 'OS scheduling revision',
+      column: 'Done',
+      category: 'PREPARATION',
+      priority: 'SHOULD_DO',
+      estimateMinutes: 45,
+      doneDaysAgo: 3,
+    },
+    {
+      title: 'Apply to Razorpay backend internship',
+      column: 'Done',
+      category: 'APPLICATION',
+      priority: 'MUST_DO',
+      estimateMinutes: 30,
+      doneDaysAgo: 4,
+      domain: 'razorpay.com',
+    },
+    {
+      title: 'Two-pointer problems, 5 problems',
+      column: 'Done',
+      category: 'PREPARATION',
+      priority: 'SHOULD_DO',
+      estimateMinutes: 50,
+      doneDaysAgo: 8,
+      labels: [dsaLabel.id],
+    },
+    {
+      title: 'SQL window functions',
+      column: 'Done',
+      category: 'PREPARATION',
+      priority: 'SHOULD_DO',
+      estimateMinutes: 40,
+      doneDaysAgo: 10,
+    },
+  ];
+
+  let seededTasks23 = 0;
+  for (const [index, seed] of boardTaskSeeds.entries()) {
+    const columnId = columnByName.get(seed.column);
+    if (!columnId) continue;
+    const companyId = seed.domain ? companyIdByDomain.get(seed.domain) : undefined;
+    const existing = await prisma.task.findFirst({ where: { userId: user.id, title: seed.title } });
+    const common = {
+      columnId,
+      category: seed.category,
+      priority: seed.priority,
+      estimateMinutes: seed.estimateMinutes,
+      dueAt: seed.dueAt ?? null,
+      companyId: companyId ?? null,
+      sortOrder: index * 1024,
+    };
+    if (existing) {
+      // Earlier seeds left these without a column or a due date: bring them onto the board.
+      if (existing.columnId === null) {
+        await prisma.task.update({
+          where: { id: existing.id },
+          data: { ...common, dueAt: existing.dueAt ?? common.dueAt },
+        });
+      }
+      continue;
+    }
+    const done = seed.doneDaysAgo !== undefined;
+    const completedAt = done ? daysFromNow(-(seed.doneDaysAgo as number)) : null;
+    const task = await prisma.task.create({
+      data: {
+        userId: user.id,
+        title: seed.title,
+        ...common,
+        status: done ? 'DONE' : seed.column === 'In Progress' ? 'IN_PROGRESS' : 'OPEN',
+        completedAt,
+        isDemo: true,
+        topicId:
+          seed.category === 'PREPARATION'
+            ? (topics[index % Math.max(topics.length, 1)]?.id ?? null)
+            : null,
+        labels: { create: (seed.labels ?? []).map((labelId) => ({ labelId })) },
+      },
+    });
+    if (done && seed.category === 'PREPARATION' && completedAt) {
+      await prisma.studySession.create({
+        data: {
+          userId: user.id,
+          taskId: task.id,
+          topicId: task.topicId,
+          minutes: seed.estimateMinutes,
+          startedAt: new Date(completedAt.getTime() - seed.estimateMinutes * 60_000),
+          endedAt: completedAt,
+          isDemo: true,
+        },
+      });
+    }
+    seededTasks23 += 1;
+  }
+
+  // A few longer study sessions over the last six weeks, so the weekly study chart has a shape.
+  if ((await prisma.studySession.count({ where: { userId: user.id, taskId: null } })) === 0) {
+    const weeklyMinutes = [
+      [90, 60],
+      [120, 45, 60],
+      [60, 75],
+      [150, 60],
+      [90, 120, 30],
+      [105, 60],
+    ];
+    for (const [week, sessions] of weeklyMinutes.entries()) {
+      for (const [i, minutes] of sessions.entries()) {
+        const startedAt = new Date(Date.now() - ((5 - week) * 7 + 2 + i * 2) * DAY);
+        await prisma.studySession.create({
+          data: {
+            userId: user.id,
+            minutes,
+            startedAt,
+            endedAt: new Date(startedAt.getTime() + minutes * 60_000),
+            topicId: topics[(week + i) % Math.max(topics.length, 1)]?.id ?? null,
+            isDemo: true,
+          },
+        });
+      }
+    }
+  }
+  console.log(`  ${seededTasks23} demo tasks on the board`);
 
   console.log('Done. Everything above is marked isDemo, so a real import replaces it cleanly.');
 }

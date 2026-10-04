@@ -12,7 +12,7 @@ What is built, step by step. Updated at the end of every step in
 | 1 | 1.4 Dashboard and global search | **Done** | 2026-10-04 |
 | 2 | 2.1 On-campus | **Done** | 2026-10-04 |
 | 2 | 2.2 Calendar, reminders and the integrations framework | **Done** (live Google/Microsoft check pending credentials) | 2026-10-04 |
-| 2 | 2.3 Tasks, Kanban and Today | Not started | — |
+| 2 | 2.3 Tasks, Kanban and Today | **Done** | 2026-10-04 |
 | 2 | 2.4 Analytics | Not started | — |
 | 3 | 3.1 Company intelligence | Not started | — |
 | 3 | 3.2 Fit engine | Not started | — |
@@ -620,3 +620,87 @@ The top bar's calendar indicator shows the real next event.
   slightly stale list row and show the old reminders, so saving again would put them
   back. The edit dialog now loads the event afresh, and falls back to not touching
   reminders if that load fails.
+
+
+---
+
+## Step 2.3 — Tasks, Kanban and Today
+
+Completed 4 October 2026.
+
+### Built
+
+**Weekly board (UI §25, FR-050, FR-053)** — Backlog, This Week, Today, In Progress and
+Done by default, created on first use. Columns are configurable: add, rename, reorder
+(Move left or right), delete (its cards move to the first remaining column, never
+deleted with it), set a soft work-in-progress limit (a warning, nothing is blocked),
+and choose which column means Done and which feeds Today. Drag with a mouse, a finger
+(a short press, so scrolling still works) or the keyboard: Space lifts a card, the arrows
+move it, Space drops it, Enter opens it. Order is persisted: the client says which two
+cards a task landed between and the server works out the position, renumbering the
+column if repeated drops into one gap have squeezed the positions together. `N` adds a
+task from anywhere on the board.
+
+**Tasks (FR-051)** — title, description, priority, category, estimate, due date, labels,
+and links to a company, an application or a topic from the catalogue. Add and edit in
+one dialog; its Column select is the non-drag way to move a card.
+
+**Today (UI §24, FR-052)** — the date, "4 / 7 tasks complete" with a progress bar, and
+the tasks grouped Must Do, Should Do and If I Have Time. It shows what is due today,
+what is overdue (flagged, and first in its group), what is in the Today column, and what
+was finished today, so progress does not shrink when something is ticked off. The day is
+the student's, in their own time zone. A single field adds a task due today; `N` focuses it.
+
+**Dashboard Today (UI §12, FR-041)** — the top five by importance with a checkbox, title,
+category, estimate, company and priority, a 220ms completion pop (off for reduced
+motion), and a link to the full page.
+
+**Study sessions (FR-054)** — completing a preparation task that has an estimate records
+the study time it stood for; reopening it removes the credit. Time can also be logged by
+hand (`POST /tasks/study-sessions`). This is what the analytics study-time chart draws on.
+
+**API** — `GET /tasks/board`, `GET /tasks/today?tz=`, `POST /tasks`, `GET/PATCH/DELETE
+/tasks/:id`, `POST /tasks/:id/move`, `POST /tasks/:id/complete`, `POST/PATCH/DELETE
+/tasks/columns`, `POST /tasks/columns/reorder`, `GET/POST/DELETE /tasks/labels`,
+`GET /tasks/topics`, `POST/GET /tasks/study-sessions`.
+
+**Data** — one migration: a flag marking which board column is Today. Tasks quick-added
+before the board existed are placed on first view, not left invisible.
+
+**Seed** — thirteen demo tasks across all five columns, including one overdue and a few
+finished over the last fortnight, two labels, and six weeks of study sessions.
+
+### Exit condition (SRS §12.5)
+
+| Criterion | Result |
+| --- | --- |
+| A task can be created, moved between columns, completed and linked to an application | Pass — API and end-to-end: created in the dialog with an application linked, moved to In Progress, ticked to Done, and the card shows the company |
+| The daily view shows tasks due today and overdue tasks | Pass — due today and overdue appear grouped by priority, overdue first and flagged; a task due later does not |
+| Ordering is persisted | Pass — a drop survives a reload, and 55 drops into one gap leave no two cards tied |
+| A second student cannot read, move, complete or delete another's task, nor drop a card in their column | Pass |
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| Tasks with a due date are not drawn on the calendar as gray task events | UI §23 | on request |
+| Keyboard shortcuts are `N` (new task) and the drag keys; there are no per-card shortcuts | FR-053 | on request |
+| A task's topic link is to the catalogue only; topic progress arrives with the preparation hub | FR-051 | 5.1 |
+| Keyboard-moving a card into a column scrolled out of view does not work at phone width (a dnd-kit limitation); the dialog's Column select is the route there | NFR-012 | by design |
+| Deleting a task is not written to the audit trail (it is not one of the sensitive actions in SRS §8.2) | SRS §8.2 | by design |
+
+### Notes
+
+- Found by the end-to-end suite: the board's "Add task" buttons carry visually hidden
+  text, which is absolutely positioned and, with no positioned ancestor, escaped the
+  scrolling board and stretched the whole page to 1105px on a phone. The existing
+  "no horizontal overflow" check compared `scrollWidth` with `clientWidth`, which grow
+  together when the browser widens the layout viewport, so it could not have caught it.
+  It now compares with the visual viewport, and runs on twelve pages at all three widths.
+- Found by the end-to-end suite: dropping a card by keyboard quickly could read a stale
+  render and conclude nothing had moved, skipping the save while the board showed the
+  move. The handlers now read the latest board from a ref and resync on a no-op drop.
+- A Radix menu is modal by default and locks the page while it closes, which left a
+  dialog opened from a menu item briefly unclickable; the column menu is non-modal.
+- `Button` now defaults to `type="button"`, so an action button inside a form can no
+  longer submit it by accident (the calendar dialog had hit this).

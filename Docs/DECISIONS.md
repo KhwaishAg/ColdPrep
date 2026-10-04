@@ -647,3 +647,70 @@ timetable, so Week is a column per day listing events in time order (stacked on 
 Month shows chips with the category icon, time and title from tablet up, and icons only on
 a phone, where tapping a day lists it underneath. Recorded as a layout deviation under the
 "spec as floor" choice.
+
+
+---
+
+## D-041 — A task's status follows its column
+
+**Step 2.3** · FR-050.
+
+The board is the one place a task's position lives, so status follows it rather than
+being a second thing to keep in step: the Done column means done (the student can
+designate any column as Done), a column named "In Progress" gives IN_PROGRESS, anything
+else is open. Dragging to Done completes a task and dragging it out reopens it, and one
+code path handles a drag, a tick, and a column being redefined so they cannot disagree.
+One more flag, "Today column", marks which column feeds the Today page (a migration).
+Both flags are exclusive: choosing a new Done column clears the old one and brings the
+cards in each into line. Matching "In Progress" by name is a deliberate shortcut: status
+is a cache for analytics, and a renamed column simply stops implying it.
+
+---
+
+## D-042 — Ordering is float positions, computed by the server
+
+**Step 2.3** · FR-053.
+
+Cards carry a float position, so dropping between two cards rewrites one row. The client
+sends the ids of the cards it landed between, not a position; the server reads the
+stored neighbours and works the position out, so a stale board cannot write an order that
+collides with a card it has not seen. After enough drops into one gap the floats become
+indistinguishable, so the server renumbers the column first. Both rules are pure
+functions in `@coldprep/shared`, tested including the squeeze case.
+
+---
+
+## D-043 — "Today" is the student's day
+
+**Step 2.3** · FR-052.
+
+Today, overdue and "finished today" are measured against the calendar day in the
+student's own time zone, not the server's or UTC; the browser sends its zone and an
+unknown one falls back to India. A due date is the end of that day, so a task due on the
+4th is not overdue until the 5th begins. The boundary maths is a pure function, tested
+across a daylight-saving change.
+
+---
+
+## D-044 — Finishing preparation credits study time
+
+**Step 2.3** · FR-054.
+
+Completing a task that is preparation (or linked to a topic) and has an estimate records a
+study session for that long, ending when it was completed. Reopening the task removes
+exactly that session, so ticking and unticking cannot inflate the total, and ticking
+twice does not double it. Time can also be logged by hand. Tasks that are not preparation
+never create study time.
+
+---
+
+## D-045 — Interaction choices on the board
+
+**Step 2.3** · UI §46, NFR-012.
+
+On a card, Space lifts and drops and Enter opens, so a keyboard user can do both without
+the library's default of Enter doing double duty. Touch drags start after a 200ms press so
+the board can still be scrolled with a finger. The ticking box stops pointer events so
+it ticks instead of dragging. Every move also has a non-drag route: the Column select in
+the task dialog. The one inline style in the product is dnd-kit's per-move transform,
+allowed with a stated reason.

@@ -1227,6 +1227,8 @@ model BoardColumn {
   sortOrder Int      @default(0)
   /// Marks the column whose cards count as finished (FR-054, analytics).
   isDoneColumn Boolean @default(false)
+  /// FR-052: cards in this column appear on the Today page, whatever their due date.
+  isTodayColumn Boolean @default(false)
   /// Optional WIP limit, shown as a soft warning rather than enforced.
   wipLimit  Int?
   createdAt DateTime @default(now())

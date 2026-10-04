@@ -37,6 +37,7 @@ import { Skeleton, SkeletonMetrics, SkeletonRows } from '@/components/shared/ske
 import { AddApplicationDialog } from '@/components/applications/add-application-dialog';
 import type { CompanyListRow } from '@/components/applications/types';
 import { QuickEventDialog, QuickTaskDialog } from './quick-add-dialogs';
+import { TodaySection } from './today-section';
 import { WelcomeGate } from './welcome-gate';
 
 interface UpcomingEvent {
@@ -86,7 +87,6 @@ const announceChange = (): void => {
  * priority order of UI §41: deadlines first, then actions, then the funnel and
  * attention, with charts last. The student comes here to *act*, not to admire.
  *
- * "Today" (UI §12) is part of 2.3 and joins this page there.
  */
 export function DashboardPage(): React.ReactElement {
   const dash = useApiResource<DashboardData>('/analytics/dashboard');
@@ -136,6 +136,7 @@ export function DashboardPage(): React.ReactElement {
         {/* UI §41: Upcoming deadlines come first, so they lead on a phone too. */}
         <div className="order-1 flex flex-col gap-4 lg:col-span-2">
           <UpcomingSection state={dash} onAddEvent={() => setQuick('event')} />
+          <TodaySection />
           <FunnelSection />
         </div>
         <div className="order-2 flex flex-col gap-4">
