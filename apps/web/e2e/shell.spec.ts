@@ -65,6 +65,7 @@ test.describe('application shell', () => {
     '/today',
     '/tasks',
     '/calendar',
+    '/analytics',
     '/on-campus',
     '/applications',
     '/companies',

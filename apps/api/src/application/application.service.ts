@@ -160,11 +160,20 @@ export class ApplicationService {
       // The event a correction supersedes: the newest stage event still in force.
       let corrects: string | null = null;
       if (plan.kind === 'CORRECTION') {
-        const target = await tx.applicationEvent.findFirst({
-          where: { applicationId: id, userId, toStage: { not: null }, correctedBy: null },
-          orderBy: [{ occurredAt: 'desc' }, { createdAt: 'desc' }],
-          select: { id: true },
-        });
+        // The event that put it where it is now (the stage being corrected), not merely the
+        // newest by date: events can be backdated, and the application's own "added" event is
+        // stamped with the moment it was created, so by date it can look newest of all.
+        const target =
+          (await tx.applicationEvent.findFirst({
+            where: { applicationId: id, userId, toStage: fromStage, correctedBy: null },
+            orderBy: [{ occurredAt: 'desc' }, { createdAt: 'desc' }],
+            select: { id: true },
+          })) ??
+          (await tx.applicationEvent.findFirst({
+            where: { applicationId: id, userId, toStage: { not: null }, correctedBy: null },
+            orderBy: [{ occurredAt: 'desc' }, { createdAt: 'desc' }],
+            select: { id: true },
+          }));
         corrects = target?.id ?? null;
       }
 

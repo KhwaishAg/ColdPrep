@@ -134,6 +134,8 @@ jobs:
       # `test` also switches off the per-IP sign-up limit, which the suite would
       # otherwise exhaust: it creates an account per spec (see D-013).
       NODE_ENV: test
+      # Specs build data over HTTP in bursts; the general per-second limit is skippable only under test.
+      DISABLE_RATE_LIMIT: 'true'
       LOG_LEVEL: warn
       DATABASE_URL: postgresql://coldprep:coldprep@localhost:5432/coldprep?schema=public
       REDIS_URL: redis://localhost:6379

@@ -328,6 +328,28 @@ describe('campus drives (step 2.1)', () => {
       expect(all.body.some((d: { id: string }) => d.id === drive.id)).toBe(true);
     });
 
+    it('restores a rejected application to how far it really got, even with backdated events', async () => {
+      const drive = await makeDrive(a, 'Backdate Co');
+      // Attended five days ago: the application's own "added" event is newer than this by date.
+      const withOa = await send('post', `/campus/drives/${drive.id}/events`, a, {
+        type: 'ONLINE_ASSESSMENT',
+        startsAt: inDays(-5),
+        attendance: 'ATTENDED',
+      }).expect(201);
+      const oaStage = stageOf(withOa.body, 'ONLINE_ASSESSMENT');
+      expect(withOa.body.application.stage).toBe('OA_PPT');
+
+      const rejected = await send('post', `/campus/stages/${oaStage}/outcome`, a, {
+        outcome: 'NOT_CLEARED',
+      }).expect(200);
+      expect(rejected.body.application.stage).toBe('REJECTED');
+      const restored = await send('post', `/campus/stages/${oaStage}/outcome`, a, {
+        outcome: 'CLEARED',
+        confirmCorrection: true,
+      }).expect(200);
+      expect(restored.body.application.stage).toBe('OA_PPT');
+    });
+
     it('deletes a drive with its calendar entries but keeps the company', async () => {
       const drive = await makeDrive(a, 'Delete Co');
       const withEvent = await send('post', `/campus/drives/${drive.id}/events`, a, {

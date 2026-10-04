@@ -1,6 +1,6 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { APPLICATION_CHANNELS } from '@coldprep/shared';
+import { APPLICATION_CHANNELS, analyticsQuerySchema, type AnalyticsQuery } from '@coldprep/shared';
 import { CurrentUserId } from '../common/decorators/current-user';
 import { ZodPipe } from '../common/zod-pipe';
 import { AnalyticsService } from './analytics.service';
@@ -15,6 +15,27 @@ export class AnalyticsController {
   @Get('dashboard')
   dashboard(@CurrentUserId() u: string) {
     return this.analytics.dashboard(u);
+  }
+
+  /** UI §28: the Placement Analytics page, with period and filters (FR-074). */
+  @Get('overview')
+  overview(
+    @CurrentUserId() u: string,
+    @Query(new ZodPipe(analyticsQuerySchema)) q: AnalyticsQuery,
+  ) {
+    return this.analytics.overview(u, q);
+  }
+
+  @Get('snapshots')
+  snapshots(@CurrentUserId() u: string, @Query('metric') metric?: string) {
+    return this.analytics.snapshots(u, metric);
+  }
+
+  /** Recompute the stored figures now, as a background job. */
+  @Post('refresh')
+  @HttpCode(202)
+  refresh(@CurrentUserId() u: string) {
+    return this.analytics.refresh(u);
   }
 
   @Get('funnel')

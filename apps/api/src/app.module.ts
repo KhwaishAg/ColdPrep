@@ -43,6 +43,8 @@ import { NotificationsModule } from './notifications/notifications.module';
     // SRS 8.2: a baseline rate limit on everything. Authentication and the
     // expensive AI endpoints get tighter limits of their own in 1.1 and 6.1.
     ThrottlerModule.forRoot({
+      // Only ever skippable under NODE_ENV=test, for specs that build a lot of data in a burst.
+      skipIf: () => process.env.NODE_ENV === 'test' && process.env.DISABLE_RATE_LIMIT === 'true',
       throttlers: [
         { name: 'short', ttl: 1_000, limit: 20 },
         { name: 'long', ttl: 60_000, limit: 300 },

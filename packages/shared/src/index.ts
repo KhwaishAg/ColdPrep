@@ -14,3 +14,5 @@ export * from './reminders';
 export * from './schemas/calendar';
 export * from './tasks';
 export * from './schemas/tasks';
+export * from './analytics';
+export * from './schemas/analytics';

@@ -714,3 +714,61 @@ the board can still be scrolled with a finger. The ticking box stops pointer eve
 it ticks instead of dragging. Every move also has a non-drag route: the Column select in
 the task dialog. The one inline style in the product is dnd-kit's per-move transform,
 allowed with a stated reason.
+
+
+---
+
+## D-046 — Analytics are cohort figures
+
+**Step 2.4** · FR-070, FR-074.
+
+A period's rates are about the applications sent in that period and how far each of them
+got, not about events that happened in the period. "Response rate, last 30 days" is
+"of what I sent, how many were answered", so it is always out of the sent count and
+never above 100%. The previous period is compared the same way. Counts are derived from
+the application events, so the dashboard, the funnel and the analytics page cannot drift
+apart (SRS §12.6, NFR-015).
+
+---
+
+## D-047 — Archiving keeps history, deleting removes it
+
+**Step 2.4** · SRS §12.6.
+
+Archived applications still count in the figures: archiving is tidying, not undoing that
+something was sent. Deleting a company deletes its applications and their events, so that
+history leaves the figures too; that is the student's explicit, confirmed act and is audited (the confirmation does not yet spell out that history goes too; listed as an open item in PROGRESS). A correction never overwrites: it adds an event that supersedes the earlier one.
+
+---
+
+## D-048 — What a correction supersedes
+
+**Step 2.4** · FR-015, NFR-015.
+
+A correction targets the latest in-force event whose destination is the application's
+current stage, not simply the latest event by creation or date; with backdated entries the
+simple rule picked the wrong event and left a phantom offer in the figures. For the same
+reason "the stage before a rejection" is the furthest stage the application ever reached
+(`furthestStage`). Both are covered by regression tests.
+
+---
+
+## D-049 — FunnelEvent is a projection
+
+**Step 2.4** · SRS §6.6.
+
+`FunnelEvent` is rebuilt from the application events (idempotently, per student) and is
+never the source of truth, so it can be dropped and regenerated. `MetricSnapshot` holds
+each window's figures and is replaced per window on every run, not appended. A nightly
+scheduled job refreshes both for every student and clears expired idempotency records. The
+analytics page itself reads live from the events, so it is never out of date.
+
+---
+
+## D-050 — Test-only rate-limit switch
+
+**Step 2.4** · NFR-008.
+
+The throttler's skip applies only when both `NODE_ENV=test` and `DISABLE_RATE_LIMIT=true`
+are set. The suites create many records in quick succession and the per-second limit
+caused false 429s. In any other environment the limits apply unchanged.

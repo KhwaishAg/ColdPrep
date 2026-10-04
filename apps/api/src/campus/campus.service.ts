@@ -8,7 +8,7 @@ import {
   calendarCategoryFor,
   countCampus,
   currentStageName,
-  deriveStage,
+  furthestStage,
   describeRule,
   evaluateEligibility,
   furthestRank,
@@ -581,7 +581,7 @@ export class CampusService {
         const events = application.events.filter(
           (e) => e.toStage !== 'REJECTED' && e.toStage !== 'WITHDRAWN',
         );
-        const restore = deriveStage(events) ?? mapped ?? 'APPLIED';
+        const restore = furthestStage(events) ?? mapped ?? 'APPLIED';
         await this.advance(
           userId,
           application.id,

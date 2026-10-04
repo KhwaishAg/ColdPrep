@@ -34,3 +34,5 @@ export function createPrismaClient(options: {
     log: options.log,
   });
 }
+
+export * from './analytics';

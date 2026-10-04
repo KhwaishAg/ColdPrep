@@ -11,7 +11,7 @@ import { WorkerIntegrations } from './integrations.service';
 import { FollowUpsProcessor } from './processors/follow-ups.processor';
 import { AiProcessor } from './processors/ai.processor';
 import { CompanyIngestionProcessor } from './processors/company-ingestion.processor';
-import { AnalyticsProcessor } from './processors/analytics.processor';
+import { AnalyticsProcessor, AnalyticsScheduler } from './processors/analytics.processor';
 import { CalendarSyncProcessor } from './processors/calendar-sync.processor';
 
 /**
@@ -43,6 +43,7 @@ import { CalendarSyncProcessor } from './processors/calendar-sync.processor';
     AiProcessor,
     CompanyIngestionProcessor,
     AnalyticsProcessor,
+    AnalyticsScheduler,
     CalendarSyncProcessor,
   ],
 })

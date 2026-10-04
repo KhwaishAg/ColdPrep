@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { APPLICATION_STAGES } from './enums';
+import { APPLICATION_STAGES, type ApplicationStage } from './enums';
 import {
   classifyChange,
   deriveStage,
+  furthestStage,
   isTerminal,
   outcomeFor,
   planStageChange,
@@ -129,5 +130,41 @@ describe('deriveStage (NFR-015: the events are the record)', () => {
 
   it('returns null when there are no stage events', () => {
     expect(deriveStage([])).toBeNull();
+  });
+});
+
+describe('furthestStage', () => {
+  const e = (
+    id: string,
+    toStage: ApplicationStage,
+    at: string,
+    correctsEventId: string | null = null,
+  ) => ({
+    id,
+    type: correctsEventId ? ('STAGE_CORRECTED' as const) : ('STAGE_CHANGED' as const),
+    toStage,
+    occurredAt: new Date(at),
+    correctsEventId,
+  });
+
+  it('is how far it got, not what happened last, so a backdated history is read correctly', () => {
+    // The "added" event is stamped now; the real progress was backdated before it.
+    const events = [
+      e('1', 'DISCOVERED', '2026-10-04T10:00:00Z'),
+      e('2', 'APPLIED', '2026-09-20T00:00:00Z'),
+      e('3', 'OA_PPT', '2026-09-28T00:00:00Z'),
+    ];
+    expect(furthestStage(events)).toBe('OA_PPT');
+  });
+
+  it('ignores a stage a correction replaced, and exits', () => {
+    const events = [
+      e('1', 'APPLIED', '2026-09-20T00:00:00Z'),
+      e('2', 'OFFER', '2026-10-01T00:00:00Z'),
+      e('3', 'HR_INTERVIEW', '2026-10-02T00:00:00Z', '2'),
+      e('4', 'REJECTED', '2026-10-03T00:00:00Z'),
+    ];
+    expect(furthestStage(events)).toBe('HR_INTERVIEW');
+    expect(furthestStage([])).toBeNull();
   });
 });

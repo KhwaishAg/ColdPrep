@@ -125,3 +125,23 @@ export function deriveStage(events: readonly StageEvent[]): ApplicationStage | n
 
   return (current as { stage: ApplicationStage } | null)?.stage ?? null;
 }
+
+/**
+ * The furthest stage an application has reached, from events still in force.
+ *
+ * Unlike `deriveStage` this ignores *when* events happened and looks only at how
+ * far along they were. That matters when events are backdated: the application's
+ * own "added" event is stamped with the moment it was created, so by timestamp it
+ * can look like the newest thing that ever happened. Restoring a stage after a
+ * correction wants "how far did it really get", which this answers.
+ */
+export function furthestStage(events: readonly StageEvent[]): ApplicationStage | null {
+  const superseded = new Set(events.map((e) => e.correctsEventId).filter(Boolean) as string[]);
+  let best: { stage: ApplicationStage; rank: number } | null = null;
+  for (const event of events) {
+    if (!event.toStage || superseded.has(event.id) || isTerminal(event.toStage)) continue;
+    const rank = RANK.get(event.toStage);
+    if (rank !== undefined && (!best || rank > best.rank)) best = { stage: event.toStage, rank };
+  }
+  return best?.stage ?? null;
+}

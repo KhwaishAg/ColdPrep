@@ -13,7 +13,7 @@ What is built, step by step. Updated at the end of every step in
 | 2 | 2.1 On-campus | **Done** | 2026-10-04 |
 | 2 | 2.2 Calendar, reminders and the integrations framework | **Done** (live Google/Microsoft check pending credentials) | 2026-10-04 |
 | 2 | 2.3 Tasks, Kanban and Today | **Done** | 2026-10-04 |
-| 2 | 2.4 Analytics | Not started | — |
+| 2 | 2.4 Analytics | **Done** | 2026-10-04 |
 | 3 | 3.1 Company intelligence | Not started | — |
 | 3 | 3.2 Fit engine | Not started | — |
 | 3 | 3.3 Outreach drafts and composer | Not started | — |
@@ -704,3 +704,80 @@ finished over the last fortnight, two labels, and six weeks of study sessions.
   dialog opened from a menu item briefly unclickable; the column menu is non-modal.
 - `Button` now defaults to `type="button"`, so an action button inside a form can no
   longer submit it by accident (the calendar dialog had hit this).
+
+
+---
+
+## Step 2.4 — Analytics
+
+Completed 4 October 2026.
+
+### Built
+
+**Placement Analytics (UI §28, FR-070 to FR-074)** — a period (7, 30, 90 days, all time,
+or a custom range), a channel switch (All, On-campus, Off-campus), a company, and a role
+keyword. Under them: the four headline numbers (applications, response, interview and
+offer rate, each with the counts behind it, "3 of 6", and the change in points against the
+period before), the three step-to-step conversion rates, Application Activity (sent,
+responses and interviews over time), the Placement Funnel, On-campus vs off-campus,
+campus assessment counts (received, attempted, cleared, participation and clearance),
+response rate by company and by role type, and weekly Preparation Activity. Every chart
+is also a table of its numbers for screen readers. A line under the headline says
+everything is calculated from the student's own records and that nothing is a model's
+estimate (FR-073).
+
+**What your data is telling you (UI §29)** — observations computed from the data, each
+with the figures it rests on: role type with a higher response rate, a channel getting
+further than the other, the biggest drop in the funnel, how long replies take, offers
+stalled at an assessment, assessment clearance, and study time compared fortnight to
+fortnight. With too little data it says so instead of guessing. Nothing here is generic text.
+
+**How the numbers are counted** — they are cohort figures: the applications *sent* in the
+period, and how far each of those got. So a 30-day response rate is "of what I sent in the
+last 30 days, how many were answered", and cannot exceed 100% however the dates fall.
+Counts come from the application events, not from a stored counter, so the dashboard, the
+funnel and this page agree by construction.
+
+**Aggregation (SRS §6.6)** — `FunnelEvent` rows are a projection of the events, rebuilt
+for a student on demand and by a nightly job; `MetricSnapshot` rows hold each window's
+figures and are replaced, not duplicated, on every run. `POST /analytics/refresh` queues
+a rebuild and returns a job ID. The nightly sweep also clears expired idempotency records.
+
+**API** — `GET /analytics/overview`, `GET /analytics/snapshots`, `POST /analytics/refresh`,
+beside the existing dashboard and funnel endpoints.
+
+### Exit condition (SRS §12.6, and Phase 2)
+
+| Criterion | Result |
+| --- | --- |
+| Dashboard counts reconcile with the underlying application events | Pass — a test builds ten applications with backdated events and checks the page's figures (8 sent, 4 replied, 2 interviews, 1 offer) against hand counts of the raw event rows |
+| Funnel metrics can be filtered by on-campus/off-campus and date range | Pass — by channel, company, role, preset and custom range; checked in the API and through the UI at three screen sizes |
+| Deleting or correcting a record does not silently corrupt history | Pass — a corrected offer leaves no phantom offer; archiving keeps an application's history in the figures; deleting a company removes its history (stated in D-047) |
+| Phase 2: a real campus season can be managed end to end | Pass on the product's side: drives with eligibility, the process stepper and attendance, calendar and reminders, tasks and Today, and analytics. Real Google and Microsoft accounts are the one pending check (2.2) |
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| Deleting a company asks for confirmation but does not say its applications and their history are removed too | SRS §12.6 | on request |
+| The saved metric snapshots are written nightly but nothing draws a trend from them yet | FR-072 | on request |
+| Activity is bucketed by UTC day and week, not by the student's own midnight | FR-072 | on request |
+| The channel comparison covers on-campus and off-campus only; referral and other sources are not compared | FR-074 | with 3.x outreach data |
+| "All time" preparation is capped at the last 26 weeks | UI §28 | on request |
+| Analytics for outreach (emails, replies per message) arrive with the sending steps | UI §28 | 4.x, 5.3 |
+| The insight rules are fixed; the AI-written coaching layer arrives with Placement Memory | UI §29 | 5.3 |
+
+### Notes
+
+- Found by the integration tests: when events carry backdated dates, a correction chose
+  the wrong event to supersede, leaving a phantom offer in the figures. A correction now
+  supersedes the latest event that put the application in its current stage. The campus
+  "restore after a corrected rejection" now uses the furthest stage ever reached for the
+  same reason. Both have regression tests.
+- Found by the integration tests: the funnel's step-to-step figure is a whole percentage,
+  not a fraction, which made the "biggest drop" observation read 100× too large.
+- The API's per-second rate limit can be switched off only when `NODE_ENV=test` and
+  `DISABLE_RATE_LIMIT=true` are both set, because the end-to-end suites make bursts of
+  setup calls. Production ignores it.
+- Found by the end-to-end suite: two seeded "Acme" companies made the company filter
+  pick the first; the test now creates one record per name.

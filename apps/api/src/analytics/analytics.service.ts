@@ -1,7 +1,20 @@
 import { Injectable } from '@nestjs/common';
+import { loadAnalyticsData, type PrismaClient } from '@coldprep/db';
 import {
+  activitySeries,
+  breakdown,
   buildFunnel,
+  campusStats,
+  cohortFor,
+  compareChannels,
+  computeFunnel,
+  computeInsights,
+  computeMetrics,
   computeReadiness,
+  preparationWeeks,
+  resolvePeriod,
+  type AnalyticsFilters,
+  type AnalyticsQuery,
   furthestRank,
   isTerminal,
   rankOf,
@@ -10,6 +23,7 @@ import {
 } from '@coldprep/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { CalendarService } from '../calendar/calendar.service';
+import { JobsService } from '../jobs/jobs.service';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -36,14 +50,16 @@ export class AnalyticsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly calendar: CalendarService,
+    private readonly jobs: JobsService,
   ) {}
 
   /** The student's applications with the events needed to derive progress. */
   private async loadApplications(userId: string) {
     const rows = await this.prisma.application.findMany({
-      where: { userId, isArchived: false },
+      where: { userId },
       select: {
         id: true,
+        isArchived: true,
         channel: true,
         stage: true,
         lastActivityAt: true,
@@ -68,6 +84,104 @@ export class AnalyticsService {
     );
   }
 
+  /**
+   * The Placement Analytics page (UI §28, FR-070 to FR-074).
+   *
+   * Every figure is derived from the student's own application events and records,
+   * so each is "from your records" and none is a model's estimate (FR-073). The
+   * calculations are pure functions in the shared package; this only loads the
+   * data, applies the period and filters, and assembles the answer.
+   */
+  async overview(userId: string, query: AnalyticsQuery, now: Date = new Date()) {
+    const data = await loadAnalyticsData(this.prisma as unknown as PrismaClient, userId);
+    const period = resolvePeriod(
+      query.period,
+      now,
+      {
+        from: query.from ? new Date(query.from) : undefined,
+        to: query.to ? new Date(query.to) : undefined,
+      },
+      data.earliest,
+    );
+    const filters: AnalyticsFilters = {
+      channel: query.channel,
+      companyId: query.companyId,
+      role: query.role,
+    };
+
+    const cohort = cohortFor(data.applications, filters, period);
+    const metrics = computeMetrics(cohort);
+    const previous = period.previous
+      ? computeMetrics(cohortFor(data.applications, filters, period.previous))
+      : null;
+    const funnel = computeFunnel(cohort);
+    const byType = breakdown(cohort, 'type');
+    const channels = compareChannels(data.applications, filters, period);
+    const oa = campusStats(data.drives, filters, period);
+
+    // Preparation is drawn over at most the last half year, so "all time" stays readable.
+    const prepFrom = new Date(
+      Math.max(period.from.getTime(), period.to.getTime() - 26 * 7 * 86_400_000),
+    );
+
+    return {
+      period: {
+        key: period.key,
+        label: period.label,
+        from: period.from.toISOString(),
+        to: period.to.toISOString(),
+        previous: period.previous
+          ? { from: period.previous.from.toISOString(), to: period.previous.to.toISOString() }
+          : null,
+      },
+      filters,
+      companies: data.companies,
+      metrics,
+      previous,
+      funnel,
+      activity: activitySeries(data.applications, filters, period),
+      byCompany: breakdown(cohort, 'company'),
+      byType,
+      channels,
+      oa,
+      preparation: preparationWeeks(data, { from: prepFrom, to: period.to }),
+      insights: computeInsights({
+        now,
+        cohort,
+        metrics,
+        funnel,
+        byType,
+        channels,
+        oa,
+        allApplications: data.applications,
+        filters,
+        studySessions: data.studySessions,
+      }),
+      // FR-073: nothing on this page is estimated by a model. When one is, it is marked.
+      provenance: 'DERIVED' as const,
+    };
+  }
+
+  /** The stored headline figures, for a trend over time. */
+  snapshots(userId: string, metric?: string) {
+    return this.prisma.metricSnapshot.findMany({
+      where: { userId, ...(metric ? { metric } : {}) },
+      orderBy: { periodEnd: 'asc' },
+      take: 500,
+    });
+  }
+
+  /** Recomputes this student's snapshots and funnel log in the background (NFR-002). */
+  refresh(userId: string) {
+    return this.jobs.enqueue({
+      queue: 'analytics',
+      name: 'snapshot',
+      userId,
+      data: { kind: 'SNAPSHOT' },
+      progressMessage: 'Updating your analytics...',
+    });
+  }
+
   async dashboard(userId: string) {
     const [apps, roles, upcoming, overdueFollowUps] = await Promise.all([
       this.loadApplications(userId),
@@ -86,7 +200,9 @@ export class AnalyticsService {
     const reached = (stage: Parameters<typeof rankOf>[0]) =>
       ranks.filter((r) => r >= (rankOf(stage) ?? Infinity)).length;
 
-    const active = apps.filter((a) => !isTerminal(a.stage)).length;
+    // Archived applications still count in the totals above (archiving hides one from a
+    // list, it does not un-happen it), but they are not "in play".
+    const active = apps.filter((a) => !isTerminal(a.stage) && !a.isArchived).length;
     const assessments = reached('OA_PPT');
 
     const pulse = {
@@ -149,6 +265,7 @@ export class AnalyticsService {
     const stale = apps.filter(
       (a) =>
         !isTerminal(a.stage) &&
+        !a.isArchived &&
         (rankOf(a.stage) ?? 0) >= (rankOf('APPLIED') ?? 2) &&
         now - a.lastActivityAt.getTime() > 7 * DAY,
     );
