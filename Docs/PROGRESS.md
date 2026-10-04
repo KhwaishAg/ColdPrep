@@ -882,3 +882,35 @@ role with mapped requirements) and a Zomato posting with requirements, all demo-
   stale workers before blaming the code.
 - The web fetcher's `robots.txt` handling, the private-address refusal and the LinkedIn
   refusal are tested against a real server on this machine, not by mocking.
+
+
+---
+
+## Step 3.2 — Fit engine (IN PROGRESS, not finished)
+
+Saved mid-step on 4 October 2026. Do not treat as done.
+
+**Built and passing**: the pure engine (`packages/shared/src/fit.ts`, 27 tests), the prompts
+and checks on what a model says (`fit-matching@1`, `fit-summary@1`, `packages/ai`, 7 tests),
+the loader and saver (`packages/db/src/fit.ts`), `FitRunner` (`packages/ingestion`), the
+worker job on the AI queue, `POST /opportunities/:id/fit-assessment` and
+`GET /opportunities/:id/fit`, fit on application lists, a fit run after a posting is read,
+the Company Detail fit panel and pipeline-card badge, demo seed data, a migration
+(`FitBand`, nullable score, notes), and 14 API integration tests (all passing).
+
+**Still to do**
+- Run the new e2e spec (`apps/web/e2e/fit.spec.ts`, written, not yet run) and the fixture
+  model's fit answers (`e2e/support/fixture-server.mjs`).
+- Full verification: `pnpm lint`, `pnpm typecheck`, `pnpm format:check`, `pnpm test`, the full
+  Playwright suite with `E2E_INGESTION_STACK=true`.
+- Visual check of the fit panel (light, dark, mobile).
+- Write this section properly: exit-condition table, open items, and DECISIONS entries
+  (rules-first score with a model that can only point at real profile items and word the
+  result; no number under 3 scorable requirements; preferences noted, not scored; history
+  kept and stale detection by digest; fit runs automatically after a posting, the model's
+  sentence only on request).
+- Mark the table row Done, then commit "Step 3.2: ..." and stop.
+
+**To resume**: restart the API, worker and web (`pnpm dev`), then run the e2e with
+`E2E_INGESTION_STACK=true` and the API/worker started with the fixture settings in
+`.github/workflows/ci.yml` (LLM_* pointing at 127.0.0.1:4010).

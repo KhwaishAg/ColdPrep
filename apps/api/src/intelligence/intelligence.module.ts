@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { IngestionController } from './ingestion.controller';
 import { IngestionService } from './ingestion.service';
+import { FitController } from './fit.controller';
+import { FitService } from './fit.service';
 
 /**
  * Intelligence domain (SRS 3.4).
@@ -15,8 +17,8 @@ import { IngestionService } from './ingestion.service';
  * can be replaced without the domain noticing.
  */
 @Module({
-  controllers: [IngestionController],
-  providers: [IngestionService],
-  exports: [IngestionService],
+  controllers: [IngestionController, FitController],
+  providers: [IngestionService, FitService],
+  exports: [IngestionService, FitService],
 })
 export class IntelligenceModule {}

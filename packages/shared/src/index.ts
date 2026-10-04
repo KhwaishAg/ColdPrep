@@ -19,3 +19,5 @@ export * from './schemas/analytics';
 export * from './skills';
 export * from './ingestion';
 export * from './schemas/ingestion';
+export * from './fit';
+export * from './schemas/fit';

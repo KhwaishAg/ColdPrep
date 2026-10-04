@@ -20,6 +20,12 @@ const LIST_INCLUDE = {
       type: true,
       location: true,
       company: { select: { id: true, name: true, logoUrl: true, domain: true } },
+      // The latest fit, for cards and rows (UI 18). The reasons live on the role (UI 19).
+      fitAssessments: {
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { id: true, score: true, band: true, createdAt: true },
+      },
     },
   },
 } satisfies Prisma.ApplicationInclude;

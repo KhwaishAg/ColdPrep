@@ -1463,13 +1463,20 @@ model SourceReference {
 model FitAssessment {
   id      String @id @default(cuid())
   /// 0–100. Never shown without the evidence and gaps below (SRS 11).
-  score   Int
+  score   Int?
+  band    FitBand?
+  /// How many requirements the score is worked out from.
+  scoredCount Int @default(0)
   /// [{ requirement, matchedWith, evidenceType, evidenceId, strength }]
   evidence Json  @default("[]")
   /// [{ requirement, severity, suggestion }]
   gaps     Json  @default("[]")
   /// One-line reading of the score, in human language (UI 19, UI 40).
   summary  String?
+  /// True when the summary was written by a model (UI 39); the score never is.
+  summaryIsAi Boolean @default(false)
+  /// Things worth knowing that are not in the score: preferences, and what to check yourself.
+  notes    Json @default("[]")
   modelVersion  String?
   promptVersion String?
   /// Snapshot of the profile inputs used, so the score stays reproducible.
@@ -1894,6 +1901,14 @@ enum TargetRoleCategory {
   QUANT
   CONSULTING
   OTHER
+}
+
+/// How well a profile covers a role. A reading of a score, not a verdict.
+enum FitBand {
+  STRONG
+  GOOD
+  PARTIAL
+  STRETCH
 }
 
 enum TargetEmploymentType {

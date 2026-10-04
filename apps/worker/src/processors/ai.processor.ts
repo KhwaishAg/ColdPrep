@@ -8,14 +8,14 @@ import {
   groundExtraction,
   type LlmPort,
 } from '@coldprep/ai';
+import { FitRunner } from '@coldprep/ingestion';
 import { BaseProcessor, type EnvelopedJob, type JobOutcome } from './base.processor';
 import { JobRecordService } from '../job-record.service';
 import { workerEnv } from '../config';
 
-interface AiJobData {
-  kind: 'RESUME_EXTRACTION';
-  resumeId: string;
-}
+type AiJobData =
+  | { kind: 'RESUME_EXTRACTION'; resumeId: string }
+  | { kind: 'FIT_ASSESSMENT'; opportunityId: string; useAi: boolean };
 
 /**
  * Every LLM call runs here (SRS §6.4, §11).
@@ -40,11 +40,19 @@ export class AiProcessor extends BaseProcessor<AiJobData> {
     });
   }
 
-  protected startMessage(): string {
-    return 'Reading your resume...';
+  protected startMessage(job: EnvelopedJob<AiJobData>): string {
+    return job.data.kind === 'FIT_ASSESSMENT'
+      ? 'Comparing against your profile...'
+      : 'Reading your resume...';
   }
 
   protected async handle(job: EnvelopedJob<AiJobData>): Promise<JobOutcome> {
+    if (job.data.kind === 'FIT_ASSESSMENT')
+      return this.handleFit(
+        job as EnvelopedJob<AiJobData> & {
+          data: { kind: 'FIT_ASSESSMENT'; opportunityId: string; useAi: boolean };
+        },
+      );
     const { userId, resumeId } = job.data;
     const prisma = this.jobRecords.client;
 
@@ -138,6 +146,32 @@ export class AiProcessor extends BaseProcessor<AiJobData> {
       });
       throw error instanceof LlmError ? new UserFacingError(error.userMessage) : error;
     }
+  }
+
+  /** FR-023: works out how a profile covers a role. The score is the rules'; a model only helps and words it. */
+  private async handleFit(
+    job: EnvelopedJob<AiJobData> & {
+      data: { kind: 'FIT_ASSESSMENT'; opportunityId: string; useAi: boolean };
+    },
+  ): Promise<JobOutcome> {
+    const { userId, opportunityId, useAi } = job.data;
+    const runner = new FitRunner({
+      db: this.jobRecords.client,
+      llm: this.llm,
+      modelName: workerEnv().LLM_MODEL,
+    });
+    const outcome = await runner.run(
+      { opportunityId, useAi },
+      {
+        userId,
+        queueJobId: job.id ?? null,
+        progress: (percent, message) => this.progress(job, percent, message),
+      },
+    );
+    return {
+      result: { entityType: 'Opportunity', entityId: opportunityId },
+      message: outcome.message,
+    };
   }
 }
 

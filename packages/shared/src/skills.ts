@@ -18,6 +18,9 @@ export function skillSlug(name: string): string {
 
 const LEADING_PHRASES =
   /^(?:strong|solid|good|excellent|deep|working|hands-on|basic|proven|prior|practical)?\s*(?:experience|proficiency|knowledge|understanding|familiarity|expertise|skills?|background)\s+(?:with|in|of|using)\s+/i;
+/** "Strong Python skills" is Python. Only a leading adjective is dropped, never the skill itself. */
+const ADJECTIVES =
+  /^(?:strong|solid|good|excellent|deep|working|hands-on|basic|proven|prior|practical|advanced|extensive)\s+(?=\S)/;
 const TRAILING_WORDS =
   /\s+(?:framework|library|libraries|programming(?: language)?|language|skills?|development|technologies|technology|fundamentals)$/i;
 
@@ -29,6 +32,7 @@ export function normaliseSkillLabel(label: string): string {
     .replace(/\s+/g, ' ')
     .trim();
   out = out.replace(LEADING_PHRASES, '');
+  out = out.replace(ADJECTIVES, '');
   out = out.replace(TRAILING_WORDS, '');
   return out.replace(/^[\s,.;:/-]+|[\s,.;:/-]+$/g, '').trim();
 }

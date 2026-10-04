@@ -1,3 +1,4 @@
+import type { FitSummaryRow } from '@/components/fit/fit-badge';
 import type { ApplicationChannel, ApplicationEventType, ApplicationStage } from '@coldprep/shared';
 
 export interface CompanyRef {
@@ -21,6 +22,8 @@ export interface ApplicationRow {
     type: string;
     location: string | null;
     company: CompanyRef;
+    /** The latest fit, newest first, at most one. */
+    fitAssessments?: FitSummaryRow[];
   };
 }
 

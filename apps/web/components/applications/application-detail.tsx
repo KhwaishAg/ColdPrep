@@ -26,6 +26,7 @@ import { DataState } from '@/components/shared/data-state';
 import { SkeletonRows } from '@/components/shared/skeleton';
 import { EmptyState } from '@/components/shared/empty-state';
 import { toast } from '@/components/shared/toaster';
+import { FitBadge } from '@/components/fit/fit-badge';
 import { toneClasses } from '@/lib/tones';
 import type { ApplicationDetail as Detail, ApplicationEventRow } from './types';
 
@@ -73,6 +74,17 @@ function Body({ app, reload }: { app: Detail; reload: () => void }): React.React
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <StatusBadge status={STAGE_LABELS[app.stage]} />
             <StatusBadge status={CHANNEL_LABELS[app.channel]} />
+            {app.opportunity.fitAssessments?.[0] ? (
+              <Link
+                href={`/companies/${company.id}`}
+                title="See why: the evidence and gaps are on the company page"
+              >
+                <FitBadge
+                  score={app.opportunity.fitAssessments[0].score}
+                  band={app.opportunity.fitAssessments[0].band}
+                />
+              </Link>
+            ) : null}
           </div>
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">

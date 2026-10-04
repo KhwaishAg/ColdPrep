@@ -138,6 +138,22 @@ const POSTING_ANSWER = {
   ],
 };
 
+// Fit (step 3.2): the model tries to claim a match it cannot back, which the grounding check
+// must drop, then words the result without adding a figure.
+const FIT_MATCHING_ANSWER = {
+  matches: [
+    {
+      requirementId: 'nope',
+      itemKey: 'skill:made-up',
+      strength: 'GOOD',
+      quote: 'React in production',
+    },
+  ],
+};
+const FIT_SUMMARY_ANSWER = {
+  summary: 'You cover the core of this role. React is the one gap worth closing before you apply.',
+};
+
 const llm = http.createServer((req, res) => {
   if (req.method !== 'POST' || !req.url?.endsWith('/chat/completions')) {
     res.statusCode = 404;
@@ -149,9 +165,13 @@ const llm = http.createServer((req, res) => {
   req.on('end', () => {
     const body = JSON.parse(raw || '{}');
     const system = body.messages?.find((m) => m.role === 'system')?.content ?? '';
-    const answer = system.includes('one job or internship posting')
-      ? POSTING_ANSWER
-      : COMPANY_ANSWER;
+    const answer = system.includes('profile is listed as approved facts')
+      ? FIT_MATCHING_ANSWER
+      : system.includes('fit between a student and a role')
+        ? FIT_SUMMARY_ANSWER
+        : system.includes('one job or internship posting')
+          ? POSTING_ANSWER
+          : COMPANY_ANSWER;
     res.setHeader('content-type', 'application/json');
     res.end(
       JSON.stringify({

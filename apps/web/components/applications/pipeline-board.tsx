@@ -22,6 +22,7 @@ import { CompanyAvatar } from '@/components/shared/company-avatar';
 import { Icon } from '@/components/shared/icon';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/shared/toaster';
+import { FitBadge } from '@/components/fit/fit-badge';
 import type { ApplicationRow } from './types';
 
 /** Columns map one-to-one onto stages, so a drop is exactly a stage change. */
@@ -246,6 +247,14 @@ function CardBody({
         </Link>
       </div>
       <p className="mt-1 truncate text-xs text-text-secondary">{row.opportunity.title}</p>
+      {row.opportunity.fitAssessments?.[0] ? (
+        <FitBadge
+          compact
+          score={row.opportunity.fitAssessments[0].score}
+          band={row.opportunity.fitAssessments[0].band}
+          className="mt-1.5"
+        />
+      ) : null}
       <p className="tabular mt-1 text-[11px] text-text-muted">
         {countdown(new Date(row.lastActivityAt))}
       </p>

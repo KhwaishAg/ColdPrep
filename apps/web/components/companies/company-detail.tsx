@@ -19,6 +19,7 @@ import { toast } from '@/components/shared/toaster';
 import { IngestDialog } from '@/components/ingestion/ingest-dialog';
 import { ContactDialog, EditCompanyDialog, type ContactEditable } from './company-dialogs';
 import { CompanyAbout, CompanySources, type IntelligenceData } from './company-intelligence';
+import { RoleFit } from '@/components/fit/role-fit';
 import { RoleRequirements, type RequirementRow } from './role-requirements';
 
 interface CompanyFull {
@@ -67,6 +68,8 @@ interface CompanyFull {
 export function CompanyDetail({ id }: { id: string }): React.ReactElement {
   const company = useApiResource<CompanyFull>(`/companies/${id}`);
   const intelligence = useApiResource<IntelligenceData>(`/companies/${id}/intelligence`);
+  // Bumped on every reload, so each role's fit is read afresh after a read of the company.
+  const [version, setVersion] = React.useState(0);
 
   return (
     <DataState
@@ -84,9 +87,11 @@ export function CompanyDetail({ id }: { id: string }): React.ReactElement {
         <Body
           company={c}
           intelligence={intelligence.data}
+          version={version}
           reload={() => {
             company.reload();
             intelligence.reload();
+            setVersion((v) => v + 1);
           }}
         />
       )}
@@ -97,10 +102,12 @@ export function CompanyDetail({ id }: { id: string }): React.ReactElement {
 function Body({
   company: c,
   intelligence,
+  version,
   reload,
 }: {
   company: CompanyFull;
   intelligence: IntelligenceData | null;
+  version: number;
   reload: () => void;
 }): React.ReactElement {
   const router = useRouter();
@@ -282,6 +289,11 @@ function Body({
                   <RoleRequirements
                     rows={o.requirements}
                     summary={o.source !== 'USER_ENTERED' ? o.description : null}
+                  />
+                  <RoleFit
+                    key={`${o.id}-${version}`}
+                    opportunityId={o.id}
+                    requirementCount={o.requirements.length}
                   />
                   {o.sourceUrl ? (
                     <a

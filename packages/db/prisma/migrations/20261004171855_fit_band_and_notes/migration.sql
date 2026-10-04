@@ -1,0 +1,2 @@
+-- CreateEnum
+CREATE TYPE "FitBand" AS ENUM ('STRONG', 'GOOD', 'PARTIAL', 'STRETCH');

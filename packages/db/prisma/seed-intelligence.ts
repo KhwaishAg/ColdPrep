@@ -8,7 +8,9 @@
  * stays within what the demo company descriptions already say.
  */
 
+import { FIT_ENGINE_VERSION, assessFit, describeFit } from '@coldprep/shared';
 import type { PrismaClient } from '../generated/prisma';
+import { loadFitInputs, saveFitAssessment } from '../src/fit';
 
 interface DemoRequirement {
   rawText: string;
@@ -235,4 +237,40 @@ async function attachRequirements(
       sourceReferenceId: sourceReferenceId ?? null,
     })),
   });
+}
+
+/**
+ * Demo fit assessments (step 3.2): worked out by the real engine from the demo
+ * profile, so the screen shows what a student would actually see. Replaced, never
+ * duplicated, on every run.
+ */
+export async function seedFit(prisma: PrismaClient, userId: string): Promise<void> {
+  await prisma.fitAssessment.deleteMany({ where: { userId, isDemo: true } });
+  const opportunities = await prisma.opportunity.findMany({
+    where: { userId, isDemo: true, requirements: { some: {} } },
+    select: { id: true },
+  });
+  let made = 0;
+  for (const { id } of opportunities) {
+    const loaded = await loadFitInputs(prisma, userId, id);
+    if (!loaded || !loaded.profileReady) continue;
+    const result = assessFit({
+      profile: loaded.profile,
+      requirements: loaded.requirements,
+      opportunity: loaded.opportunity,
+    });
+    await saveFitAssessment(prisma, {
+      userId,
+      opportunityId: id,
+      result,
+      summary: describeFit(result),
+      summaryIsAi: false,
+      digest: loaded.digest,
+      modelVersion: FIT_ENGINE_VERSION,
+      promptVersion: null,
+      isDemo: true,
+    });
+    made += 1;
+  }
+  console.log(`  demo fit: ${made} assessments from the demo profile`);
 }

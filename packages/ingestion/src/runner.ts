@@ -9,6 +9,7 @@ import {
   type PromptDefinition,
 } from '@coldprep/ai';
 import {
+  FIT_BANDS,
   INGEST_TEXT_LIMIT,
   buildSkillIndex,
   hostOf,
@@ -19,6 +20,7 @@ import {
   type OpportunityType,
   type PostingExtraction,
 } from '@coldprep/shared';
+import { FitError, FitRunner } from './fit-runner';
 import { sha256 } from './html';
 import { isExpired, parseJobPosting, type JobPostingFacts } from './job-posting';
 import { findAboutLink, findCareersLink } from './links';
@@ -261,6 +263,26 @@ export class CompanyIngestionRunner {
         ? `${dropped} detail${dropped === 1 ? '' : 's'} the AI suggested could not be found on the page, so ${dropped === 1 ? 'it was' : 'they were'} left out.`
         : null;
     if (dropNote) notes.push(dropNote);
+
+    // A role is worth knowing your fit for straight away: the rules are free and quick, and the
+    // model's sentence waits for the student to ask (step 3.2).
+    if (saved.opportunityId) {
+      try {
+        const fit = await new FitRunner({ db: this.deps.db, llm: null }).run(
+          { opportunityId: saved.opportunityId, useAi: false },
+          { userId: ctx.userId },
+        );
+        if (fit.score !== null && fit.band) {
+          notes.push(`Your fit: ${FIT_BANDS[fit.band].label}, ${fit.score}% match.`);
+        }
+      } catch (error) {
+        if (error instanceof FitError) {
+          notes.push(
+            'Add skills, projects or experience to your profile to see how you fit this role.',
+          );
+        }
+      }
+    }
 
     return {
       companyId: saved.companyId,
