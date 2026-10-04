@@ -150,6 +150,16 @@ jobs:
       S3_BUCKET: coldprep-documents
       S3_ACCESS_KEY_ID: test
       S3_SECRET_ACCESS_KEY: test
+      # Step 3.1: the ingestion specs read a fake company site with a fake model, both started
+      # by Playwright (e2e/support/fixture-server.mjs). The worker may read this machine's
+      # loopback address only because NODE_ENV is test as well.
+      LLM_PROVIDER: openai
+      LLM_API_KEY: e2e-fake
+      LLM_MODEL: e2e-model
+      LLM_BASE_URL: http://127.0.0.1:4010/v1
+      INGESTION_ALLOW_PRIVATE_HOSTS: 'true'
+      INGESTION_BROWSER: 'false'
+      E2E_INGESTION_STACK: 'true'
 
     steps:
       - uses: actions/checkout@v5
@@ -173,6 +183,7 @@ jobs:
         run: pnpm --filter @coldprep/web exec playwright install chromium --with-deps
 
       - run: pnpm --filter @coldprep/ai build
+      - run: pnpm --filter @coldprep/ingestion build
       - run: pnpm --filter @coldprep/integrations build
       - run: pnpm --filter @coldprep/api build
       - run: pnpm --filter @coldprep/worker build

@@ -15,6 +15,7 @@ import { SkeletonRows } from '@/components/shared/skeleton';
 import { CompanyAvatar } from '@/components/shared/company-avatar';
 import { AddApplicationDialog } from '@/components/applications/add-application-dialog';
 import { PipelineBoard } from '@/components/applications/pipeline-board';
+import { IngestDialog } from '@/components/ingestion/ingest-dialog';
 import type { ApplicationRow, CompanyListRow } from '@/components/applications/types';
 
 const TABS = ['pipeline', 'companies', 'contacts', 'outreach'] as const;
@@ -31,14 +32,15 @@ interface ContactRow {
  * Off-Campus (UI 17): Pipeline, Companies, Contacts and Outreach, with
  * "+ Add Opportunity" and "Find Companies" at the top.
  *
- * Find Companies is wired to ingestion in step 3.1 and says so; offering a
- * search that returns nothing would be worse than being honest about it.
+ * Find Companies adds a company from a link or pasted text (step 3.1): ColdPrep
+ * has no search engine of its own to offer, and says where the information comes from.
  */
 export function OffCampusPage(): React.ReactElement {
   const applications = useApiResource<ApplicationRow[]>('/applications?channel=OFF_CAMPUS');
   const companies = useApiResource<CompanyListRow[]>('/companies');
   const contacts = useApiResource<ContactRow[]>('/contacts');
   const [adding, setAdding] = React.useState(false);
+  const [finding, setFinding] = React.useState(false);
 
   return (
     <>
@@ -47,11 +49,7 @@ export function OffCampusPage(): React.ReactElement {
         subtitle="Companies you are reaching out to, and how each conversation is going."
         actions={
           <>
-            <Button
-              variant="secondary"
-              disabled
-              title="Company discovery arrives with ingestion in step 3.1"
-            >
+            <Button variant="secondary" onClick={() => setFinding(true)}>
               <Search className="size-4" aria-hidden />
               Find companies
             </Button>
@@ -182,6 +180,15 @@ export function OffCampusPage(): React.ReactElement {
           </Section>
         </Tabs.Content>
       </Tabs.Root>
+
+      <IngestDialog
+        open={finding}
+        onOpenChange={setFinding}
+        onFinished={() => {
+          companies.reload();
+          applications.reload();
+        }}
+      />
 
       <AddApplicationDialog
         open={adding}

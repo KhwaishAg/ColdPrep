@@ -54,11 +54,12 @@ export class JobRecordService implements OnModuleInit, OnModuleDestroy {
   async markSucceeded(
     jobRecordId: string,
     result?: { entityType: string; entityId: string },
+    message?: string,
   ): Promise<void> {
     await this.update(jobRecordId, {
       status: 'SUCCEEDED',
       progress: 100,
-      progressMessage: null,
+      progressMessage: message ?? null,
       finishedAt: new Date(),
       resultEntityType: result?.entityType ?? null,
       resultEntityId: result?.entityId ?? null,

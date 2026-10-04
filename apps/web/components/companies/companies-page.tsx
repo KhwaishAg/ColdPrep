@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, Search } from 'lucide-react';
+import { Link2, Plus, Search } from 'lucide-react';
 import { companySchema } from '@coldprep/shared';
 import { ApiRequestError, apiSend } from '@/lib/api';
 import { useApiResource } from '@/lib/use-api-resource';
@@ -19,6 +19,7 @@ import { CompanyAvatar } from '@/components/shared/company-avatar';
 import { FormDialog, FormField } from '@/components/shared/form-dialog';
 import { toast } from '@/components/shared/toaster';
 import type { CompanyListRow } from '@/components/applications/types';
+import { IngestDialog } from '@/components/ingestion/ingest-dialog';
 
 /** Companies you are tracking (UI §19 entry point). */
 export function CompaniesPage(): React.ReactElement {
@@ -28,6 +29,7 @@ export function CompaniesPage(): React.ReactElement {
     `/companies${deferred.trim() ? `?search=${encodeURIComponent(deferred.trim())}` : ''}`,
   );
   const [adding, setAdding] = React.useState(false);
+  const [reading, setReading] = React.useState(false);
 
   return (
     <>
@@ -35,10 +37,16 @@ export function CompaniesPage(): React.ReactElement {
         title="Companies"
         subtitle="Companies you are tracking, with research and how well you fit."
         actions={
-          <Button variant="primary" onClick={() => setAdding(true)}>
-            <Plus className="size-4" aria-hidden />
-            Add company
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => setReading(true)}>
+              <Link2 className="size-4" aria-hidden />
+              Add from a link
+            </Button>
+            <Button variant="primary" onClick={() => setAdding(true)}>
+              <Plus className="size-4" aria-hidden />
+              Add company
+            </Button>
+          </>
         }
       />
       <Section
@@ -117,6 +125,7 @@ export function CompaniesPage(): React.ReactElement {
         </DataState>
       </Section>
       <AddCompanyDialog open={adding} onOpenChange={setAdding} onCreated={companies.reload} />
+      <IngestDialog open={reading} onOpenChange={setReading} onFinished={companies.reload} />
     </>
   );
 }

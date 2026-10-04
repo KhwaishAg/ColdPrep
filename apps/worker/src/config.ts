@@ -18,6 +18,12 @@ const schema = z.object({
   LLM_MODEL: z.string().default(''),
   LLM_BASE_URL: z.string().default(''),
 
+  // Company ingestion (step 3.1). The browser fallback is used when installed and
+  // can be switched off; private-network reads are for tests only and are ignored
+  // unless NODE_ENV is also `test`.
+  INGESTION_BROWSER: z.enum(['true', 'false']).default('true'),
+  INGESTION_ALLOW_PRIVATE_HOSTS: z.enum(['true', 'false']).default('false'),
+
   // Needed to refresh tokens and push calendar events (step 2.2). Optional: a provider
   // with no credentials is simply unavailable, never an error at startup.
   GOOGLE_CLIENT_ID: z.string().default(''),

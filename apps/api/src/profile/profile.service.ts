@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { skillSlug } from '@coldprep/shared';
 import type {
   EducationInput,
   ExperienceInput,
@@ -14,15 +15,6 @@ import { OwnershipService } from '../common/ownership.service';
 import { NotFoundError } from '../common/errors';
 
 const toDate = (value?: string): Date | null => (value ? new Date(value) : null);
-
-/** A lower-case, hyphenated key so "React.js", "react js" and "React" meet in one catalogue row. */
-export function skillSlug(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/\.js\b/g, 'js')
-    .replace(/[^a-z0-9+#]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
 
 /**
  * The student's placement profile (FR-002, FR-003, FR-004).

@@ -772,3 +772,81 @@ analytics page itself reads live from the events, so it is never out of date.
 The throttler's skip applies only when both `NODE_ENV=test` and `DISABLE_RATE_LIMIT=true`
 are set. The suites create many records in quick succession and the per-second limit
 caused false 429s. In any other environment the limits apply unchanged.
+
+
+---
+
+## D-051 — What a model reads from the web is checked against the page
+
+**Step 3.1** · SRS 8, 11, 2.5, FR-021.
+
+A page, a posting or pasted text is untrusted, and the model that reads it can be wrong
+or be talked into things. So the page goes in fenced and labelled as data, and nothing the
+model returns is kept because it was returned: names, places, technologies, pay and roles
+must appear in the text that was read, and requirements and summaries must quote it.
+Quotes are compared after smoothing curly quotes, dashes and spacing. What fails is
+dropped, counted and shown to the student. A summary whose quote is not on the page is not
+kept. Whether a company has open roles is decided only by roles that pass this check, or
+by a posting's own structured data, never by the model's say-so, and an open role needs a
+posting that says it is open and has not closed. Hidden page text is removed before
+anything reads it.
+
+---
+
+## D-052 — "Find companies" adds from links, not from a search
+
+**Step 3.1** · FR-020, UI §17. A deviation from the wording of the spec.
+
+UI §17 gives Off-Campus a "Find Companies" action. Discovering companies means a search
+service, which is paid, or scraping search results or LinkedIn, which SRS §2.5 and §7
+forbid, and the project is to cost nothing to run. So the action opens a dialog that adds
+a company from its website, a job posting link or pasted text, and says what it reads.
+The button keeps its name. If a free, permitted source is wanted later, it plugs in behind
+the same fetch port.
+
+---
+
+## D-053 — The fetcher refuses by default and checks at connection time
+
+**Step 3.1** · NFR-014, SRS 8.
+
+A student pastes a link and a server reads it, so the link must not be able to aim the
+server at itself or the network behind it. Every request, each redirect hop and
+`robots.txt` itself pass one gate: http(s) only, a host not on the deny list, and an
+address that is not private, loopback, link-local or metadata. The address check runs when
+the socket connects, so a name that resolves to a private address is refused too. A missing
+`robots.txt` means allowed and an unreadable one means not. A read of this machine's own
+addresses exists only for tests and needs both `NODE_ENV=test` and
+`INGESTION_ALLOW_PRIVATE_HOSTS=true`. The headless browser is optional and checks each
+sub-request the same way, but cannot pin a DNS answer the way the plain fetcher does; that
+is an open item for step 6.1.
+
+---
+
+## D-054 — Ingestion records what a role asks for; fit compares it with the student
+
+**Step 3.1** · FR-022, FR-023.
+
+BUILD_PHASES' exit condition says "a permitted URL plus a populated profile". Reading a
+page does not need the profile: what a company says and what a role asks for are the same
+whoever reads them. The profile is what step 3.2 compares those requirements against, so
+3.1 records them in a form 3.2 can match: the posting's own words, a short label, required
+or not, and a catalogue skill where the name or an alias matches. A requirement with no
+catalogue match is kept as written and not added to the catalogue, because the catalogue
+should not grow from text no one has checked.
+
+---
+
+## D-055 — Matching, filling and not repeating
+
+**Step 3.1** · SRS 12.3, NFR-004.
+
+A company is matched by the student's own records: its domain (with a `www.` or
+`careers.` prefix folded in, and never a job board's domain), then its name without regard
+to case. A role is matched by company and title. A read fills what is blank and never
+overwrites what the student entered; their wording and source stay. Each company read adds
+a snapshot and each page a source reference, so history is kept. A role's requirements are
+replaced by a fresh read, since they are derived from the posting. The same pages with the
+same words are not read again and the model is not called; if AI was off the first time and
+is on now, they are read again. Reads are serialised per student and company, so two at
+once make one company.

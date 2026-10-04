@@ -70,12 +70,26 @@ export default defineConfig({
     },
   ],
 
-  webServer: {
-    // CI serves the production build: it is faster, and it catches what dev mode hides
-    // (a page that cannot be prerendered, say). Locally, dev is fine.
-    command: process.env.CI ? 'pnpm start' : 'pnpm dev',
-    url: 'http://localhost:3000',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      // CI serves the production build: it is faster, and it catches what dev mode hides
+      // (a page that cannot be prerendered, say). Locally, dev is fine.
+      command: process.env.CI ? 'pnpm start' : 'pnpm dev',
+      url: 'http://localhost:3000',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+    // A fake company site and a fake model for the whole-path ingestion specs (step 3.1).
+    // Only started when those specs will run, which also needs the worker pointed at them.
+    ...(process.env.E2E_INGESTION_STACK === 'true'
+      ? [
+          {
+            command: 'node e2e/support/fixture-server.mjs',
+            url: 'http://127.0.0.1:4011/robots.txt',
+            reuseExistingServer: true,
+            timeout: 30_000,
+          },
+        ]
+      : []),
+  ],
 });

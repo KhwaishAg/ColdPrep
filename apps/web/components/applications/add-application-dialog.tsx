@@ -15,6 +15,7 @@ import { useEntityForm } from '@/lib/use-entity-form';
 import { FormDialog, FormField } from '@/components/shared/form-dialog';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/shared/toaster';
+import { IngestDialog } from '@/components/ingestion/ingest-dialog';
 import type { CompanyListRow } from './types';
 
 const selectClass =
@@ -52,14 +53,29 @@ export function AddApplicationDialog({
   defaultChannel?: 'ON_CAMPUS' | 'OFF_CAMPUS';
   onCreated: () => void;
 }): React.ReactElement | null {
-  return open ? (
-    <Form
-      onOpenChange={onOpenChange}
-      companies={companies}
-      defaultChannel={defaultChannel}
-      onCreated={onCreated}
-    />
-  ) : null;
+  const [reading, setReading] = React.useState(false);
+  return (
+    <>
+      {open ? (
+        <Form
+          onOpenChange={onOpenChange}
+          companies={companies}
+          defaultChannel={defaultChannel}
+          onCreated={onCreated}
+          onReadPosting={() => {
+            onOpenChange(false);
+            setReading(true);
+          }}
+        />
+      ) : null}
+      <IngestDialog
+        open={reading}
+        onOpenChange={setReading}
+        initialSource="POSTING"
+        onFinished={onCreated}
+      />
+    </>
+  );
 }
 
 function Form({
@@ -67,11 +83,13 @@ function Form({
   companies,
   defaultChannel,
   onCreated,
+  onReadPosting,
 }: {
   onOpenChange: (open: boolean) => void;
   companies: CompanyListRow[];
   defaultChannel: 'ON_CAMPUS' | 'OFF_CAMPUS';
   onCreated: () => void;
+  onReadPosting: () => void;
 }): React.ReactElement {
   const f = useEntityForm({
     schema: formSchema,
@@ -138,6 +156,17 @@ function Form({
       pending={f.pending}
       error={f.formError}
     >
+      <p className="text-xs text-text-secondary">
+        Have the posting?{' '}
+        <button
+          type="button"
+          onClick={onReadPosting}
+          className="text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          Read it from a link or pasted text instead
+        </button>
+      </p>
+
       <FormField label="Company" htmlFor="a-company" error={f.errors.companyName?.message}>
         <Input
           id="a-company"

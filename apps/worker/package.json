@@ -14,6 +14,7 @@
   "dependencies": {
     "@coldprep/ai": "workspace:*",
     "@coldprep/db": "workspace:*",
+    "@coldprep/ingestion": "workspace:*",
     "@coldprep/integrations": "workspace:*",
     "@coldprep/shared": "workspace:*",
     "@nestjs/bullmq": "^12.0.0",

@@ -2,7 +2,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import { createId } from '@paralleldrive/cuid2';
 import { PDFParse } from 'pdf-parse';
 import mammoth from 'mammoth';
-import { RESUME_ALLOWED_TYPES, RESUME_MAX_BYTES, type ConfirmResumeInput } from '@coldprep/shared';
+import {
+  RESUME_ALLOWED_TYPES,
+  RESUME_MAX_BYTES,
+  skillSlug,
+  type ConfirmResumeInput,
+} from '@coldprep/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { JobsService } from '../jobs/jobs.service';
 import { AuditService } from '../audit/audit.service';
@@ -15,7 +20,7 @@ import {
   ConflictError,
 } from '../common/errors';
 import { OBJECT_STORAGE_PORT, type ObjectStoragePort } from './adapters/object-storage.port';
-import { ProfileService, skillSlug } from './profile.service';
+import { ProfileService } from './profile.service';
 
 const PDF_MAGIC = Buffer.from('%PDF-');
 const ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04]);

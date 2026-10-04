@@ -1,20 +1,22 @@
 import { Module } from '@nestjs/common';
+import { IngestionController } from './ingestion.controller';
+import { IngestionService } from './ingestion.service';
 
 /**
  * Intelligence domain (SRS 3.4).
  *
  * Entities: CompanySnapshot, FitAssessment, AIJob, SourceReference
  *
- * Company ingestion, fit analysis and the AI abstraction. Built in 1.2 (AI layer), 3.1, 3.2.
+ * Company ingestion (3.1), fit analysis (3.2). The reading itself runs in the
+ * worker through `@coldprep/ingestion`; this module validates requests, queues
+ * them and serves what has been read.
  *
- * NFR-014: domain logic lives here; every call to an outside service goes
- * through a port in `adapters/`, so a provider can be replaced without the
- * domain noticing.
+ * NFR-014: every call to an outside service goes through a port, so a provider
+ * can be replaced without the domain noticing.
  */
 @Module({
-  imports: [],
-  controllers: [],
-  providers: [],
-  exports: [],
+  controllers: [IngestionController],
+  providers: [IngestionService],
+  exports: [IngestionService],
 })
 export class IntelligenceModule {}

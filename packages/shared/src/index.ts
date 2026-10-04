@@ -16,3 +16,6 @@ export * from './tasks';
 export * from './schemas/tasks';
 export * from './analytics';
 export * from './schemas/analytics';
+export * from './skills';
+export * from './ingestion';
+export * from './schemas/ingestion';

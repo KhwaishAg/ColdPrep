@@ -41,7 +41,21 @@ export class OpportunityService {
         contacts: { orderBy: { createdAt: 'asc' } },
         opportunities: {
           orderBy: { createdAt: 'desc' },
-          include: { applications: { select: { id: true, stage: true } } },
+          include: {
+            applications: { select: { id: true, stage: true } },
+            requirements: {
+              orderBy: { sortOrder: 'asc' },
+              select: {
+                id: true,
+                label: true,
+                rawText: true,
+                kind: true,
+                isMandatory: true,
+                minYears: true,
+                skill: { select: { id: true, name: true } },
+              },
+            },
+          },
         },
       },
     });

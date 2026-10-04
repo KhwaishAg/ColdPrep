@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Link2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { STAGE_LABELS, type ApplicationStage } from '@coldprep/shared';
 import { ApiRequestError, apiSend } from '@/lib/api';
 import { useApiResource } from '@/lib/use-api-resource';
@@ -16,13 +16,17 @@ import { DataState } from '@/components/shared/data-state';
 import { EmptyState } from '@/components/shared/empty-state';
 import { SkeletonRows } from '@/components/shared/skeleton';
 import { toast } from '@/components/shared/toaster';
+import { IngestDialog } from '@/components/ingestion/ingest-dialog';
 import { ContactDialog, EditCompanyDialog, type ContactEditable } from './company-dialogs';
+import { CompanyAbout, CompanySources, type IntelligenceData } from './company-intelligence';
+import { RoleRequirements, type RequirementRow } from './role-requirements';
 
 interface CompanyFull {
   id: string;
   name: string;
   domain: string | null;
   websiteUrl: string | null;
+  careersUrl: string | null;
   logoUrl: string | null;
   industry: string | null;
   headquarters: string | null;
@@ -41,22 +45,28 @@ interface CompanyFull {
     id: string;
     title: string;
     type: string;
+    status: string;
     location: string | null;
+    description: string | null;
+    source: string;
+    sourceUrl: string | null;
+    closesAt: string | null;
     applications: { id: string; stage: ApplicationStage }[];
+    requirements: RequirementRow[];
   }[];
 }
 
 /**
- * Company detail (UI §19): header, about, roles, contacts — each editable.
+ * Company detail (UI §19): header, sourced about, roles with their requirements,
+ * the sources behind them, contacts. Each part says where it came from.
  *
- * The sourced "About", links and requirements fill in with ingestion (step 3.1),
- * and Why You Fit, Potential Gaps and Your Match with the fit engine (step 3.2);
- * those sections are present and say so rather than appearing without warning.
- * Nothing here claims a company is hiring: that needs current retrieved data
- * (SRS §2.5).
+ * Why You Fit, Potential Gaps and Your Match arrive with the fit engine (step 3.2);
+ * that section is present and says so. Nothing here claims a company is hiring
+ * unless the pages read say so, and then with the date they were read (SRS §2.5).
  */
 export function CompanyDetail({ id }: { id: string }): React.ReactElement {
   const company = useApiResource<CompanyFull>(`/companies/${id}`);
+  const intelligence = useApiResource<IntelligenceData>(`/companies/${id}/intelligence`);
 
   return (
     <DataState
@@ -70,22 +80,44 @@ export function CompanyDetail({ id }: { id: string }): React.ReactElement {
       }}
       error={{ message: company.error?.message, onRetry: company.reload }}
     >
-      {(c) => <Body company={c} reload={company.reload} />}
+      {(c) => (
+        <Body
+          company={c}
+          intelligence={intelligence.data}
+          reload={() => {
+            company.reload();
+            intelligence.reload();
+          }}
+        />
+      )}
     </DataState>
   );
 }
 
 function Body({
   company: c,
+  intelligence,
   reload,
 }: {
   company: CompanyFull;
+  intelligence: IntelligenceData | null;
   reload: () => void;
 }): React.ReactElement {
   const router = useRouter();
   const [editing, setEditing] = React.useState(false);
   const [contact, setContact] = React.useState<{ row: ContactEditable | null } | null>(null);
   const [confirming, setConfirming] = React.useState<string | null>(null);
+  const [reading, setReading] = React.useState<'COMPANY' | 'POSTING' | null>(null);
+
+  async function track(opportunityId: string): Promise<void> {
+    try {
+      await apiSend('POST', '/applications', { opportunityId, channel: 'OFF_CAMPUS' });
+      toast.success('Added to your pipeline');
+      reload();
+    } catch (error) {
+      toast.error(error instanceof ApiRequestError ? error.message : 'Could not track that role.');
+    }
+  }
 
   /** Deletes through the API and says plainly when the server refuses (e.g. a role with an application). */
   async function remove(path: string, noun: string, after: () => void): Promise<void> {
@@ -149,16 +181,28 @@ function Body({
             {[c.industry, c.headquarters, c.sizeLabel].filter(Boolean).join(' · ') ||
               'Add details as you learn them.'}
           </p>
-          {c.websiteUrl ? (
-            <a
-              href={c.websiteUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs text-primary hover:underline"
-            >
-              {c.domain ?? c.websiteUrl}
-            </a>
-          ) : null}
+          <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs">
+            {c.websiteUrl ? (
+              <a
+                href={c.websiteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary hover:underline"
+              >
+                Website · {c.domain ?? c.websiteUrl}
+              </a>
+            ) : null}
+            {c.careersUrl ? (
+              <a
+                href={c.careersUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary hover:underline"
+              >
+                Careers
+              </a>
+            ) : null}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
@@ -175,34 +219,46 @@ function Body({
       </div>
 
       <div className="flex flex-col gap-4">
-        <Section
-          title="About"
-          iconName="Info"
-          description="What you have noted. Sourced company research arrives in step 3.1."
-        >
-          <div className="px-4 py-3.5">
-            {c.description ? (
-              <p className="text-[13px] leading-relaxed text-text">{c.description}</p>
-            ) : (
-              <p className="text-xs text-text-muted">Nothing noted yet.</p>
-            )}
-          </div>
-        </Section>
+        <CompanyAbout
+          note={c.description}
+          noteIsOwn={c.source === 'USER_ENTERED'}
+          data={intelligence}
+          websiteUrl={c.websiteUrl}
+          onRead={() => setReading('COMPANY')}
+        />
 
-        <Section title="Roles" iconName="Briefcase" meta={String(c.opportunities.length)}>
+        <Section
+          title="Roles"
+          iconName="Briefcase"
+          meta={String(c.opportunities.length)}
+          action={
+            <Button size="sm" variant="ghost" onClick={() => setReading('POSTING')}>
+              <Link2 className="size-3.5" aria-hidden />
+              Add from a posting
+            </Button>
+          }
+        >
           {c.opportunities.length === 0 ? (
             <EmptyState
               iconName="Briefcase"
               title="No roles tracked here."
-              description="Add an application and the role shows up here."
+              description="Add an application, or read a job posting, and the role shows up here with what it asks for."
             />
           ) : (
             c.opportunities.map((o) => (
-              <SectionRow key={o.id}>
+              <SectionRow key={o.id} className="flex-wrap items-start">
                 <div className="min-w-0 flex-1">
                   <p className="text-[13px] font-medium text-text">{o.title}</p>
                   <p className="text-xs text-text-secondary">
-                    {[o.type.toLowerCase().replace(/_/g, ' '), o.location]
+                    {[
+                      o.type.toLowerCase().replace(/_/g, ' '),
+                      o.location,
+                      o.status === 'CLOSED'
+                        ? 'Closed'
+                        : o.status === 'OPEN'
+                          ? 'Posting is open'
+                          : null,
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </p>
@@ -212,7 +268,9 @@ function Body({
                     <StatusBadge status={STAGE_LABELS[o.applications[0].stage]} />
                   </Link>
                 ) : (
-                  <span className="text-xs text-text-muted">Not applied</span>
+                  <Button size="sm" variant="secondary" onClick={() => void track(o.id)}>
+                    Track
+                  </Button>
                 )}
                 {deleteControl({
                   target: `opp-${o.id}`,
@@ -220,10 +278,28 @@ function Body({
                   path: `/opportunities/${o.id}`,
                   after: reload,
                 })}
+                <div className="w-full">
+                  <RoleRequirements
+                    rows={o.requirements}
+                    summary={o.source !== 'USER_ENTERED' ? o.description : null}
+                  />
+                  {o.sourceUrl ? (
+                    <a
+                      href={o.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1.5 inline-block text-[11px] text-primary hover:underline"
+                    >
+                      Read from this posting
+                    </a>
+                  ) : null}
+                </div>
               </SectionRow>
             ))
           )}
         </Section>
+
+        <CompanySources sources={intelligence?.sources ?? []} />
 
         <Section
           title="Contacts"
@@ -285,6 +361,13 @@ function Body({
       </div>
 
       <EditCompanyDialog open={editing} onOpenChange={setEditing} company={c} onSaved={reload} />
+      <IngestDialog
+        open={reading !== null}
+        onOpenChange={(o) => !o && setReading(null)}
+        initialSource={reading ?? 'COMPANY'}
+        target={{ id: c.id, name: c.name, websiteUrl: c.websiteUrl }}
+        onFinished={reload}
+      />
       <ContactDialog
         open={contact !== null}
         onOpenChange={(o) => !o && setContact(null)}

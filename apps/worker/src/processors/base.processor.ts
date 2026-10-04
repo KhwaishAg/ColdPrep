@@ -1,5 +1,5 @@
 import { WorkerHost } from '@nestjs/bullmq';
-import type { Job } from 'bullmq';
+import { UnrecoverableError, type Job } from 'bullmq';
 import type { JobEnvelope } from '@coldprep/shared';
 import { JobRecordService } from '../job-record.service';
 
@@ -35,13 +35,17 @@ export abstract class BaseProcessor<T = unknown> extends WorkerHost {
 
     try {
       const outcome = await this.handle(job);
-      await this.jobRecords.markSucceeded(jobRecordId, outcome.result);
+      await this.jobRecords.markSucceeded(jobRecordId, outcome.result, outcome.message);
       this.log('info', correlationId, `${this.label} finished`);
       return outcome;
     } catch (error) {
       const attemptsMade = job.attemptsMade + 1;
       const maxAttempts = job.opts.attempts ?? 1;
-      const willRetry = attemptsMade < maxAttempts;
+      // An error that says retrying cannot help (a page that refuses, an AI answer
+      // that is unusable) ends the job now instead of waiting out the backoff.
+      const final =
+        error instanceof Error && (error as { retryable?: boolean }).retryable === false;
+      const willRetry = !final && attemptsMade < maxAttempts;
 
       await this.jobRecords.markFailed(
         jobRecordId,
@@ -58,7 +62,7 @@ export abstract class BaseProcessor<T = unknown> extends WorkerHost {
         }`,
       );
 
-      throw error;
+      throw final ? new UnrecoverableError(userFacingReason(error)) : error;
     }
   }
 
@@ -83,6 +87,8 @@ export abstract class BaseProcessor<T = unknown> extends WorkerHost {
 export interface JobOutcome {
   /** Where the UI should go once the job finishes, if anywhere. */
   readonly result?: { entityType: string; entityId: string };
+  /** What happened, in a sentence, shown once the job finishes. */
+  readonly message?: string;
 }
 
 /**

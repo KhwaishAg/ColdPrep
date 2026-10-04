@@ -114,8 +114,11 @@ export default tseslint.config(
       '**/*.spec.tsx',
       '**/*.test.tsx',
       '**/e2e/**/*.ts',
+      '**/e2e/**/*.mjs',
       '**/*.config.{ts,mts,mjs,js}',
       'packages/db/prisma/seed.ts',
+      'packages/db/prisma/seed-intelligence.ts',
+      'scripts/**/*.mjs',
     ],
     rules: {
       'no-console': 'off',

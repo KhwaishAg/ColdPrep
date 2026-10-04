@@ -23,6 +23,7 @@ import { config as loadEnv } from 'dotenv';
 import { PrismaClient } from '../generated/prisma';
 import { DEFAULT_REMINDER_OFFSETS, describeRule, planReminders } from '@coldprep/shared';
 import { createPgAdapter } from '../src/index';
+import { seedIntelligence } from './seed-intelligence';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: path.resolve(here, '../../../.env'), quiet: true });
@@ -599,6 +600,9 @@ async function main(): Promise<void> {
     });
   }
   console.log(`  ${OPPORTUNITIES.length} demo opportunities`);
+
+  // --- step 3.1: sourced company intelligence ------------------------------
+  await seedIntelligence(prisma, user.id, companyIdByDomain);
 
   // --- step 1.2: the demo student's profile ---------------------------------
   // Projects carry real-looking metrics, and skills link to them as evidence

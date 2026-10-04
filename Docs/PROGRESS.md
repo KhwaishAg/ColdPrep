@@ -14,7 +14,7 @@ What is built, step by step. Updated at the end of every step in
 | 2 | 2.2 Calendar, reminders and the integrations framework | **Done** (live Google/Microsoft check pending credentials) | 2026-10-04 |
 | 2 | 2.3 Tasks, Kanban and Today | **Done** | 2026-10-04 |
 | 2 | 2.4 Analytics | **Done** | 2026-10-04 |
-| 3 | 3.1 Company intelligence | Not started | — |
+| 3 | 3.1 Company intelligence | **Done** | 2026-10-04 |
 | 3 | 3.2 Fit engine | Not started | — |
 | 3 | 3.3 Outreach drafts and composer | Not started | — |
 | 4 | 4.1 Email connection and sending | Not started | — |
@@ -326,8 +326,8 @@ each with a real event per step.
 
 | Item | Requirement | Lands in |
 | --- | --- | --- |
-| "Find Companies" is a disabled button | FR-020 | 3.1 |
-| Company Detail has no sourced About, links or requirements | UI §19, FR-021 | 3.1 |
+| "Find Companies" is a disabled button | FR-020 | done in 3.1 (D-052) |
+| Company Detail has no sourced About, links or requirements | UI §19, FR-021 | done in 3.1 |
 | Company Detail has no Why You Fit / Gaps / Match | FR-023 | 3.2 |
 | Fit is not shown on pipeline cards | UI §18 | 3.2 |
 | Application Detail Emails and Preparation tabs are placeholders | UI §21 | 4.2, 5.1 |
@@ -781,3 +781,104 @@ beside the existing dashboard and funnel endpoints.
   setup calls. Production ignores it.
 - Found by the end-to-end suite: two seeded "Acme" companies made the company filter
   pick the first; the test now creates one record per name.
+
+
+---
+
+## Step 3.1 — Company intelligence
+
+Completed 4 October 2026.
+
+### Built
+
+**Ingestion (FR-020, SRS 6.5)** — a company's website, a job posting link, or pasted
+text becomes a company, and for a posting a role, with each fact tied to where it came
+from. A website read follows the page's own links to its careers and about pages (same
+site, or a known applicant-tracking host for careers) and reads up to three pages. A
+posting read takes the employer, title, place, pay and dates from the page's structured
+data (schema.org `JobPosting`) when it has any, and uses the model only for the free-text
+requirements. Pasted text is how LinkedIn information enters; no LinkedIn page is ever
+fetched, on any form of its host name.
+
+**Safe fetching (NFR-014, SRS 8)** — a new package, `@coldprep/ingestion`. A plain HTTP
+read first, with a headless browser only when a page comes back nearly empty and only if
+`playwright-core` and a browser build are installed. `robots.txt` is respected (no file
+means allowed, an unreadable one means not allowed), on the first page, on every redirect
+hop, and on the careers and about pages. http and https only. Private, loopback, link-local
+and cloud-metadata addresses are refused at the moment of connecting, so a name that
+resolves somewhere private is caught too, and a redirect into one is refused. Size,
+time and redirect limits. Hidden text on a page is dropped before anything reads it.
+
+**Reading with the model (SRS 11)** — two versioned prompts (`company-extraction@1`,
+`posting-extraction@1`) through the existing AI layer. The page is fenced as an untrusted
+document. Then everything the model returns is checked against the page: a name, place,
+technology, pay figure or role has to appear in the text that was read, and every
+requirement and summary has to quote it. What does not is dropped and counted, and the
+count is shown. Summaries are the model's own words and are shown on the AI surface.
+A model call is written to `AIJob` with provider, model, prompt version and digest.
+
+**Provenance (FR-021)** — every page read, or skipped, is a `SourceReference` with its
+URL, retrieval time, confidence, content hash and, for a skip, the reason. A company read
+adds a `CompanySnapshot`; earlier ones are kept. Facts from the page's structured data or
+a verified quote are high confidence, pasted text medium, a read with no model low.
+
+**Requirements (FR-022)** — each posting requirement keeps the posting's own words and a
+short label. Skills are matched to the catalogue by name and alias (React, ReactJS and
+React.js are one skill; FastAPI, which the catalogue lacks, stays as written and is shown
+unshaded). Required and nice-to-have are separate.
+
+**Hiring (SRS 2.5)** — a company is only described as having open roles when its pages,
+read now, list them, and then with the date. A role is "open" only when the posting's own
+data says so; a posting with an expired date is closed; a page with no such data is not
+called open. "No open roles were listed" never becomes "not hiring".
+
+**Duplicates and re-reads (SRS 12.3, NFR-004)** — a company is matched by domain (a
+`careers.` or `www.` prefix is folded in), then by name, never by a job board's domain. A
+role is matched by company and title. Existing records are filled in where blank and
+never overwritten, and a student's own wording stays. Two reads at once make one company.
+The same pages again, byte for byte, are not read again and the model is not called.
+
+**Screens** — Off-Campus "Find companies", Companies "Add from a link", and "Read it from a
+link or pasted text instead" inside Add application, all open one dialog: company website,
+job posting link, or paste text. It shows the job's real progress, can be closed while the
+read carries on (a notice follows), and explains a refusal in a sentence. Company Detail
+shows header links, a sourced About (the page's own description, the AI summary with its
+date and confidence, technologies, products and places, the hiring line), Roles with their
+requirements and a Track button, and a Sources section with skipped pages explained.
+
+**API** — `POST /ingestion` (202 and a job ID), `GET /companies/:id/intelligence`, and
+requirements on `GET /companies/:id`. The worker's company-ingestion consumer is real;
+errors that cannot improve on a retry (a page that refuses, an unusable model answer)
+end the job at once instead of waiting out the backoff.
+
+**Seed** — a sourced read of Amazon (summary, three sources including a skipped one, a
+role with mapped requirements) and a Zomato posting with requirements, all demo-labelled.
+
+### Exit condition (SRS 12.3)
+
+| Criterion | Result |
+| --- | --- |
+| A permitted URL plus a populated profile creates a company/opportunity record, or updates an existing one, with no unintended duplicate | Pass. Integration: a read creates one company; the same pages change nothing; changed pages update it and keep the earlier snapshot; a typed-in company is filled, not overwritten; a posting joins the existing company; a careers subdomain is the same company; two reads at once make one. End to end: the real worker reads a fixture site with a scripted model and the screen shows it, twice, with no duplicate. Live: Stripe's home, careers and about pages were read with the configured model in about four seconds and saved with sources. The profile is not used by ingestion itself; it is what 3.2 compares these requirements against (D-054) |
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| No search for companies: ColdPrep adds companies from links and pasted text, because discovery needs a paid search service or scraping, and the SRS rules out scraping (D-052) | FR-020, UI §17 | by design |
+| A careers page that lists roles creates no roles; the titles are shown as a hiring signal on the company, and a role is added from its own posting | FR-020 | on request |
+| A live read of a job posting was not run against a real site (the structured-data and requirement paths are covered by fixtures and tests) | FR-022 | next live use |
+| The headless browser needs `playwright-core` and a browser build installed; without them a page that needs scripting is read as far as it goes, and says so. Its sub-requests are checked, but a DNS answer that changes between the check and the request is a residual gap there (the plain fetcher pins the address) | SRS 6.5 | 6.1 |
+| A requirement that does not match the catalogue is kept as written, not added to the catalogue | FR-022 | 3.2 |
+| The role's summary is the model's, with no quote behind it; it is marked as AI and the posting's own text is kept beside it | SRS 11 | on request |
+| Rows from earlier reads are kept as history but only the latest snapshot is shown | SRS 3.5 | on request |
+| The old "Find Companies" and "Company Detail has no sourced About" items in step 1.3 are done | FR-020, UI §19 | done |
+
+### Notes
+
+- Found by the integration tests: a page's headline sat in a hero outside `<main>`, so
+  reading from `<main>` lost it. The headline is now kept.
+- Found by the end-to-end suite: an old worker from earlier in the session was still
+  consuming the ingestion queue with the stub, so jobs reported "not built yet". Check for
+  stale workers before blaming the code.
+- The web fetcher's `robots.txt` handling, the private-address refusal and the LinkedIn
+  refusal are tested against a real server on this machine, not by mocking.

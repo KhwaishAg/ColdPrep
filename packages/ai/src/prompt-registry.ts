@@ -1,5 +1,9 @@
 import type { z } from 'zod';
-import { resumeExtractionSchema } from '@coldprep/shared';
+import {
+  companyExtractionSchema,
+  postingExtractionSchema,
+  resumeExtractionSchema,
+} from '@coldprep/shared';
 import type { AIJobKind } from '@coldprep/shared';
 
 /**
@@ -74,8 +78,97 @@ Rules specific to this task:
   timeoutMs: 90_000,
 };
 
+export const COMPANY_EXTRACTION_V1: PromptDefinition<z.infer<typeof companyExtractionSchema>> = {
+  id: 'company-extraction',
+  version: 1,
+  kind: 'COMPANY_SUMMARY',
+  system: `${GUARDRAILS}
+
+Task: read pages from a company's own site (or text a student pasted about it)
+and describe the company, using only what those pages say.
+
+Shape:
+{
+  "name":         string,
+  "summary":      string,
+  "summaryQuote": string,
+  "industry":     string,
+  "headquarters": string,
+  "sizeLabel":    string,
+  "products":     string[],
+  "technologies": string[],
+  "locations":    string[],
+  "openRoles":    [{ "title": string, "quote": string }]
+}
+
+Rules specific to this task:
+- "summary" is one to three plain sentences on what the company does and for
+  whom. No marketing language, no claims the pages do not make.
+- "summaryQuote" is a passage copied VERBATIM from the pages that the summary
+  rests on. It is checked mechanically; without a real quote the summary is
+  discarded.
+- "headquarters", "sizeLabel", every product, technology and location must
+  appear in the pages as written. Leave a field out rather than guess it.
+- "industry" is a short label (for example "Fintech" or "Developer tools").
+- "openRoles" lists only roles the pages present as currently open, each with a
+  VERBATIM "quote". Never conclude that a company is hiring from anything else:
+  a careers page that lists no roles, or generic "we are growing" wording, means
+  an empty list.`,
+  task: 'Describe the company from the pages below.',
+  outputSchema: companyExtractionSchema,
+  maxOutputTokens: 6000,
+  timeoutMs: 90_000,
+};
+
+export const POSTING_EXTRACTION_V1: PromptDefinition<z.infer<typeof postingExtractionSchema>> = {
+  id: 'posting-extraction',
+  version: 1,
+  kind: 'REQUIREMENT_EXTRACTION',
+  system: `${GUARDRAILS}
+
+Task: read one job or internship posting and extract what it asks for.
+
+Shape:
+{
+  "title":        string,
+  "companyName":  string,
+  "type":         "INTERNSHIP"|"FULL_TIME"|"INTERNSHIP_PLUS_PPO"|"APPRENTICESHIP"|"CONTRACT",
+  "workMode":     "ONSITE"|"HYBRID"|"REMOTE"|"UNKNOWN",
+  "location":     string,
+  "stipendText":  string,
+  "ctcText":      string,
+  "summary":      string,
+  "requirements": [{
+    "rawText": string, "label": string,
+    "kind": "SKILL"|"QUALIFICATION"|"EXPERIENCE"|"RESPONSIBILITY"|"ELIGIBILITY"|"OTHER",
+    "isMandatory": boolean, "minYears"?: number
+  }]
+}
+
+Rules specific to this task:
+- "title", "companyName", "location", "stipendText" and "ctcText" must appear in
+  the posting as written; leave them out rather than guess. Never work out or
+  convert a pay figure.
+- "summary" is one to three sentences on what the person would do.
+- "rawText" is copied VERBATIM from the posting. It is checked mechanically; a
+  requirement whose text is not in the posting is discarded.
+- "label" is a short normalised name: "React", "Python", "2+ years of Java",
+  "B.Tech in Computer Science", "Currently in final year".
+- Split "Python, Java or C++" into three requirements. Use one requirement per
+  skill, qualification or expectation, and at most eight RESPONSIBILITY items.
+- "isMandatory" is true for "required", "must", "minimum" and similar, and false
+  for "preferred", "nice to have", "bonus" or "a plus".
+- "minYears" only when a number of years is stated.`,
+  task: 'Extract the role and its requirements from the posting below.',
+  outputSchema: postingExtractionSchema,
+  maxOutputTokens: 8000,
+  timeoutMs: 90_000,
+};
+
 const REGISTRY = new Map<string, PromptDefinition<unknown>>([
   [`${RESUME_EXTRACTION_V1.id}@${RESUME_EXTRACTION_V1.version}`, RESUME_EXTRACTION_V1],
+  [`${COMPANY_EXTRACTION_V1.id}@${COMPANY_EXTRACTION_V1.version}`, COMPANY_EXTRACTION_V1],
+  [`${POSTING_EXTRACTION_V1.id}@${POSTING_EXTRACTION_V1.version}`, POSTING_EXTRACTION_V1],
 ]);
 
 export function promptKey(id: string, version: number): string {
