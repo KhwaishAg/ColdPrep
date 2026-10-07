@@ -11,8 +11,8 @@
 //     on Application is a cache of the newest event, never the record itself.
 
 generator client {
-  provider     = "prisma-client-js"
-  output       = "../generated/prisma"
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
 }
 
 // Prisma 7 keeps the connection URL out of the schema: migrations read it from
@@ -26,15 +26,15 @@ datasource db {
 // ===========================================================================
 
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
-  name          String
-  emailVerified Boolean   @default(false)
-  image         String?
+  id                  String    @id @default(cuid())
+  email               String    @unique
+  name                String
+  emailVerified       Boolean   @default(false)
+  image               String?
   /// SRS 8.2: optional MFA. Mirrors the two-factor plugin state.
-  twoFactorEnabled Boolean @default(false)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  twoFactorEnabled    Boolean   @default(false)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
   /// Set when deletion is requested; the purge job runs after the retention window (6.1).
   deletionRequestedAt DateTime?
 
@@ -45,14 +45,14 @@ model User {
   auditEvents       AuditEvent[]
   notifications     Notification[]
 
-  profile           StudentProfile?
-  educations        Education[]
-  studentSkills     StudentSkill[]
-  projects          Project[]
-  experiences       Experience[]
-  resumes           Resume[]
-  targetRoles       TargetRole[]
-  profileChanges    ProfileChange[]
+  profile        StudentProfile?
+  educations     Education[]
+  studentSkills  StudentSkill[]
+  projects       Project[]
+  experiences    Experience[]
+  resumes        Resume[]
+  targetRoles    TargetRole[]
+  profileChanges ProfileChange[]
 
   companies         Company[]
   contacts          Contact[]
@@ -61,41 +61,41 @@ model User {
   applicationEvents ApplicationEvent[]
   applicationNotes  ApplicationNote[]
 
-  campusDrives      CampusDrive[]
-  campusEvents      CampusEvent[]
+  campusDrives CampusDrive[]
+  campusEvents CampusEvent[]
 
-  outreaches        Outreach[]
-  emailDrafts       EmailDraft[]
-  emailMessages     EmailMessage[]
-  followUps         FollowUp[]
-  stopContacts      StopContact[]
-  replySuggestions  ReplySuggestion[]
+  outreaches       Outreach[]
+  emailDrafts      EmailDraft[]
+  emailMessages    EmailMessage[]
+  followUps        FollowUp[]
+  stopContacts     StopContact[]
+  replySuggestions ReplySuggestion[]
 
-  preparationPlans  PreparationPlan[]
-  topicProgress     TopicProgress[]
-  studySessions     StudySession[]
+  preparationPlans PreparationPlan[]
+  topicProgress    TopicProgress[]
+  studySessions    StudySession[]
 
-  boards            Board[]
-  tasks             Task[]
-  taskLabels        TaskLabel[]
+  boards     Board[]
+  tasks      Task[]
+  taskLabels TaskLabel[]
 
-  calendarEvents    CalendarEvent[]
-  reminders         Reminder[]
+  calendarEvents CalendarEvent[]
+  reminders      Reminder[]
 
-  companySnapshots  CompanySnapshot[]
-  sourceReferences  SourceReference[]
-  fitAssessments    FitAssessment[]
-  aiJobs            AIJob[]
+  companySnapshots CompanySnapshot[]
+  sourceReferences SourceReference[]
+  fitAssessments   FitAssessment[]
+  aiJobs           AIJob[]
 
   assessmentRecords AssessmentRecord[]
   questions         Question[]
   weaknesses        Weakness[]
   lessons           Lesson[]
 
-  metricSnapshots   MetricSnapshot[]
-  funnelEvents      FunnelEvent[]
+  metricSnapshots MetricSnapshot[]
+  funnelEvents    FunnelEvent[]
 
-  jobRecords        JobRecord[]
+  jobRecords         JobRecord[]
   idempotencyRecords IdempotencyRecord[]
 
   @@index([deletionRequestedAt])
@@ -158,17 +158,17 @@ model Verification {
 
 /// SRS 8.2: optional MFA. Secret and backup codes are stored encrypted.
 model TwoFactor {
-  id          String   @id @default(cuid())
-  secret      String
-  backupCodes String
+  id                      String    @id @default(cuid())
+  secret                  String
+  backupCodes             String
   /// Set once the student has confirmed a code, so a half-finished enrolment
   /// never locks them out of their own account.
-  verified    Boolean  @default(false)
+  verified                Boolean   @default(false)
   /// Throttles code guessing: SRS 8.2 asks for rate limiting on authentication,
   /// and a six-digit code is worth brute forcing without it.
-  failedVerificationCount Int @default(0)
-  lockedUntil DateTime?
-  createdAt   DateTime @default(now())
+  failedVerificationCount Int       @default(0)
+  lockedUntil             DateTime?
+  createdAt               DateTime  @default(now())
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -181,21 +181,21 @@ model TwoFactor {
 /// NFR-006: `accessToken` and `refreshToken` hold ciphertext, never plaintext.
 /// `keyVersion` is what makes key rotation possible in 6.1 without re-consent.
 model ConnectedAccount {
-  id           String   @id @default(cuid())
-  provider     IntegrationProvider
+  id                String              @id @default(cuid())
+  provider          IntegrationProvider
   /// The address the provider says this connection belongs to, shown in Settings.
   providerAccountId String
-  accountEmail String
-  displayName  String?
-  status       ConnectionStatus @default(CONNECTED)
+  accountEmail      String
+  displayName       String?
+  status            ConnectionStatus    @default(CONNECTED)
 
   /// SRS 6.2: minimum practical scopes, recorded so the UI can show what was granted.
-  capabilities IntegrationCapability[]
+  capabilities  IntegrationCapability[]
   grantedScopes String[]
 
   accessToken  String?
   refreshToken String?
-  keyVersion   Int      @default(1)
+  keyVersion   Int       @default(1)
   expiresAt    DateTime?
 
   /// FR-031: incremental sync cursor, so a sync never re-reads the whole mailbox.
@@ -223,16 +223,16 @@ model ConnectedAccount {
 /// SRS 8.2: an append-only trail of sensitive actions. Nothing here is ever
 /// updated or deleted while the account lives.
 model AuditEvent {
-  id         String      @id @default(cuid())
-  action     AuditAction
-  entityType String
-  entityId   String?
+  id            String      @id @default(cuid())
+  action        AuditAction
+  entityType    String
+  entityId      String?
   /// Non-sensitive context only. Never tokens, passwords or email bodies (NFR-013).
-  metadata   Json        @default("{}")
-  ipAddress  String?
-  userAgent  String?
+  metadata      Json        @default("{}")
+  ipAddress     String?
+  userAgent     String?
   correlationId String?
-  createdAt  DateTime    @default(now())
+  createdAt     DateTime    @default(now())
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -244,14 +244,14 @@ model AuditEvent {
 
 /// In-app notifications for the top bar bell (UI 8) and reminders (FR-045).
 model Notification {
-  id        String    @id @default(cuid())
+  id        String                @id @default(cuid())
   title     String
   body      String?
   /// Where clicking it should go, as an in-app path.
   href      String?
   category  CalendarEventCategory @default(OTHER)
   readAt    DateTime?
-  createdAt DateTime  @default(now())
+  createdAt DateTime              @default(now())
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -277,29 +277,29 @@ model StudentProfile {
   totalBacklogs  Int      @default(0)
 
   /// UI 44 step 2.
-  targetEmployment TargetEmploymentType @default(BOTH)
+  targetEmployment   TargetEmploymentType @default(BOTH)
   preferredLocations String[]
   /// Short personal summary the email generator may draw on (SRS 11).
-  headline       String?
-  summary        String?
-  phone          String?
-  githubUrl      String?
-  linkedinUrl    String?
-  portfolioUrl   String?
+  headline           String?
+  summary            String?
+  phone              String?
+  githubUrl          String?
+  linkedinUrl        String?
+  portfolioUrl       String?
 
   /// UI 30 AI Preferences. Off means no profile text is ever sent to a model.
-  aiEnabled        Boolean @default(true)
+  aiEnabled      Boolean @default(true)
   /// FR-064 / FR-065: whether ColdPrep may suggest plans and tasks (always overridable).
-  aiSuggestPlans   Boolean @default(true)
+  aiSuggestPlans Boolean @default(true)
 
   /// UI 30 Calendar and Notifications (step 2.2). Which connected account events are
   /// pushed to, and whether every new event is pushed without being asked.
-  calendarAccountId String?
-  calendarAutoSync  Boolean @default(false)
+  calendarAccountId      String?
+  calendarAutoSync       Boolean @default(false)
   /// FR-045: minutes before an event, applied to a new event unless it says otherwise.
-  defaultReminderOffsets Int[] @default([60, 1440])
+  defaultReminderOffsets Int[]   @default([60, 1440])
   /// Off means no reminder is delivered; they stay stored.
-  remindersEnabled  Boolean @default(true)
+  remindersEnabled       Boolean @default(true)
 
   /// UI 44 / 45: tracks whether onboarding was finished, and when.
   onboardingCompletedAt DateTime?
@@ -313,17 +313,17 @@ model StudentProfile {
 }
 
 model Education {
-  id             String    @id @default(cuid())
-  institution    String
-  degree         String?
-  branch         String?
-  startDate      DateTime?
-  endDate        DateTime?
-  score          String?
-  isCurrent      Boolean   @default(false)
-  sortOrder      Int       @default(0)
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id          String    @id @default(cuid())
+  institution String
+  degree      String?
+  branch      String?
+  startDate   DateTime?
+  endDate     DateTime?
+  score       String?
+  isCurrent   Boolean   @default(false)
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -353,14 +353,14 @@ model Skill {
 /// FR-003: proficiency plus evidence. A level with no evidence is allowed but
 /// the UI marks it, because an unsupported claim is what FR-003 exists to stop.
 model StudentSkill {
-  id          String           @id @default(cuid())
-  proficiency ProficiencyLevel
+  id            String           @id @default(cuid())
+  proficiency   ProficiencyLevel
   /// Free-text note the student writes; shown alongside linked evidence.
-  note        String?
-  yearsUsed   Decimal?         @db.Decimal(3, 1)
-  isHighlighted Boolean        @default(false)
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  note          String?
+  yearsUsed     Decimal?         @db.Decimal(3, 1)
+  isHighlighted Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
 
   userId  String
   user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -392,21 +392,21 @@ model SkillEvidence {
 }
 
 model Project {
-  id          String    @id @default(cuid())
-  name        String
-  description String?
+  id            String    @id @default(cuid())
+  name          String
+  description   String?
   /// Technologies used, as free text; normalised links go through SkillEvidence.
-  stack       String[]
+  stack         String[]
   /// Measurable outcomes the email generator is allowed to quote (SRS 11).
-  metrics     String[]
-  repoUrl     String?
-  liveUrl     String?
-  startDate   DateTime?
-  endDate     DateTime?
-  isHighlighted Boolean @default(false)
-  sortOrder   Int       @default(0)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  metrics       String[]
+  repoUrl       String?
+  liveUrl       String?
+  startDate     DateTime?
+  endDate       DateTime?
+  isHighlighted Boolean   @default(false)
+  sortOrder     Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -441,26 +441,26 @@ model Experience {
 /// FR-005. The file lives in object storage; this row is the metadata plus the
 /// extraction that the student reviews before anything is written to the profile.
 model Resume {
-  id          String   @id @default(cuid())
-  label       String
-  fileName    String
-  mimeType    String
-  sizeBytes   Int
+  id         String  @id @default(cuid())
+  label      String
+  fileName   String
+  mimeType   String
+  sizeBytes  Int
   /// Object-storage key, not a public URL.
-  storageKey  String
+  storageKey String
   /// SRS 7: upload scanning outcome, where a scanner is available.
-  scanStatus  String   @default("pending")
-  isPrimary   Boolean  @default(false)
+  scanStatus String  @default("pending")
+  isPrimary  Boolean @default(false)
 
   /// Plain text pulled from the file at upload. The worker reads this rather
   /// than the stored file, so it needs no storage credentials.
-  textContent       String?
+  textContent     String?
   /// FR-005: structured extraction, held here until confirmed. Null means not parsed yet.
-  extraction        Json?
-  extractionJobId   String?
-  extractedAt       DateTime?
+  extraction      Json?
+  extractionJobId String?
+  extractedAt     DateTime?
   /// Set when the student confirms the review screen. Nothing reaches the profile before this.
-  confirmedAt       DateTime?
+  confirmedAt     DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -473,14 +473,14 @@ model Resume {
 
 /// UI 44 step 2: what the student is aiming at. Drives fit scoring and discovery.
 model TargetRole {
-  id        String             @id @default(cuid())
-  title     String
-  category  TargetRoleCategory
+  id         String             @id @default(cuid())
+  title      String
+  category   TargetRoleCategory
   /// Lower bound of interest, in the local currency, optional.
   minStipend Int?
-  isActive  Boolean            @default(true)
-  sortOrder Int                @default(0)
-  createdAt DateTime           @default(now())
+  isActive   Boolean            @default(true)
+  sortOrder  Int                @default(0)
+  createdAt  DateTime           @default(now())
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -491,16 +491,16 @@ model TargetRole {
 /// FR-004: a timestamped history of important profile changes, shown to the user.
 /// Append-only, like ApplicationEvent.
 model ProfileChange {
-  id        String   @id @default(cuid())
+  id         String              @id @default(cuid())
   /// Which part of the profile moved, e.g. "skill", "project", "cgpa".
   entityType String
   entityId   String?
   /// A short human sentence for the history list (UI 40).
   summary    String
   /// Before and after, field by field. Trimmed of anything sensitive.
-  changes    Json     @default("{}")
+  changes    Json                @default("{}")
   source     ProfileChangeSource @default(USER)
-  createdAt  DateTime @default(now())
+  createdAt  DateTime            @default(now())
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -523,40 +523,41 @@ enum ProfileChangeSource {
 /// Scoped to the user: companies are the student's own research notes, and
 /// `(userId, domain)` is the duplicate-prevention key for step 1.3.
 model Company {
-  id          String   @id @default(cuid())
-  name        String
+  id           String  @id @default(cuid())
+  name         String
   /// Normalised: lower-case, no scheme, no www. Null when the student has no domain yet.
-  domain      String?
-  websiteUrl  String?
-  careersUrl  String?
-  logoUrl     String?
-  description String?
-  industry    String?
+  domain       String?
+  websiteUrl   String?
+  careersUrl   String?
+  logoUrl      String?
+  description  String?
+  industry     String?
   headquarters String?
-  sizeLabel   String?
+  sizeLabel    String?
 
   /// FR-021: provenance for the company record as a whole.
-  source          DataSource @default(USER_ENTERED)
+  source          DataSource      @default(USER_ENTERED)
   sourceUrl       String?
   sourceUpdatedAt DateTime?
   confidence      ConfidenceLevel @default(CONFIRMED)
 
   /// UI 43: demo rows are visibly labelled as demo and are the first thing a real import replaces.
-  isDemo    Boolean  @default(false)
-  isArchived Boolean @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  isDemo     Boolean  @default(false)
+  isArchived Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  opportunities Opportunity[]
-  contacts      Contact[]
-  campusDrives  CampusDrive[]
-  snapshots     CompanySnapshot[]
+  opportunities    Opportunity[]
+  contacts         Contact[]
+  campusDrives     CampusDrive[]
+  snapshots        CompanySnapshot[]
   sourceReferences SourceReference[]
-  tasks         Task[]
+  tasks            Task[]
   preparationPlans PreparationPlan[]
+  outreaches       Outreach[]
 
   @@unique([userId, domain])
   @@index([userId, name])
@@ -564,21 +565,21 @@ model Company {
 }
 
 model Contact {
-  id        String   @id @default(cuid())
-  name      String
-  role      String?
-  email     String?
-  phone     String?
+  id          String          @id @default(cuid())
+  name        String
+  role        String?
+  email       String?
+  phone       String?
   /// SRS 2.5 / 7: LinkedIn is never scraped. This is a link the student pasted.
   linkedinUrl String?
-  notes     String?
-  source    DataSource @default(USER_ENTERED)
-  sourceUrl String?
-  confidence ConfidenceLevel @default(CONFIRMED)
-  isPrimary Boolean  @default(false)
-  isDemo    Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  notes       String?
+  source      DataSource      @default(USER_ENTERED)
+  sourceUrl   String?
+  confidence  ConfidenceLevel @default(CONFIRMED)
+  isPrimary   Boolean         @default(false)
+  isDemo      Boolean         @default(false)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
 
   userId    String
   user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -594,27 +595,27 @@ model Contact {
 }
 
 model Opportunity {
-  id          String            @id @default(cuid())
-  title       String
-  type        OpportunityType
-  status      OpportunityStatus @default(OPEN)
-  workMode    WorkMode          @default(UNKNOWN)
-  location    String?
-  description String?
+  id              String            @id @default(cuid())
+  title           String
+  type            OpportunityType
+  status          OpportunityStatus @default(OPEN)
+  workMode        WorkMode          @default(UNKNOWN)
+  location        String?
+  description     String?
   /// Raw job description text, kept for re-extraction. Untrusted input (SRS 8, 11).
-  descriptionRaw String?
-  stipendText String?
-  ctcText     String?
-  applyUrl    String?
-  sourceUrl   String?
-  source      DataSource @default(USER_ENTERED)
+  descriptionRaw  String?
+  stipendText     String?
+  ctcText         String?
+  applyUrl        String?
+  sourceUrl       String?
+  source          DataSource        @default(USER_ENTERED)
   sourceUpdatedAt DateTime?
-  confidence  ConfidenceLevel @default(CONFIRMED)
-  postedAt    DateTime?
-  closesAt    DateTime?
-  isDemo      Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  confidence      ConfidenceLevel   @default(CONFIRMED)
+  postedAt        DateTime?
+  closesAt        DateTime?
+  isDemo          Boolean           @default(false)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 
   userId    String
   user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -628,30 +629,30 @@ model Opportunity {
   campusDrive    CampusDrive?
   tasks          Task[]
 
+  @@unique([userId, companyId, title, type])
   @@index([userId, status])
   @@index([userId, companyId])
-  @@unique([userId, companyId, title, type])
 }
 
 /// FR-022: an extracted role requirement, mapped onto the normalised skill
 /// catalogue where a match exists, with its provenance intact.
 model Requirement {
-  id          String   @id @default(cuid())
+  id          String          @id @default(cuid())
   /// The requirement as written in the posting.
   rawText     String
   /// Normalised label when the extractor recognised it.
   label       String?
   kind        RequirementKind @default(SKILL)
-  isMandatory Boolean  @default(false)
-  minYears    Decimal? @db.Decimal(3, 1)
+  isMandatory Boolean         @default(false)
+  minYears    Decimal?        @db.Decimal(3, 1)
   confidence  ConfidenceLevel @default(MEDIUM)
-  sortOrder   Int      @default(0)
-  createdAt   DateTime @default(now())
+  sortOrder   Int             @default(0)
+  createdAt   DateTime        @default(now())
 
-  opportunityId String
-  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
-  skillId       String?
-  skill         Skill?      @relation(fields: [skillId], references: [id], onDelete: SetNull)
+  opportunityId     String
+  opportunity       Opportunity      @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  skillId           String?
+  skill             Skill?           @relation(fields: [skillId], references: [id], onDelete: SetNull)
   sourceReferenceId String?
   sourceReference   SourceReference? @relation(fields: [sourceReferenceId], references: [id], onDelete: SetNull)
 
@@ -681,19 +682,19 @@ model Application {
   outcome ApplicationOutcome @default(PENDING)
 
   /// When the student actually applied or made contact, which can precede the row.
-  appliedAt   DateTime?
+  appliedAt       DateTime?
   /// Cache of the newest event timestamp, for sorting the CRM without a join.
-  lastActivityAt DateTime @default(now())
+  lastActivityAt  DateTime  @default(now())
   /// FR-043: next thing the student owes this application, surfaced on the dashboard.
   nextActionAt    DateTime?
   nextActionLabel String?
 
-  priority  TaskPriority?
-  notes     String?
-  isDemo    Boolean  @default(false)
-  isArchived Boolean @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  priority   TaskPriority?
+  notes      String?
+  isDemo     Boolean       @default(false)
+  isArchived Boolean       @default(false)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
 
   userId        String
   user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -721,19 +722,19 @@ model Application {
 /// FR-015, NFR-015. Append-only. A correction is a new STAGE_CORRECTED event
 /// that points at the one it supersedes; nothing is ever deleted or rewritten.
 model ApplicationEvent {
-  id        String               @id @default(cuid())
-  type      ApplicationEventType
+  id         String               @id @default(cuid())
+  type       ApplicationEventType
   /// Stage after this event, when the event moved the stage.
-  fromStage ApplicationStage?
-  toStage   ApplicationStage?
+  fromStage  ApplicationStage?
+  toStage    ApplicationStage?
   /// One human line for the timeline (UI 21).
-  summary   String
+  summary    String
   /// Structured detail. No email bodies, no provider payloads (NFR-013).
-  metadata  Json                 @default("{}")
+  metadata   Json                 @default("{}")
   /// When it happened in the real world, which the student can backdate.
-  occurredAt DateTime            @default(now())
+  occurredAt DateTime             @default(now())
   /// When the row was written. Together these two make corrections legible.
-  createdAt  DateTime            @default(now())
+  createdAt  DateTime             @default(now())
 
   /// Set on a correction: the event this one supersedes. The original stays.
   correctsEventId String?           @unique
@@ -779,22 +780,22 @@ model ApplicationNote {
 
 /// FR-010. One drive per on-campus opportunity.
 model CampusDrive {
-  id          String    @id @default(cuid())
+  id                   String    @id @default(cuid())
   /// Placement-cell reference, if the notice has one.
-  reference   String?
-  driveDate   DateTime?
+  reference            String?
+  driveDate            DateTime?
   registrationOpensAt  DateTime?
   registrationClosesAt DateTime?
   /// FR-010: compensation as the notice states it, text because formats vary wildly.
-  compensationText String?
-  bondText         String?
-  locationText     String?
+  compensationText     String?
+  bondText             String?
+  locationText         String?
   /// What the placement cell published, pasted by the student. Untrusted text (SRS 8).
-  noticeText  String?
-  noticeUrl   String?
+  noticeText           String?
+  noticeUrl            String?
 
   /// FR-013: did the student register, and were they marked present.
-  isRegistered Boolean @default(false)
+  isRegistered Boolean          @default(false)
   registeredAt DateTime?
   attendance   AttendanceStatus @default(NOT_APPLICABLE)
 
@@ -810,10 +811,10 @@ model CampusDrive {
   opportunityId String      @unique
   opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
 
-  eligibilityRules EligibilityRule[]
+  eligibilityRules  EligibilityRule[]
   eligibilityChecks EligibilityCheck[]
-  processStages    CampusProcessStage[]
-  campusEvents     CampusEvent[]
+  processStages     CampusProcessStage[]
+  campusEvents      CampusEvent[]
 
   @@index([userId, driveDate])
 }
@@ -839,14 +840,14 @@ model EligibilityRule {
 
 /// FR-011: the stored result of evaluating the rules, with the failed rule named.
 model EligibilityCheck {
-  id         String   @id @default(cuid())
-  isEligible Boolean
+  id              String               @id @default(cuid())
+  isEligible      Boolean
   /// Per-rule outcome: [{ ruleId, type, passed, expected, actual, label }]
-  results    Json     @default("[]")
+  results         Json                 @default("[]")
   /// The first failing rule, denormalised for the drives table.
-  failedRuleType EligibilityRuleType?
+  failedRuleType  EligibilityRuleType?
   failedRuleLabel String?
-  evaluatedAt DateTime @default(now())
+  evaluatedAt     DateTime             @default(now())
 
   campusDriveId String
   campusDrive   CampusDrive @relation(fields: [campusDriveId], references: [id], onDelete: Cascade)
@@ -857,16 +858,16 @@ model EligibilityCheck {
 /// FR-013: one row per stage of the campus process, with its own outcome.
 /// This is what UI 16 renders as the process stepper.
 model CampusProcessStage {
-  id        String          @id @default(cuid())
-  name      String
-  kind      CampusEventType
-  sortOrder Int             @default(0)
-  outcome   StageOutcome    @default(PENDING)
+  id         String          @id @default(cuid())
+  name       String
+  kind       CampusEventType
+  sortOrder  Int             @default(0)
+  outcome    StageOutcome    @default(PENDING)
   occurredAt DateTime?
   resultAt   DateTime?
-  notes     String?
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
+  notes      String?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
 
   campusDriveId String
   campusDrive   CampusDrive  @relation(fields: [campusDriveId], references: [id], onDelete: Cascade)
@@ -879,19 +880,19 @@ model CampusProcessStage {
 /// FR-012. A scheduled campus event. The calendar representation lives in
 /// CalendarEvent (SRS 6.3: ColdPrep stays the system of record).
 model CampusEvent {
-  id          String          @id @default(cuid())
-  type        CampusEventType
-  title       String
-  startsAt    DateTime
-  endsAt      DateTime?
-  location    String?
-  meetingUrl  String?
+  id           String           @id @default(cuid())
+  type         CampusEventType
+  title        String
+  startsAt     DateTime
+  endsAt       DateTime?
+  location     String?
+  meetingUrl   String?
   instructions String?
-  attendance  AttendanceStatus @default(REGISTERED)
-  outcome     StageOutcome     @default(PENDING)
-  isDemo      Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  attendance   AttendanceStatus @default(REGISTERED)
+  outcome      StageOutcome     @default(PENDING)
+  isDemo       Boolean          @default(false)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
 
   userId        String
   user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -912,29 +913,32 @@ model CampusEvent {
 
 /// One conversation with one contact about one opportunity.
 model Outreach {
-  id      String         @id @default(cuid())
-  status  OutreachStatus @default(DRAFT)
-  subject String?
+  id                 String         @id @default(cuid())
+  status             OutreachStatus @default(DRAFT)
+  subject            String?
   /// Provider thread id, once sent. The join key for inbound replies (FR-032).
-  providerThreadId String?
-  sentAt    DateTime?
-  repliedAt DateTime?
+  providerThreadId   String?
+  sentAt             DateTime?
+  repliedAt          DateTime?
   /// FR-029: the key that makes a send attempt safe to retry.
-  sendIdempotencyKey String? @unique
+  sendIdempotencyKey String?        @unique
   /// FR-036 / FR-029: why the last attempt failed, if it did. Not a provider dump.
-  lastError String?
-  isDemo    Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  lastError          String?
+  isDemo             Boolean        @default(false)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
 
-  userId        String
-  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  contactId     String?
-  contact       Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
-  opportunityId String?
-  opportunity   Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
-  applicationId String?
-  application   Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  userId             String
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Who it is for, even before there is a role or a contact (step 3.3).
+  companyId          String?
+  company            Company?          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contactId          String?
+  contact            Contact?          @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  opportunityId      String?
+  opportunity        Opportunity?      @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  applicationId      String?
+  application        Application?      @relation(fields: [applicationId], references: [id], onDelete: SetNull)
   /// Which mailbox it was sent from.
   connectedAccountId String?
   connectedAccount   ConnectedAccount? @relation(fields: [connectedAccountId], references: [id], onDelete: SetNull)
@@ -943,6 +947,7 @@ model Outreach {
   emailMessages EmailMessage[]
   followUps     FollowUp[]
 
+  @@index([userId, companyId, status])
   @@index([userId, status])
   @@index([userId, sentAt])
   @@index([providerThreadId])
@@ -957,12 +962,12 @@ model EmailDraft {
   body    String
 
   /// FR-025 / SRS 11: whether a human wrote it, and what produced it if not.
-  isAiGenerated Boolean @default(false)
-  promptVersion String?
-  modelVersion  String?
-  aiJobId       String?
+  isAiGenerated  Boolean   @default(false)
+  promptVersion  String?
+  modelVersion   String?
+  aiJobId        String?
   /// The facts the generator was allowed to use, for after-the-fact review (SRS 11).
-  groundingRefs Json    @default("[]")
+  groundingRefs  Json      @default("[]")
   /// Set once the student has edited the AI text, so the UI can stop labelling it AI.
   editedByUserAt DateTime?
 
@@ -984,28 +989,28 @@ model EmailDraft {
 /// NFR-008: only what the workflow needs is stored. `bodyPreview` is a short
 /// snippet for the thread list, never the full body of an unrelated email.
 model EmailMessage {
-  id        String         @id @default(cuid())
-  direction EmailDirection
-  provider  IntegrationProvider
+  id                String              @id @default(cuid())
+  direction         EmailDirection
+  provider          IntegrationProvider
   providerMessageId String
   providerThreadId  String
-  subject   String?
-  fromEmail String
-  fromName  String?
-  toEmails  String[]
-  ccEmails  String[]
-  bodyPreview String?
+  subject           String?
+  fromEmail         String
+  fromName          String?
+  toEmails          String[]
+  ccEmails          String[]
+  bodyPreview       String?
   /// Full body, only for messages ColdPrep itself sent or the student opened.
-  bodyText  String?
-  sentAt    DateTime
-  receivedAt DateTime?
-  isDemo    Boolean  @default(false)
-  createdAt DateTime @default(now())
+  bodyText          String?
+  sentAt            DateTime
+  receivedAt        DateTime?
+  isDemo            Boolean             @default(false)
+  createdAt         DateTime            @default(now())
 
-  userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  outreachId String?
-  outreach   Outreach? @relation(fields: [outreachId], references: [id], onDelete: SetNull)
+  userId             String
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  outreachId         String?
+  outreach           Outreach?         @relation(fields: [outreachId], references: [id], onDelete: SetNull)
   connectedAccountId String?
   connectedAccount   ConnectedAccount? @relation(fields: [connectedAccountId], references: [id], onDelete: SetNull)
 
@@ -1019,17 +1024,17 @@ model EmailMessage {
 /// FR-033, FR-034. A suggestion, never an applied change: low confidence or an
 /// ambiguous read waits for the student (NFR-016).
 model ReplySuggestion {
-  id             String             @id @default(cuid())
+  id             String              @id @default(cuid())
   classification ReplyClassification
   confidence     Float
   /// Why the classifier thinks so, shown in the suggestion panel (UI 22).
   rationale      String?
   suggestedStage ApplicationStage?
-  status         SuggestionStatus   @default(PENDING)
+  status         SuggestionStatus    @default(PENDING)
   modelVersion   String?
   promptVersion  String?
   resolvedAt     DateTime?
-  createdAt      DateTime           @default(now())
+  createdAt      DateTime            @default(now())
 
   userId         String
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1042,20 +1047,20 @@ model ReplySuggestion {
 
 /// FR-028. Scheduled, cancellable, and capped per contact (SRS 8.1).
 model FollowUp {
-  id          String           @id @default(cuid())
-  scheduledAt DateTime
-  status      FollowUpStatus   @default(SCHEDULED)
+  id             String         @id @default(cuid())
+  scheduledAt    DateTime
+  status         FollowUpStatus @default(SCHEDULED)
   /// Which follow-up in the sequence this is; the cap is enforced on this.
-  sequenceNumber Int           @default(1)
-  draftSubject String?
-  draftBody    String?
-  sentAt       DateTime?
-  cancelledAt  DateTime?
-  cancelReason String?
+  sequenceNumber Int            @default(1)
+  draftSubject   String?
+  draftBody      String?
+  sentAt         DateTime?
+  cancelledAt    DateTime?
+  cancelReason   String?
   /// NFR-004: makes a retried delivery safe.
-  idempotencyKey String?       @unique
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  idempotencyKey String?        @unique
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
 
   userId     String
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1090,20 +1095,20 @@ model StopContact {
 
 /// FR-060. A plan hangs off an application, a company or a role.
 model PreparationPlan {
-  id         String                  @id @default(cuid())
-  title      String
-  status     PreparationPlanStatus   @default(ACTIVE)
-  targetDate DateTime?
+  id            String                @id @default(cuid())
+  title         String
+  status        PreparationPlanStatus @default(ACTIVE)
+  targetDate    DateTime?
   /// What this plan is for, when it is not tied to one application.
-  roleFocus  String?
-  notes      String?
+  roleFocus     String?
+  notes         String?
   /// FR-064: set when the plan was suggested from recorded weaknesses, so the
   /// UI can mark it and FR-065 can let the student override it.
-  isAiSuggested Boolean @default(false)
+  isAiSuggested Boolean               @default(false)
   aiJobId       String?
-  isDemo     Boolean  @default(false)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  isDemo        Boolean               @default(false)
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
 
   userId        String
   user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1122,14 +1127,14 @@ model PreparationPlan {
 
 /// FR-061. A shared topic catalogue so progress is comparable across plans.
 model Topic {
-  id       String        @id @default(cuid())
-  slug     String        @unique
-  name     String
-  category TopicCategory
+  id        String        @id @default(cuid())
+  slug      String        @unique
+  name      String
+  category  TopicCategory
   /// Rough ordering within a category, for the preparation bars (UI 26).
-  sortOrder Int          @default(0)
-  skillId  String?
-  skill    Skill?        @relation(fields: [skillId], references: [id], onDelete: SetNull)
+  sortOrder Int           @default(0)
+  skillId   String?
+  skill     Skill?        @relation(fields: [skillId], references: [id], onDelete: SetNull)
 
   topicProgress TopicProgress[]
   questions     Question[]
@@ -1142,23 +1147,23 @@ model Topic {
 
 /// Progress is derived from completed tasks and study sessions, not typed in.
 model TopicProgress {
-  id        String   @id @default(cuid())
+  id            String            @id @default(cuid())
   /// 0–100. Recomputed from the linked sessions and tasks.
-  progress  Int      @default(0)
+  progress      Int               @default(0)
   /// Student's own read on where they stand, which the UI shows next to progress.
-  confidence ConfidenceRating?
+  confidence    ConfidenceRating?
   targetMinutes Int?
-  loggedMinutes Int  @default(0)
+  loggedMinutes Int               @default(0)
   lastStudiedAt DateTime?
-  updatedAt DateTime @updatedAt
-  createdAt DateTime @default(now())
+  updatedAt     DateTime          @updatedAt
+  createdAt     DateTime          @default(now())
 
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  planId String
-  plan   PreparationPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId  String
+  plan    PreparationPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
   topicId String
-  topic   Topic  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  topic   Topic           @relation(fields: [topicId], references: [id], onDelete: Cascade)
 
   @@unique([planId, topicId])
   @@index([userId, lastStudiedAt])
@@ -1166,12 +1171,12 @@ model TopicProgress {
 
 /// UI 16: the per-company preparation checklist.
 model PreparationChecklistItem {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   label     String
-  isDone    Boolean  @default(false)
+  isDone    Boolean   @default(false)
   doneAt    DateTime?
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now())
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
 
   planId String
   plan   PreparationPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
@@ -1181,22 +1186,22 @@ model PreparationChecklistItem {
 
 /// FR-054. Completed study time, which feeds progress and analytics.
 model StudySession {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   startedAt DateTime
   endedAt   DateTime?
   minutes   Int
   notes     String?
-  isDemo    Boolean  @default(false)
-  createdAt DateTime @default(now())
+  isDemo    Boolean   @default(false)
+  createdAt DateTime  @default(now())
 
   userId  String
-  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   topicId String?
-  topic   Topic? @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  topic   Topic?           @relation(fields: [topicId], references: [id], onDelete: SetNull)
   planId  String?
   plan    PreparationPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
   taskId  String?
-  task    Task?  @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  task    Task?            @relation(fields: [taskId], references: [id], onDelete: SetNull)
 
   @@index([userId, startedAt])
 }
@@ -1222,17 +1227,17 @@ model Board {
 }
 
 model BoardColumn {
-  id        String   @id @default(cuid())
-  name      String
-  sortOrder Int      @default(0)
+  id            String   @id @default(cuid())
+  name          String
+  sortOrder     Int      @default(0)
   /// Marks the column whose cards count as finished (FR-054, analytics).
-  isDoneColumn Boolean @default(false)
+  isDoneColumn  Boolean  @default(false)
   /// FR-052: cards in this column appear on the Today page, whatever their due date.
-  isTodayColumn Boolean @default(false)
+  isTodayColumn Boolean  @default(false)
   /// Optional WIP limit, shown as a soft warning rather than enforced.
-  wipLimit  Int?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  wipLimit      Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   boardId String
   board   Board  @relation(fields: [boardId], references: [id], onDelete: Cascade)
@@ -1246,19 +1251,19 @@ model BoardColumn {
 /// FR-051, FR-053. `sortOrder` is a sparse float so a drag between two cards
 /// rewrites one row rather than the whole column.
 model Task {
-  id          String       @id @default(cuid())
-  title       String
-  description String?
-  status      TaskStatus   @default(OPEN)
-  priority    TaskPriority @default(SHOULD_DO)
-  category    TaskCategory @default(OTHER)
+  id              String       @id @default(cuid())
+  title           String
+  description     String?
+  status          TaskStatus   @default(OPEN)
+  priority        TaskPriority @default(SHOULD_DO)
+  category        TaskCategory @default(OTHER)
   estimateMinutes Int?
-  dueAt       DateTime?
-  completedAt DateTime?
-  sortOrder   Float        @default(0)
-  isDemo      Boolean      @default(false)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  dueAt           DateTime?
+  completedAt     DateTime?
+  sortOrder       Float        @default(0)
+  isDemo          Boolean      @default(false)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
 
   userId   String
   user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1267,17 +1272,17 @@ model Task {
 
   /// FR-051: optional links to anything the task is about (SRS 3.5).
   applicationId String?
-  application   Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  application   Application?     @relation(fields: [applicationId], references: [id], onDelete: SetNull)
   opportunityId String?
-  opportunity   Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  opportunity   Opportunity?     @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
   companyId     String?
-  company       Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  company       Company?         @relation(fields: [companyId], references: [id], onDelete: SetNull)
   planId        String?
   plan          PreparationPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
   topicId       String?
-  topic         Topic?       @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  topic         Topic?           @relation(fields: [topicId], references: [id], onDelete: SetNull)
   projectId     String?
-  project       Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  project       Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
 
   /// FR-065: a suggested task the student can override or delete.
   isAiSuggested Boolean @default(false)
@@ -1336,25 +1341,25 @@ model CalendarEvent {
   description String?
   timezone    String                @default("Asia/Kolkata")
 
-  provider         IntegrationProvider?
-  providerEventId  String?
+  provider           IntegrationProvider?
+  providerEventId    String?
   providerCalendarId String?
-  syncStatus       CalendarSyncStatus @default(LOCAL_ONLY)
-  syncError        String?
-  lastSyncedAt     DateTime?
+  syncStatus         CalendarSyncStatus   @default(LOCAL_ONLY)
+  syncError          String?
+  lastSyncedAt       DateTime?
 
   isDemo    Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  userId        String
-  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  applicationId String?
-  application   Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
-  campusEventId String?
-  campusEvent   CampusEvent? @relation(fields: [campusEventId], references: [id], onDelete: SetNull)
-  taskId        String?
-  task          Task?        @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  userId             String
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applicationId      String?
+  application        Application?      @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  campusEventId      String?
+  campusEvent        CampusEvent?      @relation(fields: [campusEventId], references: [id], onDelete: SetNull)
+  taskId             String?
+  task               Task?             @relation(fields: [taskId], references: [id], onDelete: SetNull)
   connectedAccountId String?
   connectedAccount   ConnectedAccount? @relation(fields: [connectedAccountId], references: [id], onDelete: SetNull)
 
@@ -1375,15 +1380,15 @@ enum CalendarSyncStatus {
 /// FR-045. Delivered by a scheduled job; `remindAt` is absolute so a change to
 /// the event reschedules rather than drifts.
 model Reminder {
-  id        String           @id @default(cuid())
-  remindAt  DateTime
-  channel   ReminderChannel  @default(IN_APP)
-  status    ReminderStatus   @default(SCHEDULED)
-  message   String?
+  id            String          @id @default(cuid())
+  remindAt      DateTime
+  channel       ReminderChannel @default(IN_APP)
+  status        ReminderStatus  @default(SCHEDULED)
+  message       String?
   /// Offset the student chose, kept so the UI can show "1 day before".
   offsetMinutes Int?
-  sentAt    DateTime?
-  createdAt DateTime         @default(now())
+  sentAt        DateTime?
+  createdAt     DateTime        @default(now())
 
   userId          String
   user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1401,20 +1406,20 @@ model Reminder {
 /// FR-020, FR-021. What one ingestion run found, kept as a version rather than
 /// written over the company, so a stale or wrong run can be inspected.
 model CompanySnapshot {
-  id          String   @id @default(cuid())
+  id                String          @id @default(cuid())
   /// Normalised extraction: about, products, tech, locations, hiring signals.
-  data        Json
+  data              Json
   /// Short summary shown on Company Detail. Marked as AI-written in the UI (UI 39).
-  summary     String?
-  isAiGenerated Boolean @default(false)
-  promptVersion String?
-  modelVersion  String?
-  retrievedAt DateTime @default(now())
-  confidence  ConfidenceLevel @default(MEDIUM)
+  summary           String?
+  isAiGenerated     Boolean         @default(false)
+  promptVersion     String?
+  modelVersion      String?
+  retrievedAt       DateTime        @default(now())
+  confidence        ConfidenceLevel @default(MEDIUM)
   /// SRS 2.5: only true when current retrieved data says so.
-  hiringSignalFound Boolean @default(false)
-  isDemo      Boolean  @default(false)
-  createdAt   DateTime @default(now())
+  hiringSignalFound Boolean         @default(false)
+  isDemo            Boolean         @default(false)
+  createdAt         DateTime        @default(now())
 
   userId    String
   user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1429,26 +1434,26 @@ model CompanySnapshot {
 /// FR-021. Provenance for one extracted fact: where it came from, when it was
 /// read, and how much to trust it. Shown wherever the fact is shown.
 model SourceReference {
-  id          String     @id @default(cuid())
-  url         String?
-  title       String?
-  source      DataSource
+  id           String          @id @default(cuid())
+  url          String?
+  title        String?
+  source       DataSource
   /// The quoted fragment the extraction came from, for the student to check.
-  excerpt     String?
-  retrievedAt DateTime   @default(now())
-  confidence  ConfidenceLevel @default(MEDIUM)
+  excerpt      String?
+  retrievedAt  DateTime        @default(now())
+  confidence   ConfidenceLevel @default(MEDIUM)
   /// SHA-256 of the fetched body, so a re-fetch can detect an unchanged page.
-  contentHash String?
+  contentHash  String?
   /// True when robots.txt or the page terms meant it was not fetched.
-  fetchSkipped Boolean   @default(false)
+  fetchSkipped Boolean         @default(false)
   skipReason   String?
-  isDemo      Boolean    @default(false)
-  createdAt   DateTime   @default(now())
+  isDemo       Boolean         @default(false)
+  createdAt    DateTime        @default(now())
 
-  userId    String
-  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  companyId String?
-  company   Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyId  String?
+  company    Company?         @relation(fields: [companyId], references: [id], onDelete: Cascade)
   snapshotId String?
   snapshot   CompanySnapshot? @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
 
@@ -1461,28 +1466,28 @@ model SourceReference {
 /// FR-023. Kept over time (SRS 3.5: Opportunity 1—many FitAssessments), so the
 /// student can see fit change as the profile grows.
 model FitAssessment {
-  id      String @id @default(cuid())
+  id            String   @id @default(cuid())
   /// 0–100. Never shown without the evidence and gaps below (SRS 11).
-  score   Int?
-  band    FitBand?
+  score         Int?
+  band          FitBand?
   /// How many requirements the score is worked out from.
-  scoredCount Int @default(0)
+  scoredCount   Int      @default(0)
   /// [{ requirement, matchedWith, evidenceType, evidenceId, strength }]
-  evidence Json  @default("[]")
+  evidence      Json     @default("[]")
   /// [{ requirement, severity, suggestion }]
-  gaps     Json  @default("[]")
+  gaps          Json     @default("[]")
   /// One-line reading of the score, in human language (UI 19, UI 40).
-  summary  String?
+  summary       String?
   /// True when the summary was written by a model (UI 39); the score never is.
-  summaryIsAi Boolean @default(false)
+  summaryIsAi   Boolean  @default(false)
   /// Things worth knowing that are not in the score: preferences, and what to check yourself.
-  notes    Json @default("[]")
+  notes         Json     @default("[]")
   modelVersion  String?
   promptVersion String?
   /// Snapshot of the profile inputs used, so the score stays reproducible.
   inputsDigest  String?
-  isDemo   Boolean  @default(false)
-  createdAt DateTime @default(now())
+  isDemo        Boolean  @default(false)
+  createdAt     DateTime @default(now())
 
   userId        String
   user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1496,11 +1501,11 @@ model FitAssessment {
 /// SRS 6.4, SRS 11. One row per LLM call: versioned prompt, validated output,
 /// timings and token counts. The audit trail that makes AI output reviewable.
 model AIJob {
-  id       String    @id @default(cuid())
-  kind     AIJobKind
-  status   JobStatus @default(QUEUED)
-  provider String
-  model    String
+  id            String    @id @default(cuid())
+  kind          AIJobKind
+  status        JobStatus @default(QUEUED)
+  provider      String
+  model         String
   promptVersion String
   /// Digest of the rendered prompt, not the prompt itself (NFR-009).
   promptDigest  String?
@@ -1534,28 +1539,28 @@ model AIJob {
 
 /// FR-062. What actually happened in an OA or interview round.
 model AssessmentRecord {
-  id         String           @id @default(cuid())
-  type       AssessmentType
-  occurredAt DateTime
+  id              String            @id @default(cuid())
+  type            AssessmentType
+  occurredAt      DateTime
   durationMinutes Int?
   /// FR-062: how it felt, which is the honest signal weaknesses are built from.
-  confidence ConfidenceRating?
-  outcome    StageOutcome     @default(PENDING)
-  notes      String?
+  confidence      ConfidenceRating?
+  outcome         StageOutcome      @default(PENDING)
+  notes           String?
   /// What went wrong, in the student's own words.
-  mistakes   String?
-  platform   String?
-  isDemo     Boolean  @default(false)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  mistakes        String?
+  platform        String?
+  isDemo          Boolean           @default(false)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 
   userId        String
   user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   applicationId String
   application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 
-  questions Question[]
-  lessons   Lesson[]
+  questions  Question[]
+  lessons    Lesson[]
   weaknesses Weakness[]
 
   @@index([userId, occurredAt])
@@ -1563,22 +1568,22 @@ model AssessmentRecord {
 }
 
 model Question {
-  id         String   @id @default(cuid())
-  text       String
+  id          String   @id @default(cuid())
+  text        String
   /// How the student answered, and what they would answer now.
   answerNotes String?
-  difficulty String?
-  wasSolved  Boolean?
-  isDemo     Boolean  @default(false)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  difficulty  String?
+  wasSolved   Boolean?
+  isDemo      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   userId       String
-  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   assessmentId String?
   assessment   AssessmentRecord? @relation(fields: [assessmentId], references: [id], onDelete: SetNull)
   topicId      String?
-  topic        Topic?           @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  topic        Topic?            @relation(fields: [topicId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
   @@index([topicId])
@@ -1587,18 +1592,18 @@ model Question {
 /// FR-063. Aggregated across records: `occurrences` is what makes a repeated
 /// weakness visible rather than one bad day.
 model Weakness {
-  id          String            @id @default(cuid())
+  id          String           @id @default(cuid())
   label       String
-  severity    WeaknessSeverity  @default(MODERATE)
+  severity    WeaknessSeverity @default(MODERATE)
   /// Why this is recorded: the rounds and questions behind it.
-  evidence    Json              @default("[]")
-  occurrences Int               @default(1)
-  firstSeenAt DateTime          @default(now())
-  lastSeenAt  DateTime          @default(now())
+  evidence    Json             @default("[]")
+  occurrences Int              @default(1)
+  firstSeenAt DateTime         @default(now())
+  lastSeenAt  DateTime         @default(now())
   resolvedAt  DateTime?
-  isDemo      Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  isDemo      Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 
   userId       String
   user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1633,21 +1638,21 @@ model Lesson {
 /// FR-070..FR-074. Precomputed by the aggregation job so the dashboard read
 /// stays inside NFR-001.
 model MetricSnapshot {
-  id         String   @id @default(cuid())
+  id          String          @id @default(cuid())
   /// e.g. "application_to_response", "oa_clearance_rate".
-  metric     String
+  metric      String
   /// The window this value covers.
   periodStart DateTime
   periodEnd   DateTime
-  value      Decimal  @db.Decimal(12, 4)
+  value       Decimal         @db.Decimal(12, 4)
   /// Numerator and denominator, so a percentage can be explained (UI 29).
   numerator   Int?
   denominator Int?
   /// FR-073: user-entered facts are never mixed with AI estimates silently.
-  provenance ValueProvenance @default(DERIVED)
+  provenance  ValueProvenance @default(DERIVED)
   /// FR-074: the filter this value was computed under, e.g. { channel: "ON_CAMPUS" }.
-  dimensions Json     @default("{}")
-  computedAt DateTime @default(now())
+  dimensions  Json            @default("{}")
+  computedAt  DateTime        @default(now())
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1659,11 +1664,11 @@ model MetricSnapshot {
 /// The funnel's raw stream. Written alongside ApplicationEvent so conversion
 /// rates reconcile with the timeline (acceptance criterion 12.6).
 model FunnelEvent {
-  id         String          @id @default(cuid())
+  id         String             @id @default(cuid())
   type       FunnelEventType
   channel    ApplicationChannel
-  occurredAt DateTime        @default(now())
-  metadata   Json            @default("{}")
+  occurredAt DateTime           @default(now())
+  metadata   Json               @default("{}")
 
   userId        String
   user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1681,25 +1686,25 @@ model FunnelEvent {
 /// NFR-002, SRS 6.6. The durable record behind a queued job, so the job-status
 /// endpoint can answer after Redis has dropped the job's history.
 model JobRecord {
-  id        String    @id @default(cuid())
-  queue     String
+  id               String    @id @default(cuid())
+  queue            String
   /// BullMQ's id. Null between creating the record and enqueuing.
-  queueJobId String?
-  status    JobStatus @default(QUEUED)
+  queueJobId       String?
+  status           JobStatus @default(QUEUED)
   /// UI 37: real progress text, e.g. "Comparing against your experience...".
-  progressMessage String?
-  progress  Int       @default(0)
-  attemptsMade Int    @default(0)
-  failureReason String?
+  progressMessage  String?
+  progress         Int       @default(0)
+  attemptsMade     Int       @default(0)
+  failureReason    String?
   /// What the job produced, so the UI can navigate to it when it finishes.
   resultEntityType String?
   resultEntityId   String?
-  correlationId String?
-  idempotencyKey String?
-  startedAt  DateTime?
-  finishedAt DateTime?
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  correlationId    String?
+  idempotencyKey   String?
+  startedAt        DateTime?
+  finishedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1712,7 +1717,7 @@ model JobRecord {
 /// effect. A row is claimed before the effect and completed after it, so a
 /// crash in between leaves evidence rather than a silent double-send.
 model IdempotencyRecord {
-  id        String   @id @default(cuid())
+  id        String            @id @default(cuid())
   /// Scope plus key, e.g. "mail-send:<outreachId>:<draftVersion>".
   key       String
   scope     String
@@ -1721,8 +1726,8 @@ model IdempotencyRecord {
   result    Json?
   /// Rows past this are collected; the window outlives any retry schedule.
   expiresAt DateTime
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)

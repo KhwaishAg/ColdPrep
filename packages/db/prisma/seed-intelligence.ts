@@ -8,9 +8,17 @@
  * stays within what the demo company descriptions already say.
  */
 
-import { FIT_ENGINE_VERSION, assessFit, describeFit } from '@coldprep/shared';
+import {
+  DRAFT_ENGINE_VERSION,
+  FIT_ENGINE_VERSION,
+  assessFit,
+  buildDraftContext,
+  describeFit,
+  templateDraft,
+} from '@coldprep/shared';
 import type { PrismaClient } from '../generated/prisma';
 import { loadFitInputs, saveFitAssessment } from '../src/fit';
+import { createOutreachWithDraft, loadDraftSource } from '../src/outreach';
 
 interface DemoRequirement {
   rawText: string;
@@ -273,4 +281,48 @@ export async function seedFit(prisma: PrismaClient, userId: string): Promise<voi
     made += 1;
   }
   console.log(`  demo fit: ${made} assessments from the demo profile`);
+}
+
+/**
+ * A demo email draft (step 3.3): written by the real plain-draft rules from the demo
+ * profile, to a demo contact, so the composer opens on something that checks out.
+ */
+export async function seedOutreach(prisma: PrismaClient, userId: string): Promise<void> {
+  await prisma.outreach.deleteMany({ where: { userId, isDemo: true } });
+  const opportunity = await prisma.opportunity.findFirst({
+    where: { userId, isDemo: true, company: { domain: 'amazon.com' } },
+    select: { id: true, companyId: true },
+  });
+  if (!opportunity) return;
+
+  let contact = await prisma.contact.findFirst({
+    where: { userId, companyId: opportunity.companyId, isDemo: true },
+  });
+  contact ??= await prisma.contact.create({
+    data: {
+      userId,
+      companyId: opportunity.companyId,
+      name: 'Priya Menon',
+      role: 'University recruiting',
+      email: 'priya.menon@example.com',
+      isDemo: true,
+    },
+  });
+
+  const loaded = await loadDraftSource(prisma, userId, {
+    opportunityId: opportunity.id,
+    contactId: contact.id,
+  });
+  if (!loaded.ok) return;
+  const draft = templateDraft(buildDraftContext(loaded.source));
+  await createOutreachWithDraft(prisma, loaded.target, {
+    userId,
+    subject: draft.subject,
+    body: draft.body,
+    isAiGenerated: false,
+    modelVersion: DRAFT_ENGINE_VERSION,
+    groundingRefs: draft.usedFacts,
+    isDemo: true,
+  });
+  console.log('  demo outreach: 1 plain draft from the demo profile');
 }

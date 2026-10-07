@@ -16,7 +16,7 @@ What is built, step by step. Updated at the end of every step in
 | 2 | 2.4 Analytics | **Done** | 2026-10-04 |
 | 3 | 3.1 Company intelligence | **Done** | 2026-10-04 |
 | 3 | 3.2 Fit engine | **Done** | 2026-10-07 |
-| 3 | 3.3 Outreach drafts and composer | Not started | — |
+| 3 | 3.3 Outreach drafts and composer | **Done** (Send waits for 4.1) | 2026-10-07 |
 | 4 | 4.1 Email connection and sending | Not started | — |
 | 4 | 4.2 Inbox intelligence | Not started | — |
 | 4 | 4.3 Follow-ups | Not started | — |
@@ -968,3 +968,99 @@ empty. Demo fits are worked out by the real engine from the demo profile and mar
 - A check made without a model is not replaced by a repeat without one. If a model is available
   later, "Check again" adds the sentence as a new check beside it.
 - After a restart, check that Docker is running before the API: Postgres and Redis are in it.
+
+
+---
+
+## Step 3.3 — Outreach drafts and composer
+
+Completed 7 October 2026. This closes Phase 3.
+
+### Built
+
+**Drafts that cannot invent (FR-024, SRS 11)** — a draft is written from a closed list of
+facts: your name, education and links, the relevant projects with the results you wrote,
+skills that have evidence, your experience, the contact's name and job title, the company's
+name, and what was read about the company and the role. Projects the fit check found
+relevant come first. A model sees only that list; the company and role lines (which come
+from pages and postings) are given to it as untrusted data, not as approved facts.
+
+**The checks (`checkDraft`, pure)** — every draft, from a model or typed by the student, is
+read for: a number that is not in the facts (and number-words such as "three years"), a name
+or technology in none of them, a claim of knowing or having met the contact, a claim that the
+company is hiring or a reference to a posting that nothing supports, a link that is not the
+student's own, a leftover placeholder, a fact key the model was never given, and length. A
+model's draft with any claim problem is refused. It gets one correction, told only what kind
+of thing was wrong, and after that there is no model draft.
+
+**The plain draft** — written from the same facts with no model, and checked by the same rules
+(it passes them in the tests for every case). It is what you get when AI is switched off or
+unavailable, or when a model's draft would not pass, and it is not labelled as AI because no
+model wrote it. It can be addressed to a person or to "the team" when there is no contact yet.
+
+**Versions and edits (FR-025)** — each edit is a new version beside the one it came from, so a
+model's original is never overwritten, and a draft stops being labelled AI once you change
+it. Saving what is already there makes no new version. An earlier version can be brought back.
+
+**Personalization (UI §20)** — counted from the text, not asked of a model: greets the contact
+by name, names the role, draws on what the company does, draws on your relevant work. It shows
+which company signals and which of your projects and skills the email uses and which it does
+not, and the figure explains itself and moves as you edit.
+
+**The composer (UI §20)** — not a chat window: the recipient on the left, subject and message
+in the middle, what the draft draws on on the right (stacked on a phone). Save Draft, Preview
+(how it will read, with From, To and Subject) and Send Email. The checks run as you type, so an
+edit that adds a figure or a name that is not in your profile is flagged at once, in a sentence
+that says what to do. Send Email opens the confirmation (FR-026): "You're about to send this
+email from your connected account", with the recipient and subject, and for now the Send button
+is off with the reason, because no mailbox is connected yet.
+
+**Starting one** — "Draft an email" on a company, "Draft email" on a role, and a button on each
+contact open a short dialog (who it is to, whether to have AI write it), then show real progress
+and open the composer. The Outreach tab on Off-Campus lists every draft with AI-written ones
+marked.
+
+**API** — `POST /outreach/draft` (a job id back), `GET /outreach`, `GET /outreach/:id`,
+`PATCH /outreach/:id/draft`, `POST /outreach/:id/draft/restore/:version`,
+`PATCH /outreach/:id/recipient`, `DELETE /outreach/:id`. Nothing sends. Only a draft can be
+edited or discarded; one that has gone out cannot.
+
+**Data** — one migration: an outreach now records the company it is for, so a draft can exist
+before there is a role or a contact. A demo draft is worked out by the real plain-draft rules
+from the demo profile.
+
+**The evaluation set (SRS §14)** — fictional students and roles, with drafts a careful writer
+would produce and drafts that break each rule, and what the checks must say about each
+(`packages/shared/src/eval`). It runs with the normal tests. `node scripts/eval-drafts.mjs`
+gives the same cases to the configured model and reports whether each draft was accepted. Run
+against the real model on 7 October, all three cases were accepted on the first attempt with no
+claim outside the facts.
+
+### Exit condition (SRS §12.3, and Phase 3)
+
+| Criterion | Result |
+| --- | --- |
+| The generated email contains no invented student facts and is editable before sending | Pass. A draft that adds a figure, a name, a technology, a claim of knowing the contact or an unsupported hiring claim is refused and replaced with the plain draft (API integration, 26 tests). The checks run on every edit. End to end at three screen sizes with the fixture model: a draft is written, an invented figure typed into it is flagged at once, the edit becomes version 2 and loses its AI label, and the original is kept |
+| A company URL becomes an editable personalised draft (Phase 3) | Pass. A company is read from its link (3.1), the fit is worked out (3.2), and a draft addressed to a contact draws on what was read and on the relevant project |
+| No email is sent until explicit confirmation (SRS §12.3) | Pass by construction: nothing sends, and the confirmation dialog is built with its Send button off until a mailbox is connected |
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| Send Email is built with its confirmation but cannot send: no mailbox has the send permission yet | FR-026, FR-027 | 4.1 |
+| The send will need to re-run the checks and use an idempotency key | FR-029 | 4.1 |
+| A draft is written for one recipient; there is no batch or mail-merge | FR-024 | not planned |
+| Follow-up emails are a separate step | FR-028 | 4.3 |
+| "Final-year" and similar phrases are the model's reading of a graduation year; the checks do not test words like that | SRS 11 | on request |
+| The personalization figure rewards naming the role, the contact, the company and your work; it does not judge how well it is written | UI §20 | by design |
+| The AI evaluation set is three cases; it is meant to grow as real drafts show what to test (SRS §14) | SRS §14 | 5.3, 6.2 |
+| Earlier versions are listed with their dates; there is no side-by-side comparison | FR-025 | on request |
+
+### Notes
+
+- Found by the first run of the evaluation set: nothing in the checks, but the real model's
+  drafts were accepted first time with personalization from 0 to 100, depending on how much the
+  profile and company had to say.
+- Checks on names read sentence-first words as grammar, and everything else that looks like a
+  name as a claim, so a student editing is told about "PyTorch" but not about "Thank you".

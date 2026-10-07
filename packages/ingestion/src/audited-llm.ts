@@ -1,5 +1,11 @@
 import type { PrismaClient } from '@coldprep/db';
-import { LlmError, type LlmPort, type PromptDefinition } from '@coldprep/ai';
+import {
+  LlmError,
+  type LlmPort,
+  type LlmRequest,
+  type LlmResponse,
+  type PromptDefinition,
+} from '@coldprep/ai';
 import type { GroundingFact, UntrustedContext } from '@coldprep/ai';
 import type { AIJobKind } from '@coldprep/shared';
 
@@ -77,5 +83,74 @@ export async function callAudited<T>(args: {
       });
     }
     throw error;
+  }
+}
+
+/**
+ * A model whose every call leaves an audit row (SRS 6.4), so code that makes several
+ * calls (a draft and its one correction) does not have to remember to record each.
+ */
+export class AuditedLlm implements LlmPort {
+  constructor(
+    private readonly inner: LlmPort,
+    private readonly ctx: {
+      db: PrismaClient;
+      modelName: string;
+      userId: string;
+      queueJobId?: string | null;
+      subject: { type: string; id: string };
+    },
+  ) {}
+
+  get provider(): string {
+    return this.inner.provider;
+  }
+
+  isConfigured(): boolean {
+    return this.inner.isConfigured();
+  }
+
+  async complete<T>(request: LlmRequest<T>): Promise<LlmResponse<T>> {
+    const { db, userId, queueJobId, subject, modelName } = this.ctx;
+    const row = await db.aIJob.create({
+      data: {
+        userId,
+        kind: request.kind,
+        status: 'RUNNING',
+        provider: this.inner.provider,
+        model: modelName,
+        promptVersion: `${request.promptId}@${request.promptVersion}`,
+        queueJobId: queueJobId ?? null,
+        subjectType: subject.type,
+        subjectId: subject.id,
+        startedAt: new Date(),
+      },
+    });
+    try {
+      const result = await this.inner.complete(request);
+      await db.aIJob.update({
+        where: { id: row.id },
+        data: {
+          status: 'SUCCEEDED',
+          promptDigest: result.meta.promptDigest,
+          inputTokens: result.meta.inputTokens,
+          outputTokens: result.meta.outputTokens,
+          latencyMs: result.meta.latencyMs,
+          attempts: result.meta.attempts,
+          finishedAt: new Date(),
+        },
+      });
+      return result;
+    } catch (error) {
+      await db.aIJob.update({
+        where: { id: row.id },
+        data: {
+          status: 'FAILED',
+          failureReason: error instanceof LlmError ? error.userMessage : 'That did not finish.',
+          finishedAt: new Date(),
+        },
+      });
+      throw error;
+    }
   }
 }

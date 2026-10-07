@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Link2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Link2, Mail, Pencil, Plus, Trash2 } from 'lucide-react';
 import { STAGE_LABELS, type ApplicationStage } from '@coldprep/shared';
 import { ApiRequestError, apiSend } from '@/lib/api';
 import { useApiResource } from '@/lib/use-api-resource';
@@ -20,6 +20,7 @@ import { IngestDialog } from '@/components/ingestion/ingest-dialog';
 import { ContactDialog, EditCompanyDialog, type ContactEditable } from './company-dialogs';
 import { CompanyAbout, CompanySources, type IntelligenceData } from './company-intelligence';
 import { RoleFit } from '@/components/fit/role-fit';
+import { DraftDialog } from '@/components/outreach/draft-dialog';
 import { RoleRequirements, type RequirementRow } from './role-requirements';
 
 interface CompanyFull {
@@ -115,6 +116,11 @@ function Body({
   const [contact, setContact] = React.useState<{ row: ContactEditable | null } | null>(null);
   const [confirming, setConfirming] = React.useState<string | null>(null);
   const [reading, setReading] = React.useState<'COMPANY' | 'POSTING' | null>(null);
+  const [drafting, setDrafting] = React.useState<{
+    opportunityId?: string;
+    roleTitle?: string;
+    contactId?: string;
+  } | null>(null);
 
   async function track(opportunityId: string): Promise<void> {
     try {
@@ -212,6 +218,10 @@ function Body({
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="primary" size="sm" onClick={() => setDrafting({})}>
+            <Mail className="size-3.5" aria-hidden />
+            Draft an email
+          </Button>
           <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
             <Pencil className="size-3.5" aria-hidden />
             Edit
@@ -279,6 +289,14 @@ function Body({
                     Track
                   </Button>
                 )}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setDrafting({ opportunityId: o.id, roleTitle: o.title })}
+                >
+                  <Mail className="size-3.5" aria-hidden />
+                  Draft email
+                </Button>
                 {deleteControl({
                   target: `opp-${o.id}`,
                   noun: 'Role',
@@ -343,6 +361,14 @@ function Body({
                 <Button
                   size="icon"
                   variant="ghost"
+                  aria-label={`Draft an email to ${p.name}`}
+                  onClick={() => setDrafting({ contactId: p.id })}
+                >
+                  <Mail className="size-3.5" aria-hidden />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
                   aria-label="Edit contact"
                   onClick={() => setContact({ row: p })}
                 >
@@ -373,6 +399,16 @@ function Body({
       </div>
 
       <EditCompanyDialog open={editing} onOpenChange={setEditing} company={c} onSaved={reload} />
+      <DraftDialog
+        open={drafting !== null}
+        onOpenChange={(o) => !o && setDrafting(null)}
+        companyId={c.id}
+        companyName={c.name}
+        opportunityId={drafting?.opportunityId}
+        roleTitle={drafting?.roleTitle}
+        defaultContactId={drafting?.contactId}
+        contacts={c.contacts}
+      />
       <IngestDialog
         open={reading !== null}
         onOpenChange={(o) => !o && setReading(null)}

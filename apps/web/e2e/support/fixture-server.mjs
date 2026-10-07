@@ -154,6 +154,45 @@ const FIT_SUMMARY_ANSWER = {
   summary: 'You cover the core of this role. React is the one gap worth closing before you apply.',
 };
 
+// Email drafts (step 3.3): a model that writes only from the facts it is shown, as a
+// careful one would. It reads the approved facts out of the message, so it can write to
+// whichever student and contact the test made.
+function draftAnswer(user) {
+  const fact = (key) =>
+    new RegExp('\\[' + key.replace(/[.:]/g, '\\$&') + '\\] (.*)').exec(user)?.[1]?.trim();
+  const name = fact('student.name') ?? 'Student';
+  const company = fact('company.name') ?? 'the company';
+  const contact = fact('contact.name');
+  const role = /\[role\.title\] Role: ([^\n(]+)/.exec(user)?.[1]?.trim();
+  const project = /\[(project:[^\]]+)\] Project ([^.]+)\./.exec(user);
+  const metric = /\[project:[^\]]+\][^\n]*Result: ([^.\n]+)/.exec(user)?.[1];
+  const first = contact?.split(' ')[0];
+  const body = [
+    first ? 'Hi ' + first + ',' : 'Hello ' + company + ' team,',
+    role
+      ? "I'm writing about the " + role + ' role at ' + company + '.'
+      : "I'm writing to introduce myself.",
+    "I'm " +
+      name +
+      '.' +
+      (project
+        ? ' One thing I have built is ' + project[2] + (metric ? ': ' + metric : '') + '.'
+        : ''),
+    'Could we have a short conversation, or could you point me to the right person? Thank you for your time.',
+    'Best,\n' + name,
+  ].join('\n\n');
+  return {
+    subject: role ? role + ' at ' + company : 'Interested in ' + company,
+    body,
+    usedFacts: [
+      'student.name',
+      'company.name',
+      ...(project ? [project[1]] : []),
+      ...(contact ? ['contact.name'] : []),
+    ],
+  };
+}
+
 const llm = http.createServer((req, res) => {
   if (req.method !== 'POST' || !req.url?.endsWith('/chat/completions')) {
     res.statusCode = 404;
@@ -165,13 +204,15 @@ const llm = http.createServer((req, res) => {
   req.on('end', () => {
     const body = JSON.parse(raw || '{}');
     const system = body.messages?.find((m) => m.role === 'system')?.content ?? '';
-    const answer = system.includes('profile is listed as approved facts')
-      ? FIT_MATCHING_ANSWER
-      : system.includes('fit between a student and a role')
-        ? FIT_SUMMARY_ANSWER
-        : system.includes('one job or internship posting')
-          ? POSTING_ANSWER
-          : COMPANY_ANSWER;
+    const answer = system.includes('first cold email from a student')
+      ? draftAnswer(body.messages?.find((m) => m.role === 'user')?.content ?? '')
+      : system.includes('profile is listed as approved facts')
+        ? FIT_MATCHING_ANSWER
+        : system.includes('fit between a student and a role')
+          ? FIT_SUMMARY_ANSWER
+          : system.includes('one job or internship posting')
+            ? POSTING_ANSWER
+            : COMPANY_ANSWER;
     res.setHeader('content-type', 'application/json');
     res.end(
       JSON.stringify({

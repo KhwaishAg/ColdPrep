@@ -10,12 +10,12 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Section, SectionRow } from '@/components/layout/section';
 import { Button } from '@/components/ui/button';
 import { DataState } from '@/components/shared/data-state';
-import { EmptyState } from '@/components/shared/empty-state';
 import { SkeletonRows } from '@/components/shared/skeleton';
 import { CompanyAvatar } from '@/components/shared/company-avatar';
 import { AddApplicationDialog } from '@/components/applications/add-application-dialog';
 import { PipelineBoard } from '@/components/applications/pipeline-board';
 import { IngestDialog } from '@/components/ingestion/ingest-dialog';
+import { OutreachList } from '@/components/outreach/outreach-list';
 import type { ApplicationRow, CompanyListRow } from '@/components/applications/types';
 
 const TABS = ['pipeline', 'companies', 'contacts', 'outreach'] as const;
@@ -171,13 +171,7 @@ export function OffCampusPage(): React.ReactElement {
         </Tabs.Content>
 
         <Tabs.Content value="outreach">
-          <Section title="Outreach" iconName="Mail">
-            <EmptyState
-              iconName="Mail"
-              title="No outreach yet."
-              description="Drafting and sending cold emails arrives in steps 3.3 and 4.1. Until then, track who you have contacted from the pipeline."
-            />
-          </Section>
+          <OutreachList />
         </Tabs.Content>
       </Tabs.Root>
 

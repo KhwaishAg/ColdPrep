@@ -8,14 +8,16 @@ import {
   groundExtraction,
   type LlmPort,
 } from '@coldprep/ai';
-import { FitRunner } from '@coldprep/ingestion';
+import { DraftRunner, FitRunner } from '@coldprep/ingestion';
+import type { DraftRequest } from '@coldprep/shared';
 import { BaseProcessor, type EnvelopedJob, type JobOutcome } from './base.processor';
 import { JobRecordService } from '../job-record.service';
 import { workerEnv } from '../config';
 
 type AiJobData =
   | { kind: 'RESUME_EXTRACTION'; resumeId: string }
-  | { kind: 'FIT_ASSESSMENT'; opportunityId: string; useAi: boolean };
+  | { kind: 'FIT_ASSESSMENT'; opportunityId: string; useAi: boolean }
+  | { kind: 'EMAIL_DRAFT'; request: DraftRequest };
 
 /**
  * Every LLM call runs here (SRS §6.4, §11).
@@ -41,12 +43,18 @@ export class AiProcessor extends BaseProcessor<AiJobData> {
   }
 
   protected startMessage(job: EnvelopedJob<AiJobData>): string {
+    if (job.data.kind === 'EMAIL_DRAFT') return 'Gathering what you have to say...';
     return job.data.kind === 'FIT_ASSESSMENT'
       ? 'Comparing against your profile...'
       : 'Reading your resume...';
   }
 
   protected async handle(job: EnvelopedJob<AiJobData>): Promise<JobOutcome> {
+    if (job.data.kind === 'EMAIL_DRAFT') {
+      return this.handleDraft(
+        job as EnvelopedJob<AiJobData> & { data: { kind: 'EMAIL_DRAFT'; request: DraftRequest } },
+      );
+    }
     if (job.data.kind === 'FIT_ASSESSMENT')
       return this.handleFit(
         job as EnvelopedJob<AiJobData> & {
@@ -171,6 +179,26 @@ export class AiProcessor extends BaseProcessor<AiJobData> {
     return {
       result: { entityType: 'Opportunity', entityId: opportunityId },
       message: outcome.message,
+    };
+  }
+
+  /** FR-024: a draft email for the student to read, edit and approve. Nothing is sent. */
+  private async handleDraft(
+    job: EnvelopedJob<AiJobData> & { data: { kind: 'EMAIL_DRAFT'; request: DraftRequest } },
+  ): Promise<JobOutcome> {
+    const runner = new DraftRunner({
+      db: this.jobRecords.client,
+      llm: this.llm,
+      modelName: workerEnv().LLM_MODEL,
+    });
+    const outcome = await runner.run(job.data.request, {
+      userId: job.data.userId,
+      queueJobId: job.id ?? null,
+      progress: (percent, message) => this.progress(job, percent, message),
+    });
+    return {
+      result: { entityType: 'Outreach', entityId: outcome.outreachId },
+      message: [outcome.message, ...outcome.notes].join(' '),
     };
   }
 }

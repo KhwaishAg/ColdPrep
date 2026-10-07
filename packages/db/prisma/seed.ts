@@ -23,7 +23,7 @@ import { config as loadEnv } from 'dotenv';
 import { PrismaClient } from '../generated/prisma';
 import { DEFAULT_REMINDER_OFFSETS, describeRule, planReminders } from '@coldprep/shared';
 import { createPgAdapter } from '../src/index';
-import { seedFit, seedIntelligence } from './seed-intelligence';
+import { seedFit, seedIntelligence, seedOutreach } from './seed-intelligence';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: path.resolve(here, '../../../.env'), quiet: true });
@@ -740,6 +740,9 @@ async function main(): Promise<void> {
 
   // --- step 3.2: how the demo profile fits the demo roles -------------------
   await seedFit(prisma, user.id);
+
+  // --- step 3.3: a draft email to a demo contact -----------------------------
+  await seedOutreach(prisma, user.id);
 
   // --- step 1.3: applications and their event timelines ---------------------
   // A spread of stages across both channels, so the CRM table, the pipeline

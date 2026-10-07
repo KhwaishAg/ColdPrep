@@ -21,3 +21,6 @@ export * from './ingestion';
 export * from './schemas/ingestion';
 export * from './fit';
 export * from './schemas/fit';
+export * from './outreach';
+export * from './schemas/outreach';
+export * from './eval/outreach-cases';

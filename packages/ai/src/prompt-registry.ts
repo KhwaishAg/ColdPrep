@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import {
   companyExtractionSchema,
+  emailDraftSchema,
   fitMatchingSchema,
   fitSummarySchema,
   postingExtractionSchema,
@@ -223,12 +224,51 @@ Rules specific to this task:
   timeoutMs: 45_000,
 };
 
+export const EMAIL_DRAFT_V1: PromptDefinition<z.infer<typeof emailDraftSchema>> = {
+  id: 'email-draft',
+  version: 1,
+  kind: 'EMAIL_DRAFT',
+  system: `${GUARDRAILS}
+
+Task: write a short first cold email from a student to a person at a company (or to the
+company's team), using only the facts provided. The student will read and edit it before
+anything is sent.
+
+Shape: { "subject": string, "body": string, "usedFacts": string[] }
+
+Where the facts are: the approved facts list the student, the recipient and the company's
+name. The document lists what was read about the company and the role; each line starts
+with its key in square brackets. "usedFacts" lists the keys of the facts you drew on,
+exactly as given.
+
+Rules specific to this task:
+- Use only the facts. Every number, name, employer, project, technology and result in the
+  email must come from them. Quote a result exactly as it is written; do not round it,
+  improve it or combine two.
+- Do not claim to know, have met, have spoken to or have heard from the recipient. Do not
+  say the company is hiring, or refer to a posting, unless a fact says so.
+- Do not say you have experience, skills or a project that is not in the facts. If the
+  facts are thin, write a shorter, plainer email rather than filling it out.
+- Include a link only if it is one of the student's own links in the facts.
+- Open with "Hi <first name>," when a recipient is named, or "Hello <company> team," when
+  not. End with a short sign-off and the student's name.
+- 90 to 170 words. One clear ask: a short conversation, or who to speak to. Plain language,
+  no flattery, no exclamation marks, no emoji, no "I hope this finds you well".
+- The subject is specific and under 70 characters.
+- If a correction is given, fix exactly that and keep everything else true to the facts.`,
+  task: 'Write the email.',
+  outputSchema: emailDraftSchema,
+  maxOutputTokens: 3000,
+  timeoutMs: 60_000,
+};
+
 const REGISTRY = new Map<string, PromptDefinition<unknown>>([
   [`${RESUME_EXTRACTION_V1.id}@${RESUME_EXTRACTION_V1.version}`, RESUME_EXTRACTION_V1],
   [`${COMPANY_EXTRACTION_V1.id}@${COMPANY_EXTRACTION_V1.version}`, COMPANY_EXTRACTION_V1],
   [`${POSTING_EXTRACTION_V1.id}@${POSTING_EXTRACTION_V1.version}`, POSTING_EXTRACTION_V1],
   [`${FIT_MATCHING_V1.id}@${FIT_MATCHING_V1.version}`, FIT_MATCHING_V1],
   [`${FIT_SUMMARY_V1.id}@${FIT_SUMMARY_V1.version}`, FIT_SUMMARY_V1],
+  [`${EMAIL_DRAFT_V1.id}@${EMAIL_DRAFT_V1.version}`, EMAIL_DRAFT_V1],
 ]);
 
 export function promptKey(id: string, version: number): string {

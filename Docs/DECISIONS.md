@@ -905,3 +905,66 @@ give the student something to look at straight away. The model's sentence waits 
 student to ask, so a model is never called for every role they save. Both are the same queued
 job and report real progress. A student with nothing in their profile is told what to add
 rather than shown an empty score.
+
+
+---
+
+## D-060 — A draft may say only what the facts say, and that is checked in code
+
+**Step 3.3** · FR-024, SRS 11, NFR-016.
+
+"Use only the profile" is a request to a model, not a guarantee, so it is also a check. The
+facts a draft may use are built into a closed list. A draft, from a model or typed by the
+student, is read against it, and a claim outside it is a problem: a figure, a name or
+technology, a claim of knowing the contact, an unsupported claim about hiring or a posting, a
+link that is not the student's own. A model's draft with such a problem is refused after one
+correction and replaced, never repaired in place, so what is stored was not guessed at. A
+student's own edit may keep a flagged claim: it is theirs, and the checks say what is
+unsupported, so they can make a considered choice. The send step will re-run the checks.
+
+---
+
+## D-061 — A plain draft is always possible, and is not called AI
+
+**Step 3.3** · FR-024, NFR-016.
+
+When AI is off, unavailable, or a model's draft cannot be made to pass, the draft is written
+from the same facts by rules, plain on purpose, and it passes the same checks. It is not
+labelled as AI because none wrote it. A draft can be addressed to the company's team when no
+contact exists yet, so the way to a first email never depends on having a name.
+
+---
+
+## D-062 — Versions, and what counts as the student's own
+
+**Step 3.3** · FR-025, SRS 11.
+
+Each save is a new version beside the one it came from, so a model's original stays available
+and an edit never destroys it. A version the student changed is no longer labelled as AI; a
+version brought back from before keeps the label it had, because bringing it back did not make
+it their writing. Saving unchanged text makes no version. Only a draft that has not gone out can
+be edited.
+
+---
+
+## D-063 — Personalization is counted, not judged
+
+**Step 3.3** · UI §20.
+
+The strength figure is the sum of four parts: the contact is greeted by name, the role is named,
+what the company does is used, and the student's relevant work is used. Each is found by looking
+for the fact's own words in the email, so editing the email changes it and nothing about it is a
+model's opinion. It says what each part contributed. It measures use of available context, not
+quality of writing, and says so.
+
+---
+
+## D-064 — The Send button exists, and waits
+
+**Step 3.3** · FR-026.
+
+The spec builds the Send Email button and its confirmation here and connects sending in step
+4.1. The confirmation is built as specified ("You're about to send this email from your
+connected account", with the recipient and subject), and the Send button inside it is off, with
+the reason and a link to Integrations, until a mailbox with permission to send is connected.
+Nothing in this step can send an email, and the API has no send route yet.

@@ -7,3 +7,4 @@ export * from './create-llm';
 export * from './grounding';
 export * from './grounding-web';
 export * from './grounding-fit';
+export * from './draft-email';
