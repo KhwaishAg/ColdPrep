@@ -33,9 +33,12 @@ test('a new student is walked through onboarding and lands on a real summary', a
   await expect(page.getByRole('heading', { name: 'Bring your profile with you' })).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
 
-  // Step 4: connections are optional and honest about not being live yet.
+  // Step 4: connections are optional, and say what they ask for (sending only).
   await expect(page.getByRole('heading', { name: 'Connect your workflow' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Gmail/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Gmail/ })).toHaveAttribute(
+    'title',
+    /cannot read your inbox/,
+  );
   await page.getByRole('button', { name: /Build my placement dashboard/ }).click();
 
   // UI 45: the summary reflects what was entered, not placeholder numbers.

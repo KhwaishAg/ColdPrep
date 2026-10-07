@@ -1,0 +1,250 @@
+import { describe, expect, it } from 'vitest';
+import { GoogleOAuth } from './oauth/google';
+import { MicrosoftOAuth } from './oauth/microsoft';
+import { GmailMail } from './mail/gmail';
+import { GraphMail } from './mail/graph-mail';
+import { buildMime, isValidAddress } from './mail/mime';
+import { FakeMail } from './mail/fake';
+import { MailSendError, type ProviderMailInput } from './mail/types';
+import { ProviderError } from './errors';
+
+const input: ProviderMailInput = {
+  fromEmail: 'asha@example.com',
+  fromName: 'Asha Rao',
+  to: ['rahul@xyz.ai'],
+  subject: 'ML Engineering Intern at XYZ AI',
+  bodyText: 'Hi Rahul,\n\nI built DriftWatch.\n\nBest,\nAsha',
+};
+
+interface Recorded {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body: string;
+}
+
+function fakeFetch(...responses: ({ status?: number; json?: unknown } | 'throw')[]) {
+  const calls: Recorded[] = [];
+  const impl = ((url: string, init: RequestInit = {}) => {
+    calls.push({
+      url: String(url),
+      method: init.method ?? 'GET',
+      headers: Object.fromEntries(new Headers(init.headers).entries()),
+      body: String(init.body ?? ''),
+    });
+    const next = responses.shift() ?? { status: 200, json: {} };
+    if (next === 'throw') return Promise.reject(new Error('socket hang up'));
+    return Promise.resolve(
+      new Response(JSON.stringify(next.json ?? {}), { status: next.status ?? 200 }),
+    );
+  }) as typeof fetch;
+  return { calls, http: { fetchImpl: impl } };
+}
+
+const config = { clientId: 'cid', clientSecret: 'sec', redirectUri: 'http://localhost/cb' };
+
+describe('asking only for what is needed (SRS 6.2)', () => {
+  it('Google asks for the send permission alone beside the identity scopes, and only when mail is asked for', () => {
+    const calendarOnly = new URL(new GoogleOAuth(config).authorizationUrl('S')).searchParams.get(
+      'scope',
+    );
+    expect(calendarOnly).toContain('calendar.events');
+    expect(calendarOnly).not.toContain('gmail');
+
+    const mail =
+      new URL(new GoogleOAuth(config).authorizationUrl('S', ['MAIL_SEND'])).searchParams.get(
+        'scope',
+      ) ?? '';
+    expect(mail).toContain('https://www.googleapis.com/auth/gmail.send');
+    expect(mail).not.toContain('calendar');
+    // Never the scopes that read or manage the mailbox.
+    expect(mail).not.toMatch(/gmail\.(readonly|modify|compose)|mail\.google\.com/);
+
+    const both =
+      new URL(
+        new GoogleOAuth(config).authorizationUrl('S', ['CALENDAR', 'MAIL_SEND']),
+      ).searchParams.get('scope') ?? '';
+    expect(both).toContain('calendar.events');
+    expect(both).toContain('gmail.send');
+  });
+
+  it('Microsoft asks for Mail.Send alone, and nothing that reads mail', () => {
+    const cfg = { ...config, tenantId: 'common' };
+    const mail =
+      new URL(new MicrosoftOAuth(cfg).authorizationUrl('S', ['MAIL_SEND'])).searchParams.get(
+        'scope',
+      ) ?? '';
+    expect(mail).toContain('https://graph.microsoft.com/Mail.Send');
+    expect(mail).not.toContain('Calendars');
+    expect(mail).not.toMatch(/Mail\.(Read|ReadWrite)/);
+    expect(mail).toContain('offline_access');
+  });
+});
+
+describe('a message as the provider receives it', () => {
+  it('is plain text, UTF-8, with the body encoded so no line can be read as a header', () => {
+    const mime = buildMime(input);
+    expect(mime).toContain('From: "Asha Rao" <asha@example.com>');
+    expect(mime).toContain('To: rahul@xyz.ai');
+    expect(mime).toContain('Subject: ML Engineering Intern at XYZ AI');
+    expect(mime).toContain('Content-Type: text/plain; charset="UTF-8"');
+    expect(mime).toContain('Content-Transfer-Encoding: base64');
+    const body = mime.split('\r\n\r\n')[1] ?? '';
+    expect(Buffer.from(body.replace(/\r\n/g, ''), 'base64').toString('utf8')).toContain(
+      'I built DriftWatch.',
+    );
+  });
+
+  it('cannot be made to carry an extra header through the subject or a name', () => {
+    const mime = buildMime({
+      ...input,
+      subject: 'Hello\r\nBcc: everyone@example.com',
+      fromName: 'Asha\r\nBcc: x@example.com',
+    });
+    const headers = mime.split('\r\n\r\n')[0] ?? '';
+    expect(headers.split('\r\n').filter((l) => l.startsWith('Bcc:'))).toEqual([]);
+  });
+
+  it('keeps other languages intact', () => {
+    const mime = buildMime({ ...input, subject: 'नमस्ते XYZ', bodyText: 'धन्यवाद' });
+    expect(mime).toContain('Subject: =?UTF-8?B?');
+    const body = mime.split('\r\n\r\n')[1] ?? '';
+    expect(Buffer.from(body.replace(/\r\n/g, ''), 'base64').toString('utf8')).toBe('धन्यवाद');
+  });
+
+  it('knows a real address from nonsense', () => {
+    expect(isValidAddress('rahul@xyz.ai')).toBe(true);
+    for (const bad of [
+      '',
+      'rahul',
+      'rahul@',
+      '@xyz.ai',
+      'a b@xyz.ai',
+      'a@b',
+      'x@y.z>,evil@z.com',
+      'a@b.c\r\nBcc: d@e.f',
+    ]) {
+      expect(isValidAddress(bad), bad).toBe(false);
+    }
+  });
+});
+
+describe('Gmail', () => {
+  it('sends the raw message with the access token, and returns the ids it was given', async () => {
+    const { calls, http } = fakeFetch({ json: { id: 'm1', threadId: 't1' } });
+    const result = await new GmailMail(http).send('TOKEN', input);
+    expect(result).toMatchObject({ providerMessageId: 'm1', providerThreadId: 't1' });
+    expect(calls[0]?.url).toBe('https://gmail.googleapis.com/gmail/v1/users/me/messages/send');
+    expect(calls[0]?.headers.authorization).toBe('Bearer TOKEN');
+    const raw = (JSON.parse(calls[0]?.body ?? '{}') as { raw: string }).raw;
+    expect(Buffer.from(raw, 'base64url').toString()).toContain(
+      'Subject: ML Engineering Intern at XYZ AI',
+    );
+  });
+
+  it('never calls an address nobody could receive at, and sends nothing', async () => {
+    const { calls, http } = fakeFetch();
+    await expect(
+      new GmailMail(http).send('T', { ...input, to: ['nonsense'] }),
+    ).rejects.toMatchObject({
+      outcome: 'NOT_SENT',
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('treats a refusal as a clear no: nothing was sent', async () => {
+    for (const status of [400, 401, 403, 404, 429]) {
+      const { http } = fakeFetch({ status, json: {} });
+      const error = await new GmailMail(http).send('T', input).catch((e: unknown) => e);
+      expect(error, String(status)).toBeInstanceOf(MailSendError);
+      expect((error as MailSendError).outcome).toBe('NOT_SENT');
+    }
+  });
+
+  it('treats an outage or a lost connection as unclear: it may have gone', async () => {
+    for (const response of [{ status: 500 }, { status: 503 }, 'throw' as const]) {
+      const { http } = fakeFetch(response);
+      const error = (await new GmailMail(http)
+        .send('T', input)
+        .catch((e: unknown) => e)) as MailSendError;
+      expect(error.outcome, JSON.stringify(response)).toBe('UNKNOWN');
+      expect(error.userMessage).toMatch(/Check your Sent folder/);
+    }
+  });
+
+  it('does not call it sent when a success comes back without an id', async () => {
+    const { http } = fakeFetch({ json: {} });
+    const error = (await new GmailMail(http)
+      .send('T', input)
+      .catch((e: unknown) => e)) as MailSendError;
+    expect(error.outcome).toBe('UNKNOWN');
+  });
+
+  it('tells the student to reconnect, in words about email', async () => {
+    const { http } = fakeFetch({ status: 401 });
+    const error = (await new GmailMail(http)
+      .send('T', input)
+      .catch((e: unknown) => e)) as MailSendError;
+    expect(error.kind).toBe('AUTH');
+    expect(error.userMessage).toContain('send email for you');
+    expect(error.userMessage).not.toContain('calendar');
+  });
+});
+
+describe('Outlook through Graph', () => {
+  it('creates the message, then sends it, and records the ids', async () => {
+    const { calls, http } = fakeFetch(
+      { json: { id: 'g1', conversationId: 'c1' } },
+      { status: 202 },
+    );
+    const result = await new GraphMail(http).send('TOKEN', input);
+    expect(result).toMatchObject({ providerMessageId: 'g1', providerThreadId: 'c1' });
+    expect(
+      calls.map((c) => `${c.method} ${c.url.replace('https://graph.microsoft.com/v1.0/me', '')}`),
+    ).toEqual(['POST /messages', 'POST /messages/g1/send']);
+    const created = JSON.parse(calls[0]?.body ?? '{}') as {
+      toRecipients: { emailAddress: { address: string } }[];
+      body: { contentType: string };
+    };
+    expect(created.toRecipients[0]?.emailAddress.address).toBe('rahul@xyz.ai');
+    expect(created.body.contentType).toBe('Text');
+  });
+
+  it('a failure to create the message is always a clear no, even from an outage', async () => {
+    for (const response of [{ status: 503 }, 'throw' as const, { status: 401 }]) {
+      const { calls, http } = fakeFetch(response);
+      const error = (await new GraphMail(http)
+        .send('T', input)
+        .catch((e: unknown) => e)) as MailSendError;
+      expect(error.outcome, JSON.stringify(response)).toBe('NOT_SENT');
+      expect(calls).toHaveLength(1);
+    }
+  });
+
+  it('a failure of the send itself is judged as Gmail’s is', async () => {
+    const { http } = fakeFetch({ json: { id: 'g1' } }, { status: 503 });
+    const error = (await new GraphMail(http)
+      .send('T', input)
+      .catch((e: unknown) => e)) as MailSendError;
+    expect(error.outcome).toBe('UNKNOWN');
+    const clear = fakeFetch({ json: { id: 'g1' } }, { status: 403 });
+    expect(
+      ((await new GraphMail(clear.http).send('T', input).catch((e: unknown) => e)) as MailSendError)
+        .outcome,
+    ).toBe('NOT_SENT');
+  });
+});
+
+describe('the fake mailbox used in tests', () => {
+  it('records sends, refuses on request, and can deliver and lose the answer', async () => {
+    const mail = new FakeMail();
+    expect((await mail.send('T', input)).providerMessageId).toBe('fake-msg-google-1');
+    mail.failNext('CLIENT');
+    await expect(mail.send('T', input)).rejects.toMatchObject({ outcome: 'NOT_SENT' });
+    mail.loseNextAnswer();
+    await expect(mail.send('T', input)).rejects.toMatchObject({ outcome: 'UNKNOWN' });
+    // The lost-answer send did go: the mailbox has it.
+    expect(mail.sent).toHaveLength(2);
+    await expect(mail.send('T', { ...input, to: ['bad'] })).rejects.toBeInstanceOf(ProviderError);
+  });
+});

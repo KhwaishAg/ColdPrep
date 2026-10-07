@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
 import * as Dialog from '@radix-ui/react-dialog';
 import { CircleAlert, TriangleAlert, X } from 'lucide-react';
 import type { DraftIssue } from '@coldprep/shared';
@@ -139,64 +138,6 @@ export function PreviewDialog({
         </div>
       </div>
       <Problems fix={fix} check={check} />
-    </Shell>
-  );
-}
-
-/**
- * FR-026: a send needs an explicit confirmation immediately beforehand. The dialog is
- * built now; the button stays off until email is connected in the next step.
- */
-export function SendDialog({
-  open,
-  onOpenChange,
-  to,
-  subject,
-  fix,
-  reason,
-  available,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  to: string;
-  subject: string;
-  fix: DraftIssue[];
-  reason: string;
-  available: boolean;
-}): React.ReactElement {
-  const blocked = !available || fix.length > 0;
-  return (
-    <Shell
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Send this email?"
-      description="You’re about to send this email from your connected account."
-      footer={
-        <>
-          <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button variant="primary" size="sm" disabled={blocked}>
-            Send
-          </Button>
-        </>
-      }
-    >
-      <dl className="grid grid-cols-[3.5rem_1fr] gap-x-3 gap-y-1 text-xs">
-        <dt className="text-text-muted">To</dt>
-        <dd className="text-text">{to}</dd>
-        <dt className="text-text-muted">Subject</dt>
-        <dd className="font-medium text-text">{subject || '(no subject)'}</dd>
-      </dl>
-      <Problems fix={fix} />
-      {!available ? (
-        <p className="rounded-control border border-border bg-surface-2 px-3 py-2 text-xs leading-relaxed text-text-secondary">
-          {reason}{' '}
-          <Link href="/integrations" className="text-primary hover:underline">
-            Open Integrations
-          </Link>
-        </p>
-      ) : null}
     </Shell>
   );
 }

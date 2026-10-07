@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ProviderError, type ProviderName } from '@coldprep/integrations';
+import { ProviderError, type OAuthCapability, type ProviderName } from '@coldprep/integrations';
 import { PROVIDER_LABELS } from '@coldprep/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -9,6 +9,15 @@ import { IntegrationKit } from './integration-kit';
 export type RevocationResult = 'REVOKED' | 'UNSUPPORTED' | 'FAILED';
 
 const PROVIDERS: ProviderName[] = ['GOOGLE', 'MICROSOFT'];
+
+/** Whether the scopes a provider reports granted include what a capability needs. */
+function grants(capability: OAuthCapability, scopes: readonly string[]): boolean {
+  const wanted =
+    capability === 'MAIL_SEND'
+      ? /(gmail\.send|Mail\.Send)$/i
+      : /(calendar\.events|Calendars\.ReadWrite|fake\.calendar)$/i;
+  return scopes.some((s) => wanted.test(s));
+}
 
 /** Where a student removes an app's permission when ColdPrep cannot do it for them. */
 const MANUAL_REVOKE_URL: Record<ProviderName, string> = {
@@ -66,14 +75,31 @@ export class IntegrationsService {
     });
   }
 
-  /** Step one of OAuth: where to send the student. The state binds the flow to them. */
-  startConnect(userId: string, provider: ProviderName): { authUrl: string } {
+  /**
+   * Step one of OAuth: where to send the student. The state binds the flow to them.
+   *
+   * Each capability is asked for separately, so connecting email never rides along with
+   * connecting a calendar. What the account can already do is asked for again, because
+   * a fresh grant replaces the old one.
+   */
+  async startConnect(
+    userId: string,
+    provider: ProviderName,
+    capability: OAuthCapability = 'CALENDAR',
+  ): Promise<{ authUrl: string }> {
     const oauth = this.kit.oauth[provider];
     if (!oauth) {
       throw new NotConfiguredError(PROVIDER_LABELS[provider].name);
     }
-    const state = this.kit.signer.sign({ uid: userId, provider, capability: 'CALENDAR' });
-    return { authUrl: oauth.authorizationUrl(state) };
+    const existing = await this.prisma.connectedAccount.findMany({
+      where: { userId, provider, status: 'CONNECTED' },
+      select: { capabilities: true },
+    });
+    const have = existing
+      .flatMap((a) => a.capabilities)
+      .filter((c): c is OAuthCapability => c === 'CALENDAR' || c === 'MAIL_SEND');
+    const state = this.kit.signer.sign({ uid: userId, provider, capability });
+    return { authUrl: oauth.authorizationUrl(state, [...new Set([...have, capability])]) };
   }
 
   /**
@@ -85,8 +111,19 @@ export class IntegrationsService {
     userId: string,
     provider: ProviderName,
     query: { code?: string; state?: string; error?: string },
-  ): Promise<{ ok: boolean; reason?: 'denied' | 'invalid' | 'failed' }> {
-    if (query.error) return { ok: false, reason: 'denied' };
+  ): Promise<{
+    ok: boolean;
+    reason?: 'denied' | 'invalid' | 'failed' | 'partial';
+    capability?: OAuthCapability;
+  }> {
+    if (query.error) {
+      const asked = query.state ? this.kit.signer.verify(query.state) : null;
+      return {
+        ok: false,
+        reason: 'denied',
+        capability: asked?.capability === 'MAIL_SEND' ? 'MAIL_SEND' : 'CALENDAR',
+      };
+    }
 
     const state = query.state ? this.kit.signer.verify(query.state) : null;
     // The state must be ours, fresh, for this provider, and started by this student.
@@ -96,9 +133,13 @@ export class IntegrationsService {
 
     const oauth = this.kit.oauth[provider];
     if (!oauth) return { ok: false, reason: 'failed' };
+    const capability: OAuthCapability = state.capability === 'MAIL_SEND' ? 'MAIL_SEND' : 'CALENDAR';
 
     try {
       const tokens = await oauth.exchangeCode(query.code);
+      // The student can untick a permission on the consent screen. What they were not
+      // asked about is not assumed, and what they declined is not recorded as granted.
+      if (!grants(capability, tokens.scopes)) return { ok: false, reason: 'partial', capability };
       const identity = await oauth.fetchIdentity(tokens.accessToken);
 
       const existing = await this.prisma.connectedAccount.findUnique({
@@ -120,7 +161,7 @@ export class IntegrationsService {
         tokens,
         existing?.refreshToken ? this.kit.tokens.decryptRefresh(existing) : null,
       );
-      const capabilities = [...new Set([...(existing?.capabilities ?? []), 'CALENDAR' as const])];
+      const capabilities = [...new Set([...(existing?.capabilities ?? []), capability])];
 
       const account = await this.prisma.connectedAccount.upsert({
         where: {
@@ -155,15 +196,17 @@ export class IntegrationsService {
       });
 
       // The first calendar connected becomes the one events are pushed to.
-      await this.prisma.studentProfile.upsert({
-        where: { userId },
-        create: { userId, calendarAccountId: account.id },
-        update: {},
-      });
-      await this.prisma.studentProfile.updateMany({
-        where: { userId, calendarAccountId: null },
-        data: { calendarAccountId: account.id },
-      });
+      if (capability === 'CALENDAR') {
+        await this.prisma.studentProfile.upsert({
+          where: { userId },
+          create: { userId, calendarAccountId: account.id },
+          update: {},
+        });
+        await this.prisma.studentProfile.updateMany({
+          where: { userId, calendarAccountId: null },
+          data: { calendarAccountId: account.id },
+        });
+      }
 
       await this.audit.record({
         userId,
@@ -173,7 +216,7 @@ export class IntegrationsService {
         // The scopes granted, never a token.
         metadata: { provider, capabilities, scopes: tokens.scopes },
       });
-      return { ok: true };
+      return { ok: true, capability };
     } catch (error) {
       if (error instanceof ProviderError || error instanceof Error)
         return { ok: false, reason: 'failed' };

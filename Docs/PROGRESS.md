@@ -16,8 +16,8 @@ What is built, step by step. Updated at the end of every step in
 | 2 | 2.4 Analytics | **Done** | 2026-10-04 |
 | 3 | 3.1 Company intelligence | **Done** | 2026-10-04 |
 | 3 | 3.2 Fit engine | **Done** | 2026-10-07 |
-| 3 | 3.3 Outreach drafts and composer | **Done** (Send waits for 4.1) | 2026-10-07 |
-| 4 | 4.1 Email connection and sending | Not started | — |
+| 3 | 3.3 Outreach drafts and composer | **Done** | 2026-10-07 |
+| 4 | 4.1 Email connection and sending | **Done** (live Gmail/Outlook check pending the console setup) | 2026-10-07 |
 | 4 | 4.2 Inbox intelligence | Not started | — |
 | 4 | 4.3 Follow-ups | Not started | — |
 | 5 | 5.1 Preparation hub | Not started | — |
@@ -273,7 +273,7 @@ as the student goes (UI §44); the first-dashboard summary built from real count
 | Malware scanning is recorded as `not-scanned`; no scanner is wired | SRS §7 | 6.1 |
 | The AI evaluation set (known resumes and expected output) is not started | SRS §14 | 3.3 |
 | Skill proficiency is chosen from a list, not a slider with evidence thresholds | FR-003 | 6.2 usability pass |
-| Onboarding step 4 buttons are disabled placeholders | UI §44 | 2.2 and 4.1 |
+| ~~Onboarding step 4 buttons are disabled placeholders~~ Wired in 2.2 (calendar) and 4.1 (mail) | UI §44 | done |
 
 ### Notes for the next step
 
@@ -1064,3 +1064,90 @@ claim outside the facts.
   profile and company had to say.
 - Checks on names read sentence-first words as grammar, and everything else that looks like a
   name as a claim, so a student editing is told about "PyTorch" but not about "Thank you".
+
+---
+
+## Step 4.1 — Email connection and sending
+
+Completed 7 October 2026.
+
+### Built
+
+**Connecting a mailbox (FR-030)** — Settings → Email Accounts, and the Gmail and Outlook buttons
+on onboarding step 4, connect through the provider's own consent screen. The permission asked for
+is sending and nothing else: `gmail.send` for Google, `Mail.Send` for Microsoft. ColdPrep cannot
+read the inbox, contacts or files, and the screen says so before the button is pressed. Mail and
+calendar are separate permissions on one connection; connecting one keeps the other. If the
+provider's consent screen is passed without the box ticked, the connection is refused and the
+student is told which permission was missing, instead of showing "connected" and failing later.
+
+**Sending asks twice, on purpose (FR-026)** — Send Email first opens a check: the draft is read
+again against the facts, the recipient address is validated, the limits and the connection are
+checked, and the dialog shows From, To and Subject, and a warning if that address was emailed
+before. Pressing Send then confirms *that email*: the confirmation is a signed token tied to the
+user, the draft version and the exact recipient, subject and body, and lasts ten minutes. Edit a
+word after it and it is no longer valid.
+
+**The send is a queued job (FR-027, FR-029)** — the API claims the draft atomically
+(draft → queued) with an idempotency key and queues a `mail-send` job. The worker re-checks
+everything at the last moment (the draft against its facts, the address, the limits, the
+connection), sends through the provider, and only then records it: the outreach becomes Sent, an
+`EmailMessage` is stored with the provider's message and thread ids, the application moves to
+Contacted with an `ApplicationEvent`, and an `EMAIL_SENT` audit event is written (domain only;
+never the address or the body). A repeat of the same job is skipped, so a retry cannot send twice.
+
+**Failures are told apart** — a refusal the provider gave clearly (sign-in no longer valid,
+rejected message, over its limit) means *nothing was sent*, and the draft returns to editable. A
+failure where the provider may have received it (server error, dropped connection, a lost answer)
+is recorded as *not confirmed*, never as sent, never retried automatically, and the student is
+told to check the Sent folder before trying again, because trying again could email them twice.
+Both write an `EMAIL_SEND_FAILED` audit event and an in-app notification. A rate-limited answer is
+retried. A watchdog turns anything queued for over ten minutes with no answer into the "could not
+confirm" state.
+
+**Limits (SRS 8.1, 8.2)** — at most 20 emails a day and 3 a minute per student, enforced both when
+checking and again in the worker. The reason is shown in words ("Try again tomorrow").
+
+**Send history (FR-029)** — the composer shows every attempt, with its time and outcome, and for a
+sent email the account it went from and to. The page keeps looking while an email is on its way.
+
+**API** — `POST /outreach/:id/send/prepare`, `POST /outreach/:id/send` (202 with a job id),
+`POST /integrations/:provider/connect` now takes a `capability`. The 3.3 stub `MailProvider`
+port is replaced by the real adapters: `GmailMail`, `GraphMail` (create the message, then send
+it), and a `FakeMail` with injectable failures used by every test.
+
+### Exit condition (SRS §12.3)
+
+| Criterion | Result |
+| --- | --- |
+| No email is sent without confirmation | Pass. The send route refuses without a valid confirmation token, a token for different text is refused, and an expired one is refused (API integration). In the UI nothing is sent by opening the dialog or cancelling it (end to end, three screen sizes) |
+| A successful send creates a communication record with provider ids | Pass. Outreach becomes Sent, an `EmailMessage` holds the provider message and thread ids, the application event and audit event are written, and a repeat job is skipped |
+| A transient provider failure does not create a false sent state | Pass. A server error, a dropped connection and a lost answer each end as "could not confirm", with no Sent record and no automatic retry; a clear refusal ends as "not sent" and the draft is editable again |
+
+Checks run on 7 October: lint, typecheck and format clean; unit and integration tests pass (shared 189, ai 19,
+integrations 43, ingestion 21, web 40, API 257 including 31 for sending); the whole Playwright suite passes on
+desktop, tablet and mobile (441 passed, 3 skipped as before, including 52 for email and sending).
+
+Not verified: a real email through a real Gmail or Outlook account. Every code path is tested
+against a fake mailbox that behaves like the providers' documented responses; the live check
+needs the console setup below and the student's own confirmation to send a real message.
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| Live Gmail and Outlook sends have not been run; needs the Gmail API enabled and the `gmail.send` scope added in Google Cloud (Testing mode, own address as test user), and `Mail.Send` added to the Microsoft app registration | FR-030 | when the console steps are done |
+| In Testing mode Google expires the refresh token after 7 days; the connection then shows an error and needs reconnecting | FR-030 | by design until the app is verified |
+| Verification and password-reset emails are still logged, not sent. They come from the system, not from a student's mailbox, so they need a sender of their own (an SMTP account), which is a decision and may cost money | FR-001 | decision needed |
+| Reminders by email are not sent: the channel exists, but sending a student a reminder through their own mailbox needs a decision on whether that is wanted | FR-045 | decision needed |
+| An email the provider accepted but whose answer was lost cannot be detected without reading the Sent folder, which this step deliberately cannot do; the student is asked to check | FR-029 | 4.2 (read permission, if chosen) |
+| Reading replies needs a separate read permission, asked for only then | FR-031 | 4.2 |
+| Follow-ups are a separate step | FR-028 | 4.3 |
+| Send limits are fixed numbers, not a setting | SRS 8.2 | on request |
+
+### Notes
+
+- Disconnecting a provider removes the whole connection, so it also removes the calendar when
+  both were granted through it; the disconnect confirmation says so.
+- The tasks suite's "many drops into the board" test timed out once in a full parallel run and
+  passes alone and on a rerun; it is a timing limit under load and unrelated to this step.

@@ -13,6 +13,8 @@ export type ProviderName = 'GOOGLE' | 'MICROSOFT';
 
 const NAMES: Record<ProviderName, string> = { GOOGLE: 'Google', MICROSOFT: 'Microsoft' };
 
+export type ProviderPurpose = 'calendar' | 'email';
+
 export class ProviderError extends Error {
   readonly retryable: boolean;
   readonly userMessage: string;
@@ -21,19 +23,30 @@ export class ProviderError extends Error {
     readonly provider: ProviderName,
     readonly kind: ProviderErrorKind,
     readonly status?: number,
+    readonly purpose: ProviderPurpose = 'calendar',
   ) {
     super(`${provider} ${kind}${status ? ` (${status})` : ''}`);
     this.name = 'ProviderError';
     this.retryable = kind === 'RATE_LIMIT' || kind === 'SERVER' || kind === 'NETWORK';
     const name = NAMES[provider];
-    this.userMessage = {
-      AUTH: `${name} no longer lets ColdPrep use your calendar. Reconnect it in Settings.`,
-      RATE_LIMIT: `${name} is busy right now. ColdPrep will try again.`,
-      SERVER: `${name} had a problem on its side. ColdPrep will try again.`,
-      NETWORK: `ColdPrep could not reach ${name}. It will try again.`,
-      CLIENT: `${name} did not accept that. Your event is saved in ColdPrep.`,
-      CONFIG: `${name} is not set up on this ColdPrep yet.`,
-    }[kind];
+    this.userMessage =
+      purpose === 'email'
+        ? {
+            AUTH: `${name} no longer lets ColdPrep send email for you. Reconnect it in Settings.`,
+            RATE_LIMIT: `${name} is limiting how fast email can be sent right now. Nothing was sent.`,
+            SERVER: `${name} had a problem, and ColdPrep cannot tell whether the email went. Check your Sent folder before trying again.`,
+            NETWORK: `ColdPrep lost its connection to ${name}, and cannot tell whether the email went. Check your Sent folder before trying again.`,
+            CLIENT: `${name} did not accept that email, and nothing was sent.`,
+            CONFIG: `${name} is not set up on this ColdPrep yet.`,
+          }[kind]
+        : {
+            AUTH: `${name} no longer lets ColdPrep use your calendar. Reconnect it in Settings.`,
+            RATE_LIMIT: `${name} is busy right now. ColdPrep will try again.`,
+            SERVER: `${name} had a problem on its side. ColdPrep will try again.`,
+            NETWORK: `ColdPrep could not reach ${name}. It will try again.`,
+            CLIENT: `${name} did not accept that. Your event is saved in ColdPrep.`,
+            CONFIG: `${name} is not set up on this ColdPrep yet.`,
+          }[kind];
   }
 }
 

@@ -292,7 +292,7 @@ describe('outreach drafts (step 3.3)', () => {
     it('is never sent from here, and says why (FR-026)', async () => {
       const { send: s } = (await get(`/outreach/${outreachId}`, a).expect(200)).body;
       expect(s).toMatchObject({ available: false });
-      expect(s.reason).toMatch(/next step/);
+      expect(s.reason).toMatch(/email is not connected/);
     });
 
     it('every model call is recorded (SRS 6.4), and the company text reaches it as data', async () => {

@@ -1,6 +1,6 @@
 import { ProviderError } from '../errors';
 import { bearer, formBody, providerJson, type HttpOptions } from '../http';
-import type { Identity, OAuthProvider, TokenSet } from './types';
+import type { Identity, OAuthCapability, OAuthProvider, TokenSet } from './types';
 
 export interface MicrosoftConfig {
   readonly clientId: string;
@@ -13,14 +13,26 @@ export interface MicrosoftConfig {
  * Calendar read and write, plus the standard sign-in scopes. `offline_access` is
  * what yields a refresh token. Nothing about mail or files is requested.
  */
-const SCOPES = [
+const BASE = [
   'openid',
   'email',
   'profile',
   'offline_access',
-  'https://graph.microsoft.com/Calendars.ReadWrite',
   'https://graph.microsoft.com/User.Read',
 ] as const;
+
+/** Sending mail is `Mail.Send`: it can send and cannot read the mailbox. */
+const CAPABILITY_SCOPES: Record<OAuthCapability, string> = {
+  CALENDAR: 'https://graph.microsoft.com/Calendars.ReadWrite',
+  MAIL_SEND: 'https://graph.microsoft.com/Mail.Send',
+};
+
+const SCOPES = [...BASE, CAPABILITY_SCOPES.CALENDAR] as const;
+
+const scopesFor = (capabilities: readonly OAuthCapability[]): string[] => [
+  ...BASE,
+  ...new Set(capabilities.map((c) => CAPABILITY_SCOPES[c])),
+];
 
 interface MicrosoftTokenResponse {
   access_token: string;
@@ -43,13 +55,13 @@ export class MicrosoftOAuth implements OAuthProvider {
     return `https://login.microsoftonline.com/${encodeURIComponent(this.config.tenantId)}/oauth2/v2.0`;
   }
 
-  authorizationUrl(state: string): string {
+  authorizationUrl(state: string, capabilities: readonly OAuthCapability[] = ['CALENDAR']): string {
     const params = new URLSearchParams({
       client_id: this.config.clientId,
       response_type: 'code',
       redirect_uri: this.config.redirectUri,
       response_mode: 'query',
-      scope: SCOPES.join(' '),
+      scope: scopesFor(capabilities).join(' '),
       prompt: 'select_account',
       state,
     });
@@ -63,7 +75,6 @@ export class MicrosoftOAuth implements OAuthProvider {
       code,
       redirect_uri: this.config.redirectUri,
       grant_type: 'authorization_code',
-      scope: SCOPES.join(' '),
     });
     const body = await providerJson<MicrosoftTokenResponse>(
       'MICROSOFT',
@@ -80,7 +91,6 @@ export class MicrosoftOAuth implements OAuthProvider {
       client_secret: this.config.clientSecret,
       refresh_token: refreshToken,
       grant_type: 'refresh_token',
-      scope: SCOPES.join(' '),
     });
     try {
       const body = await providerJson<MicrosoftTokenResponse>(

@@ -35,8 +35,20 @@ import { CompanyAvatar } from '@/components/shared/company-avatar';
 import { SkeletonRows } from '@/components/shared/skeleton';
 import { ProgressBar } from '@/components/shared/metric';
 import { toast } from '@/components/shared/toaster';
-import { PreviewDialog, SendDialog } from './dialogs';
+import { PreviewDialog } from './dialogs';
+import { SendDialog } from './send-dialog';
+import { SendStatus } from './send-status';
 import type { OutreachDetail } from './types';
+
+const STATUS_LABEL: Record<OutreachDetail['status'], string> = {
+  DRAFT: 'Draft',
+  QUEUED: 'Sending',
+  SENT: 'Sent',
+  DELIVERY_FAILED: 'Not sent',
+  REPLIED: 'Replied',
+  BOUNCED: 'Bounced',
+  STOPPED: 'Stopped',
+};
 
 const selectClass =
   'h-10 w-full rounded-control border border-border bg-surface px-2.5 text-[13px] text-text focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-ring';
@@ -91,7 +103,9 @@ function Editor({
 
   const saved = d.draft;
   const dirty = saved ? subject !== saved.subject || body !== saved.body : false;
-  const editable = d.status === 'DRAFT';
+  // A draft, or one that failed to send: both are still the student's to change.
+  // One that is going, or has gone, is not.
+  const editable = d.status === 'DRAFT' || d.status === 'DELIVERY_FAILED';
 
   // Warn before leaving with edits that are not saved.
   React.useEffect(() => {
@@ -191,9 +205,7 @@ function Editor({
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <h1>Email to {d.contact?.name ?? `${d.company.name} team`}</h1>
-          <Badge appearance="outline">
-            {d.status === 'DRAFT' ? 'Draft' : d.status.toLowerCase()}
-          </Badge>
+          <Badge appearance="outline">{STATUS_LABEL[d.status]}</Badge>
           {d.isDemo ? <Badge appearance="outline">Demo</Badge> : null}
         </div>
         <p className="mt-0.5 text-[13px] text-text-secondary">
@@ -321,7 +333,17 @@ function Editor({
                   <Eye className="size-4" aria-hidden />
                   Preview
                 </Button>
-                <Button variant="primary" onClick={() => setSending(true)} disabled={!editable}>
+                <Button
+                  variant="primary"
+                  onClick={() => setSending(true)}
+                  disabled={!editable || dirty || !d.send.available || fix.length > 0}
+                  title={
+                    dirty
+                      ? 'Save your changes first'
+                      : (d.send.reason ??
+                        (fix.length > 0 ? 'Fix what the checks found first' : undefined))
+                  }
+                >
                   <Send className="size-4" aria-hidden />
                   Send email
                 </Button>
@@ -351,6 +373,8 @@ function Editor({
           </Section>
 
           <Checks fix={fix} check={check} />
+
+          <SendStatus detail={d} dirty={dirty} fixCount={fix.length} reload={reload} />
 
           {d.versions.length > 1 ? (
             <Section title="Earlier versions" iconName="Clock" meta={String(d.versions.length - 1)}>
@@ -485,15 +509,7 @@ function Editor({
         fix={fix}
         check={check}
       />
-      <SendDialog
-        open={sending}
-        onOpenChange={setSending}
-        to={d.contact?.name ?? `${d.company.name} team`}
-        subject={subject}
-        fix={fix}
-        reason={d.send.reason}
-        available={d.send.available}
-      />
+      <SendDialog open={sending} onOpenChange={setSending} outreachId={d.id} onFinished={reload} />
     </>
   );
 }

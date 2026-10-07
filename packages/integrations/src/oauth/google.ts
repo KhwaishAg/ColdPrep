@@ -7,7 +7,7 @@ import {
   providerRequest,
   type HttpOptions,
 } from '../http';
-import type { Identity, OAuthProvider, TokenSet } from './types';
+import type { Identity, OAuthCapability, OAuthProvider, TokenSet } from './types';
 
 export interface GoogleConfig {
   readonly clientId: string;
@@ -20,12 +20,23 @@ export interface GoogleConfig {
  * `openid email profile` only identify the account for Settings; they grant no
  * access to mail, drive or contacts.
  */
-const SCOPES = [
-  'openid',
-  'email',
-  'profile',
-  'https://www.googleapis.com/auth/calendar.events',
-] as const;
+const IDENTITY = ['openid', 'email', 'profile'] as const;
+
+/**
+ * One scope per thing the connection may do. Sending mail is `gmail.send`: it can send
+ * and cannot read anything in the mailbox, which is the smallest grant that does the job.
+ */
+const CAPABILITY_SCOPES: Record<OAuthCapability, string> = {
+  CALENDAR: 'https://www.googleapis.com/auth/calendar.events',
+  MAIL_SEND: 'https://www.googleapis.com/auth/gmail.send',
+};
+
+const SCOPES = [...IDENTITY, CAPABILITY_SCOPES.CALENDAR] as const;
+
+const scopesFor = (capabilities: readonly OAuthCapability[]): string[] => [
+  ...IDENTITY,
+  ...new Set(capabilities.map((c) => CAPABILITY_SCOPES[c])),
+];
 
 interface GoogleTokenResponse {
   access_token: string;
@@ -44,12 +55,12 @@ export class GoogleOAuth implements OAuthProvider {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  authorizationUrl(state: string): string {
+  authorizationUrl(state: string, capabilities: readonly OAuthCapability[] = ['CALENDAR']): string {
     const params = new URLSearchParams({
       client_id: this.config.clientId,
       redirect_uri: this.config.redirectUri,
       response_type: 'code',
-      scope: SCOPES.join(' '),
+      scope: scopesFor(capabilities).join(' '),
       // Offline access with an explicit consent screen is what makes Google issue
       // a refresh token every time, including on a reconnect.
       access_type: 'offline',

@@ -9,6 +9,7 @@ import { SecuritySection } from '@/components/settings/security-section';
 import { PrivacySection } from '@/components/settings/privacy-section';
 import { PendingSection } from '@/components/settings/pending-section';
 import { CalendarSection } from '@/components/settings/calendar-section';
+import { EmailSection } from '@/components/settings/email-section';
 import { NotificationsSection } from '@/components/settings/notifications-section';
 import { AiPreferencesSection } from '@/components/settings/ai-preferences-section';
 
@@ -20,8 +21,8 @@ import { AiPreferencesSection } from '@/components/settings/ai-preferences-secti
  * whose feature has not been built say which step builds them, rather than
  * showing a control that does nothing.
  *
- * Working now: Profile (the account itself), Security, Calendar, Notifications, AI Preferences and Privacy. Calendar and Notifications arrive in 2.2, Email Accounts in 4.1,
- * and Data Export and Delete Account in 6.1.
+ * Working now: Profile (the account itself), Security, Email Accounts, Calendar, Notifications,
+ * AI Preferences and Privacy. Data Export and Delete Account arrive in 6.1.
  */
 export default function SettingsPage(): React.ReactElement {
   return (
@@ -35,13 +36,7 @@ export default function SettingsPage(): React.ReactElement {
         <AccountSection />
         <SecuritySection />
 
-        <PendingSection
-          title="Email Accounts"
-          iconName="Mail"
-          step="4.1"
-          description="Connect Gmail or Outlook so ColdPrep can send your outreach and match the replies."
-          detail="Nothing is ever sent without you confirming it first, and ColdPrep reads only the threads it started."
-        />
+        <EmailSection />
 
         <CalendarSection />
 

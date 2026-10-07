@@ -968,3 +968,84 @@ The spec builds the Send Email button and its confirmation here and connects sen
 connected account", with the recipient and subject), and the Send button inside it is off, with
 the reason and a link to Integrations, until a mailbox with permission to send is connected.
 Nothing in this step can send an email, and the API has no send route yet.
+
+---
+
+## D-065 — Mail and calendar are separate permissions on one connection
+
+**Step 4.1** · FR-030, SRS 8.
+
+Each permission is requested for what it does: mail asks for send only, calendar for events
+only, and a new request carries the old ones so connecting mail does not drop the calendar. After
+the consent screen the permissions actually granted are read back, because a student can untick
+a box; a connection missing what was asked for is refused with a sentence saying which. Reading
+mail is not requested in this step and will be asked for separately, in 4.2, if chosen.
+
+---
+
+## D-066 — Sending takes two steps, and the second is bound to the text
+
+**Step 4.1** · FR-026.
+
+Looking at the email and sending it are separate calls. The first shows what will go and returns
+a signed confirmation tied to the user, the draft version and a hash of recipient, subject and
+body, valid ten minutes. The second needs that confirmation. This makes "explicit confirmation
+immediately before sending" true of the exact email: an edit after the dialog opened, a replayed
+request or a confirmation for another draft is refused.
+
+---
+
+## D-067 — "Clearly not sent" and "might have been sent" are different outcomes
+
+**Step 4.1** · FR-029, SRS 12.3.
+
+Every provider failure is one of two kinds. The provider refused it plainly, so nothing was
+sent and the draft can be edited and sent again; or the provider may have received it (a server
+error, a dropped connection), so nobody can know. The second kind is never retried automatically
+and never recorded as sent: it is shown as "could not confirm", with the instruction to check the
+Sent folder first. The cost of the alternative is a duplicate email to a recruiter, which is worse
+than asking the student to look.
+
+---
+
+## D-068 — Twenty a day, three a minute
+
+**Step 4.1** · SRS 8.1, 8.2.
+
+The spec asks for a rate limit and a daily cap without numbers. 20 emails a day keeps a new
+address well clear of what mail providers treat as bulk sending, and is more than a student
+doing careful outreach needs; 3 a minute stops a slip becoming a flood. Both are checked again
+in the worker. Changing them is one file (`packages/shared/src/send-limits.ts`).
+
+---
+
+## D-069 — A send that never reports back is closed after ten minutes
+
+**Step 4.1** · NFR-004.
+
+An email queued for more than ten minutes with no answer (the worker was down, the job was lost)
+becomes "could not confirm" instead of staying "Sending" forever, and the student is told to
+check the Sent folder. It is never marked sent on a guess.
+
+---
+
+## D-070 — Microsoft is create-then-send
+
+**Step 4.1** · FR-027.
+
+Graph's one-call send returns no message id. ColdPrep creates the message, then sends it, so the
+provider's message id and the conversation id can be stored as the spec requires. The cost is two
+calls; if the second fails the unsent message is a draft in the student's Drafts folder, which
+is the safe side of that failure.
+
+---
+
+## D-071 — Disconnecting removes the whole provider connection
+
+**Step 4.1** · FR-030.
+
+Mail and calendar share one grant per provider, so disconnecting from either screen deletes the
+tokens and revokes the grant where the provider allows. The disconnect confirmation says when
+the calendar goes with it. Splitting it would mean holding two grants per provider and asking for
+consent twice, which is more to understand and no more private.
+

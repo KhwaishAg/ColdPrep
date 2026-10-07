@@ -36,7 +36,27 @@ export interface OutreachDetail {
   panel: Personalization | null;
   issues: DraftIssue[];
   recipientHasEmail: boolean;
-  send: { available: boolean; reason: string };
+  sentAt: string | null;
+  lastError: string | null;
+  /** Whether it could be sent now, and if not, why (FR-026). */
+  send: {
+    available: boolean;
+    reason: string | null;
+    account: { email: string; provider: string } | null;
+  };
+  /** What ColdPrep sent, with the provider's own ids (FR-027). */
+  messages: {
+    id: string;
+    provider: string;
+    providerMessageId: string;
+    providerThreadId: string;
+    fromEmail: string;
+    toEmails: string[];
+    subject: string | null;
+    sentAt: string;
+  }[];
+  /** Every send attempt and what it came to (FR-029). */
+  attempts: { id: string; outcome: 'SENT' | 'FAILED'; at: string; mayHaveSent: boolean }[];
 }
 
 export interface OutreachRow {

@@ -11,9 +11,11 @@ import {
 } from '@nestjs/common';
 import {
   draftRequestSchema,
+  sendRequestSchema,
   setRecipientSchema,
   updateDraftSchema,
   type DraftRequest,
+  type SendRequestInput,
   type SetRecipientInput,
   type UpdateDraftInput,
 } from '@coldprep/shared';
@@ -73,6 +75,30 @@ export class OutreachController {
     @Body(new ZodPipe(setRecipientSchema)) body: SetRecipientInput,
   ) {
     return this.service.setRecipient(userId, id, body);
+  }
+
+  /**
+   * Step one of a send: everything is checked, and the student is given what they are about
+   * to confirm. Sends nothing.
+   */
+  @Post(':id/send/prepare')
+  @HttpCode(200)
+  prepare(@CurrentUserId() userId: string, @Param('id') id: string) {
+    return this.service.prepareSend(userId, id);
+  }
+
+  /**
+   * Step two: accepts the confirmation, for exactly the text that was confirmed, and queues
+   * the send (FR-026, FR-029). A job id comes back.
+   */
+  @Post(':id/send')
+  @HttpCode(202)
+  send(
+    @CurrentUserId() userId: string,
+    @Param('id') id: string,
+    @Body(new ZodPipe(sendRequestSchema)) body: SendRequestInput,
+  ) {
+    return this.service.send(userId, id, body.token);
   }
 
   @Delete(':id')

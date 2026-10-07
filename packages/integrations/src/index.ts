@@ -1,5 +1,9 @@
 import { FakeCalendar, FakeOAuth } from './calendar/fake';
 import { GoogleCalendar } from './calendar/google-calendar';
+import { GmailMail } from './mail/gmail';
+import { GraphMail } from './mail/graph-mail';
+import { FakeMail } from './mail/fake';
+import type { MailRegistry } from './mail-send';
 import { MicrosoftCalendar } from './calendar/microsoft-calendar';
 import type { CalendarRegistry } from './calendar-sync';
 import type { HttpOptions } from './http';
@@ -19,6 +23,12 @@ export * from './calendar/microsoft-calendar';
 export * from './calendar/fake';
 export * from './tokens';
 export * from './calendar-sync';
+export * from './mail/types';
+export * from './mail/mime';
+export * from './mail/gmail';
+export * from './mail/graph-mail';
+export * from './mail/fake';
+export * from './mail-send';
 export * from './reminders';
 
 export interface ProviderCredentials {
@@ -53,10 +63,21 @@ export function createCalendarRegistry(
   };
 }
 
-/** Test doubles for both registries, wired to the same fake provider. */
+export function createMailRegistry(
+  credentials: ProviderCredentials,
+  http: HttpOptions = {},
+): MailRegistry {
+  return {
+    ...(credentials.google ? { GOOGLE: new GmailMail(http) } : {}),
+    ...(credentials.microsoft ? { MICROSOFT: new GraphMail(http) } : {}),
+  };
+}
+
+/** Test doubles for the registries, wired to the same fake providers. */
 export function createFakeRegistries(): {
   oauth: OAuthRegistry & Record<'GOOGLE' | 'MICROSOFT', FakeOAuth>;
   calendars: CalendarRegistry & Record<'GOOGLE' | 'MICROSOFT', FakeCalendar>;
+  mail: MailRegistry & Record<'GOOGLE' | 'MICROSOFT', FakeMail>;
 } {
   return {
     oauth: {
@@ -68,5 +89,6 @@ export function createFakeRegistries(): {
       ),
     },
     calendars: { GOOGLE: new FakeCalendar('GOOGLE'), MICROSOFT: new FakeCalendar('MICROSOFT') },
+    mail: { GOOGLE: new FakeMail('GOOGLE'), MICROSOFT: new FakeMail('MICROSOFT') },
   };
 }

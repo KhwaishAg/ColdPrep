@@ -1,5 +1,5 @@
 import { ProviderError, type ProviderErrorKind, type ProviderName } from '../errors';
-import type { OAuthProvider, TokenSet } from '../oauth/types';
+import type { OAuthCapability, OAuthProvider, TokenSet } from '../oauth/types';
 import type { CalendarProvider, ProviderEventInput, ProviderEventResult } from './types';
 
 /**
@@ -66,6 +66,10 @@ export class FakeCalendar implements CalendarProvider {
 
 export class FakeOAuth implements OAuthProvider {
   readonly scopes = ['fake.calendar'];
+  /** What the last authorisation asked for. */
+  lastCapabilities: readonly OAuthCapability[] = ['CALENDAR'];
+  /** Set false to behave like a student who unticks the mail permission on the consent screen. */
+  grantMail = true;
   readonly revoked: string[] = [];
   refreshCalls = 0;
   /** Set to make the next `refresh` fail as a revoked grant would. */
@@ -81,8 +85,19 @@ export class FakeOAuth implements OAuthProvider {
     private readonly revokable = true,
   ) {}
 
-  authorizationUrl(state: string): string {
+  authorizationUrl(state: string, capabilities: readonly OAuthCapability[] = ['CALENDAR']): string {
+    this.lastCapabilities = capabilities;
     return `https://fake.example/authorize?state=${encodeURIComponent(state)}`;
+  }
+
+  /** The scopes a provider would report granted for what was asked. */
+  private granted(): string[] {
+    return [
+      ...(this.lastCapabilities.includes('CALENDAR') ? ['fake.calendar'] : []),
+      ...(this.lastCapabilities.includes('MAIL_SEND') && this.grantMail
+        ? ['https://www.googleapis.com/auth/gmail.send']
+        : []),
+    ];
   }
 
   exchangeCode(code: string): Promise<TokenSet> {
@@ -90,7 +105,7 @@ export class FakeOAuth implements OAuthProvider {
       accessToken: `access-for-${code}`,
       refreshToken: `refresh-for-${code}`,
       expiresAt: new Date(Date.now() + 3600_000),
-      scopes: this.scopes,
+      scopes: this.granted(),
     });
   }
 

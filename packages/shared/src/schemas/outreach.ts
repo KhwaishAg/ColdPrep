@@ -50,3 +50,9 @@ export const setRecipientSchema = z.object({
   contactId: idSchema.nullable(),
 });
 export type SetRecipientInput = z.infer<typeof setRecipientSchema>;
+
+/** The confirmation the student gave, from the step before. Nothing is sent without it. */
+export const sendRequestSchema = z.object({
+  token: z.string().min(20).max(2000),
+});
+export type SendRequestInput = z.infer<typeof sendRequestSchema>;

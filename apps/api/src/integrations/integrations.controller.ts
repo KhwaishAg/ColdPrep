@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, Param, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { z } from 'zod';
 import type { ProviderName } from '@coldprep/integrations';
@@ -28,10 +28,18 @@ export class IntegrationsController {
     return this.integrations.list(u);
   }
 
-  /** Returns the provider's consent URL; the web app navigates to it. */
+  /**
+   * Returns the provider's consent URL; the web app navigates to it. `capability` says what
+   * is being connected: the calendar (the default) or sending email.
+   */
   @Post(':provider/connect')
-  connect(@CurrentUserId() u: string, @Param('provider') provider: string) {
-    return this.integrations.startConnect(u, parseProvider(provider));
+  connect(
+    @CurrentUserId() u: string,
+    @Param('provider') provider: string,
+    @Body() body: { capability?: string } = {},
+  ) {
+    const capability = body?.capability === 'MAIL_SEND' ? 'MAIL_SEND' : 'CALENDAR';
+    return this.integrations.startConnect(u, parseProvider(provider), capability);
   }
 
   /**
@@ -50,9 +58,11 @@ export class IntegrationsController {
     const name = parseProvider(provider);
     const result = await this.integrations.completeConnect(u, name, query);
     const base = `${env().WEB_ORIGIN[0] ?? 'http://localhost:3000'}/settings`;
+    // Back to the part of Settings the student came from.
+    const section = result.capability === 'MAIL_SEND' ? 'email' : 'calendar';
     const target = result.ok
-      ? `${base}?section=calendar&connected=${name.toLowerCase()}`
-      : `${base}?section=calendar&connect_error=${result.reason ?? 'failed'}&provider=${name.toLowerCase()}`;
+      ? `${base}?section=${section}&connected=${name.toLowerCase()}`
+      : `${base}?section=${section}&connect_error=${result.reason ?? 'failed'}&provider=${name.toLowerCase()}`;
     res.redirect(302, target);
   }
 

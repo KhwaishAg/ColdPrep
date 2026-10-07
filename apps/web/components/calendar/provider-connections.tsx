@@ -53,7 +53,11 @@ export function ProviderConnections(): React.ReactElement {
 }
 
 function ConnectionRow({ connection }: { connection: ProviderConnection }): React.ReactElement {
-  const { account } = connection;
+  // One connection can hold calendar, email, or both: this row is about the calendar.
+  const account =
+    connection.account && connection.account.capabilities.includes('CALENDAR')
+      ? connection.account
+      : null;
   const [busy, setBusy] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
   const slug = connection.provider.toLowerCase();

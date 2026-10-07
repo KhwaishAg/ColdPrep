@@ -21,6 +21,8 @@ const CONNECT_ERRORS: Record<string, string> = {
   denied: 'You chose not to connect. Nothing was changed.',
   invalid: 'That connection attempt expired or did not come from you. Try connecting again.',
   failed: 'The provider did not complete the connection. Try again.',
+  partial:
+    'You did not allow the permission ColdPrep asked for, so nothing was connected. Try again and leave the box ticked.',
 };
 
 /**
@@ -36,7 +38,14 @@ function useConnectionOutcome(): void {
     const section = params.get('section');
     if (!connected && !error && !section) return;
 
-    if (connected) toast.success(`${connected === 'google' ? 'Google' : 'Microsoft'} connected`);
+    if (connected) {
+      const provider = connected === 'google' ? 'Google' : 'Microsoft';
+      toast.success(
+        section === 'email'
+          ? `${connected === 'google' ? 'Gmail' : 'Outlook'} connected for sending`
+          : `${provider} connected`,
+      );
+    }
     if (error) toast.error(CONNECT_ERRORS[error] ?? CONNECT_ERRORS.failed);
     if (section) document.getElementById(section)?.scrollIntoView({ block: 'start' });
     window.history.replaceState(null, '', window.location.pathname);

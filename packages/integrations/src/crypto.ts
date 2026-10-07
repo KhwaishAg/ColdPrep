@@ -135,3 +135,76 @@ export class OAuthStateSigner {
     return createHmac('sha256', this.key).update(payload).digest('base64url');
   }
 }
+
+// ---- send confirmation ---------------------------------------------------------
+
+export interface SendConfirmationClaims {
+  /** The student who confirmed. */
+  readonly uid: string;
+  readonly outreachId: string;
+  readonly version: number;
+  /** Hash of the recipient, subject and text that were on screen when they confirmed. */
+  readonly hash: string;
+  readonly nonce: string;
+  readonly exp: number;
+}
+
+/**
+ * The proof that a student confirmed *this* email (FR-026).
+ *
+ * "Explicit confirmation immediately before sending" means the send has to be tied to
+ * what the student actually saw. The token names the student, the draft, its version and
+ * a hash of the recipient, subject and text, and it expires. Change one word, or wait
+ * too long, and it no longer counts, so a stale tab or a replayed request cannot send
+ * anything. Keyed from the encryption key by a separate derivation, so it can never be
+ * confused with an OAuth state.
+ */
+export class SendConfirmationSigner {
+  private readonly key: Buffer;
+
+  constructor(base64Key: string) {
+    this.key = Buffer.from(
+      hkdfSync(
+        'sha256',
+        Buffer.from(base64Key, 'base64'),
+        Buffer.alloc(0),
+        'coldprep send confirmation',
+        32,
+      ),
+    );
+  }
+
+  sign(
+    input: Omit<SendConfirmationClaims, 'nonce' | 'exp'>,
+    ttlMs: number,
+    now = Date.now(),
+  ): string {
+    const claims: SendConfirmationClaims = {
+      ...input,
+      nonce: randomBytes(12).toString('base64url'),
+      exp: now + ttlMs,
+    };
+    const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
+    return `${payload}.${this.mac(payload)}`;
+  }
+
+  verify(token: string, now = Date.now()): SendConfirmationClaims | null {
+    const [payload, signature] = token.split('.');
+    if (!payload || !signature) return null;
+    const expected = Buffer.from(this.mac(payload));
+    const given = Buffer.from(signature);
+    if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
+    try {
+      const claims = JSON.parse(
+        Buffer.from(payload, 'base64url').toString('utf8'),
+      ) as SendConfirmationClaims;
+      return claims.exp > now ? claims : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private mac(payload: string): string {
+    return createHmac('sha256', this.key).update(payload).digest('base64url');
+  }
+}

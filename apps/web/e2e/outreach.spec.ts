@@ -1,13 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import {
-  buildDraftContext,
-  checkDraft,
-  personalization,
-  templateDraft,
-  type DraftSource,
-} from '@coldprep/shared';
+import { buildDraftContext, personalization, templateDraft } from '@coldprep/shared';
 import { completeOnboarding } from './helpers';
+import { SOURCE, detail } from './support/outreach-fixtures';
 
 const API = process.env.NEXT_PUBLIC_API_ORIGIN ?? 'http://localhost:4000';
 
@@ -20,107 +15,6 @@ const API = process.env.NEXT_PUBLIC_API_ORIGIN ?? 'http://localhost:4000';
  * block runs the whole path (API, queue, worker, model, checks, database, screen)
  * against the fixture model (E2E_INGESTION_STACK=true; see e2e/support/fixture-server.mjs).
  */
-const SOURCE: DraftSource = {
-  student: {
-    name: 'Asha Rao',
-    headline: null,
-    summary: null,
-    college: 'NIT Warangal',
-    degree: 'B.Tech',
-    branch: 'CSE',
-    graduationYear: 2027,
-    githubUrl: null,
-    linkedinUrl: null,
-    portfolioUrl: null,
-  },
-  projects: [
-    {
-      id: 'p1',
-      name: 'DriftWatch',
-      description: 'Watches deployed models for data drift.',
-      stack: ['Python'],
-      metrics: ['Cut false alerts by 40%'],
-      isHighlighted: true,
-    },
-  ],
-  experiences: [],
-  skills: [{ skillId: 'k1', name: 'Python', proficiency: 'ADVANCED', backed: true }],
-  company: {
-    name: 'XYZ AI',
-    domain: 'xyz.ai',
-    websiteUrl: 'https://xyz.ai',
-    about: 'XYZ AI builds observability tools for machine learning.',
-    products: ['ML observability'],
-    technologies: ['Kubernetes'],
-    locations: ['Bengaluru'],
-    hiringSignal: false,
-  },
-  role: {
-    title: 'ML Engineering Intern',
-    type: 'INTERNSHIP',
-    location: 'Bengaluru',
-    fromPosting: true,
-    requirements: [{ label: 'Python', isMandatory: true }],
-  },
-  contact: { name: 'Rahul Sharma', role: 'AI Engineering', email: 'rahul@xyz.ai' },
-  relevantKeys: ['project:p1'],
-};
-
-const context = buildDraftContext(SOURCE);
-const plain = templateDraft(context);
-
-const detail = (over: Record<string, unknown> = {}) => {
-  const draft = { subject: plain.subject, body: plain.body };
-  return {
-    id: 'draft-1',
-    status: 'DRAFT',
-    subject: draft.subject,
-    isDemo: false,
-    updatedAt: '2026-10-07T10:00:00.000Z',
-    company: { id: 'c1', name: 'XYZ AI', logoUrl: null, domain: 'xyz.ai' },
-    contact: { id: 't1', name: 'Rahul Sharma', role: 'AI Engineering', email: 'rahul@xyz.ai' },
-    opportunity: {
-      id: 'o1',
-      title: 'ML Engineering Intern',
-      type: 'INTERNSHIP',
-      location: 'Bengaluru',
-    },
-    draft: {
-      id: 'd1',
-      version: 1,
-      ...draft,
-      isAiGenerated: true,
-      promptVersion: 'email-draft@1',
-      modelVersion: 'draft-checks@1+test',
-      groundingRefs: plain.usedFacts,
-      editedByUserAt: null,
-      createdAt: '2026-10-07T10:00:00.000Z',
-    },
-    versions: [
-      {
-        id: 'd1',
-        version: 1,
-        isAiGenerated: true,
-        editedByUserAt: null,
-        createdAt: '2026-10-07T10:00:00.000Z',
-      },
-    ],
-    contacts: [
-      { id: 't1', name: 'Rahul Sharma', role: 'AI Engineering', email: 'rahul@xyz.ai' },
-      { id: 't2', name: 'Priya Nair', role: null, email: null },
-    ],
-    context,
-    panel: personalization(context, draft),
-    issues: checkDraft(draft, context),
-    recipientHasEmail: true,
-    send: {
-      available: false,
-      reason: 'Sending needs your email connected, and that arrives in the next step.',
-    },
-    ...over,
-  };
-};
-
 test.describe('the outreach composer', () => {
   // Own account per test: the viewport projects run in parallel.
   test.use({ storageState: { cookies: [], origins: [] } });
@@ -271,23 +165,18 @@ test.describe('the outreach composer', () => {
     await expect(dialog).toBeHidden();
   });
 
-  test('asks before sending, and for now cannot (FR-026)', async ({ page }) => {
+  test('will not send until an email account is connected, and says how to fix that', async ({
+    page,
+  }) => {
     await serve(page);
     await open(page);
-    await page.getByRole('button', { name: 'Send email' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Send this email?' });
-    await expect(dialog).toContainText(
-      'You’re about to send this email from your connected account.',
-    );
-    await expect(dialog).toContainText('Rahul Sharma');
-    await expect(dialog).toContainText('arrives in the next step');
-    await expect(dialog.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
-    await expect(dialog.getByRole('link', { name: 'Open Integrations' })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: 'Send email' })).toBeDisabled();
+    const sending = page.getByRole('region', { name: 'Sending' });
+    await expect(sending).toContainText('Your email is not connected yet');
+    await expect(sending.getByRole('link', { name: 'Open Email Accounts' })).toHaveAttribute(
       'href',
-      '/integrations',
+      '/settings?section=email',
     );
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
-    await expect(dialog).toBeHidden();
   });
 
   test('a draft to a team, with no contact, says how to address a person', async ({ page }) => {
@@ -570,14 +459,11 @@ test.describe('the outreach composer', () => {
         'AI-written',
       );
 
-      // Sending asks first, and cannot go yet.
-      await page.getByRole('button', { name: 'Send email' }).click();
-      await expect(
-        page
-          .getByRole('dialog', { name: 'Send this email?' })
-          .getByRole('button', { name: 'Send', exact: true }),
-      ).toBeDisabled();
-      await page.keyboard.press('Escape');
+      // With no email connected there is nothing to send from, and it says so.
+      await expect(page.getByRole('button', { name: 'Send email' })).toBeDisabled();
+      await expect(page.getByRole('region', { name: 'Sending' })).toContainText(
+        'not connected yet',
+      );
 
       // It is in the list.
       await page.goto('/off-campus');
