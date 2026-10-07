@@ -15,7 +15,7 @@ What is built, step by step. Updated at the end of every step in
 | 2 | 2.3 Tasks, Kanban and Today | **Done** | 2026-10-04 |
 | 2 | 2.4 Analytics | **Done** | 2026-10-04 |
 | 3 | 3.1 Company intelligence | **Done** | 2026-10-04 |
-| 3 | 3.2 Fit engine | Not started | — |
+| 3 | 3.2 Fit engine | **Done** | 2026-10-07 |
 | 3 | 3.3 Outreach drafts and composer | Not started | — |
 | 4 | 4.1 Email connection and sending | Not started | — |
 | 4 | 4.2 Inbox intelligence | Not started | — |
@@ -886,31 +886,85 @@ role with mapped requirements) and a Zomato posting with requirements, all demo-
 
 ---
 
-## Step 3.2 — Fit engine (IN PROGRESS, not finished)
+## Step 3.2 — Fit engine
 
-Saved mid-step on 4 October 2026. Do not treat as done.
+Completed 7 October 2026.
 
-**Built and passing**: the pure engine (`packages/shared/src/fit.ts`, 27 tests), the prompts
-and checks on what a model says (`fit-matching@1`, `fit-summary@1`, `packages/ai`, 7 tests),
-the loader and saver (`packages/db/src/fit.ts`), `FitRunner` (`packages/ingestion`), the
-worker job on the AI queue, `POST /opportunities/:id/fit-assessment` and
-`GET /opportunities/:id/fit`, fit on application lists, a fit run after a posting is read,
-the Company Detail fit panel and pipeline-card badge, demo seed data, a migration
-(`FitBand`, nullable score, notes), and 14 API integration tests (all passing).
+### Built
 
-**Still to do**
-- Run the new e2e spec (`apps/web/e2e/fit.spec.ts`, written, not yet run) and the fixture
-  model's fit answers (`e2e/support/fixture-server.mjs`).
-- Full verification: `pnpm lint`, `pnpm typecheck`, `pnpm format:check`, `pnpm test`, the full
-  Playwright suite with `E2E_INGESTION_STACK=true`.
-- Visual check of the fit panel (light, dark, mobile).
-- Write this section properly: exit-condition table, open items, and DECISIONS entries
-  (rules-first score with a model that can only point at real profile items and word the
-  result; no number under 3 scorable requirements; preferences noted, not scored; history
-  kept and stale detection by digest; fit runs automatically after a posting, the model's
-  sentence only on request).
-- Mark the table row Done, then commit "Step 3.2: ..." and stop.
+**The fit engine (FR-023)** — `packages/shared/src/fit.ts`, pure functions. A role's
+requirements are compared with the student's profile, and every result is a list of what
+covers each requirement, a list of gaps, and a score that is the weighted share covered.
+Must-haves count three times as much as nice-to-haves. A skill the student lists counts by
+level, for less when nothing in the profile backs it up (FR-003); a skill found only in a
+project's stack or in the text of a project or experience counts for less again.
+Years-of-experience requirements are compared with the years recorded for the skill, or with
+the experience section. Qualification and eligibility requirements (CGPA on either scale,
+graduation year, final year, branch, degree) are checked against the profile where they can
+be, and otherwise become a "check this yourself" note rather than a guess. Responsibilities
+are not tested. Location and the kind of role are noted against the student's preferences and
+are not part of the number.
 
-**To resume**: restart the API, worker and web (`pnpm dev`), then run the e2e with
-`E2E_INGESTION_STACK=true` and the API/worker started with the fixture settings in
-`.github/workflows/ci.yml` (LLM_* pointing at 127.0.0.1:4010).
+**Bands and the number (UI §19)** — Strong alignment, Good alignment, Partial alignment and
+A stretch, each with an icon and a label, shown beside "82% match" and never alone. With fewer
+than three requirements that can be checked there is no number, and the screen says "Not
+enough to judge".
+
+**Where a model helps (SRS §11)** — two versioned prompts (`fit-matching@1`, `fit-summary@1`).
+For skill requirements the rules could not place, a model may point at a profile item that
+covers one; the match is kept only if it names a real requirement and a real profile item and
+quotes that item's own text, and what it finds is marked "AI found" with the quote. It may
+then write one or two sentences restating the result, which are kept only if they add no
+figure the result does not contain. The score is always the rules'. If the model fails,
+returns something unusable or is switched off, the result is the same and the sentence is a
+plain one.
+
+**History and staleness (SRS §3.5)** — each check is a new `FitAssessment` row. A digest of
+everything the score depends on is stored with it; if the profile or the role's requirements
+change, the screen says the check is out of date, and if nothing changed a second check keeps
+the earlier row and does not call the model.
+
+**When it runs** — a fit is worked out straight after a posting is read (rules only, quick and
+free), and the model's sentence comes when the student asks, with "Check how you fit" or
+"Check again". Both are the same queued job (`POST /opportunities/:id/fit-assessment`, a job
+id back) with real progress text.
+
+**Screens** — Company Detail shows, under each role's requirements, Your match (band, number,
+the summary), Why you fit (each requirement with the skill, project or experience behind it,
+and a link to the profile), Potential gaps (each with how serious, why, and what to do), the
+preference notes, and "How this is worked out". Pipeline cards show "Fit 82%" with the band's
+icon, and the band's name for screen readers (UI §18). The application page shows the badge.
+
+**API** — `POST /opportunities/:id/fit-assessment`, `GET /opportunities/:id/fit` (latest,
+history, stale, whether the profile has anything to compare), and the latest fit on the
+application lists.
+
+**Data** — two migrations: a `FitBand` type, then the band, number of requirements scored,
+notes and an "AI wrote the summary" flag on `FitAssessment`, with the score now allowed to be
+empty. Demo fits are worked out by the real engine from the demo profile and marked demo.
+
+### Exit condition (SRS §12.3)
+
+| Criterion | Result |
+| --- | --- |
+| Fit analysis displays matching evidence and gaps | Pass. A fit shows what covers each requirement and the project, skill or experience behind it, and each gap with a reason and a suggestion. Integration (14 tests) and end to end at three screen sizes: a posting is read, a fit appears with Python through a project, FastAPI through a project's stack, eligibility through the profile, and React as a gap; asking for the write-up adds the model's sentence marked as AI, drops a match the model invented, and leaves the number unchanged |
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| Skill matching beyond the catalogue's names and aliases is by project stacks, text mentions and the optional model step; there is no learned similarity | FR-023 | on request |
+| Stipend is shown on the role but not compared with the student's minimum, because pay text is free-form and a wrong comparison would mislead | FR-023 | on request |
+| A requirement's weight is fixed (must-have three, nice-to-have one); the student cannot reweight | FR-023 | on request |
+| Fit is checked per role from Company Detail; there is no "best fits" list across all roles | UI §18 | on request |
+| The table view of applications does not show fit; the board and the application page do | UI §18 | on request |
+| Earlier checks are listed by date and score on the role; there is no view of how the evidence differed | SRS §3.5 | on request |
+| Live check of the fit with the real model was not run; the model's two prompts were exercised with a scripted model and the fixture model | SRS §11 | next live use |
+
+### Notes
+
+- Found by the end-to-end suite: nothing but test wording. The first full run passed the new
+  specs at all three sizes once two locators were made specific.
+- A check made without a model is not replaced by a repeat without one. If a model is available
+  later, "Check again" adds the sentence as a new check beside it.
+- After a restart, check that Docker is running before the API: Postgres and Redis are in it.

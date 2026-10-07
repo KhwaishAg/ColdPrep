@@ -850,3 +850,58 @@ replaced by a fresh read, since they are derived from the posting. The same page
 same words are not read again and the model is not called; if AI was off the first time and
 is on now, they are read again. Reads are serialised per student and company, so two at
 once make one company.
+
+
+---
+
+## D-056 — The score belongs to the rules; a model can only point and word
+
+**Step 3.2** · FR-023, SRS 11.
+
+A fit's number is worked out by deterministic rules from the profile and the requirements,
+so it can be explained and tested and does not drift between runs. A model may do two things
+and no more: point at a profile item that covers a requirement the rules could not place, and
+restate the finished result in a sentence. A pointer counts only if it names a real
+requirement and a real profile item and quotes that item's own text, and counts for less than
+a match the rules made. A sentence is kept only if it adds no figure beyond the score and the
+counts. The requirement names the model sees come from a posting, so they are given to it as
+untrusted data, and the numbers it may use as approved facts. Anything else it says is
+dropped, and the result is the same without it.
+
+---
+
+## D-057 — No number without enough to judge, and preferences are not scored
+
+**Step 3.2** · UI §19, FR-023.
+
+A role with fewer than three requirements that can be checked gets no score: "Not enough to
+judge" is truer than a precise-looking number from one or two lines. Requirements the profile
+cannot settle (a CGPA not entered, a graduation year not stated, an unclear degree) are not
+scored either and appear as notes to check. Location, kind of role and pay are notes beside
+the result, not part of it, because they are the student's choices rather than their fit.
+The bands are fixed at 80, 60 and 40, and the number is always shown with the evidence and
+the gaps, never alone.
+
+---
+
+## D-058 — A check is kept, and is current only while its inputs are
+
+**Step 3.2** · SRS 3.5, NFR-004.
+
+Every check is a new row, so how a fit changed as the profile grew is kept. A digest of what
+the score depends on (the profile as the engine reads it, the requirements' words, and the
+role's kind and place, but not the ids that a fresh read of the same posting would renew) is
+stored with it. The same digest means the same answer, so a repeat check changes nothing and
+asks no model; a different one marks the stored check out of date until it is run again.
+
+---
+
+## D-059 — Rules at once, the sentence on request
+
+**Step 3.2** · NFR-002, FR-023.
+
+A fit from the rules is quick and free, so one is worked out as soon as a posting is read, to
+give the student something to look at straight away. The model's sentence waits for the
+student to ask, so a model is never called for every role they save. Both are the same queued
+job and report real progress. A student with nothing in their profile is told what to add
+rather than shown an empty score.

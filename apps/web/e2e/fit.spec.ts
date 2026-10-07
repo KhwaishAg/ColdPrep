@@ -135,7 +135,7 @@ test.describe('how you fit a role', () => {
     const { company } = await roleWith(page, fitData({}));
     await page.goto(`/companies/${company.id}`);
     const p = panel(page);
-    await expect(p.getByText('Good alignment')).toBeVisible();
+    await expect(p.locator('[title^="Good alignment"]')).toContainText('72% match');
     await expect(p).toContainText('72% match');
 
     await expect(p.getByRole('heading', { name: /Why you fit/ })).toBeVisible();
