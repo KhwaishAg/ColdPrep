@@ -1,5 +1,6 @@
 import type { ConnectedAccount, PrismaClient } from '@coldprep/db';
-import { TERMINAL_STAGES, freshText } from '@coldprep/shared';
+import { cancelForReply } from '@coldprep/db';
+import { TERMINAL_STAGES, classifyReply, freshText } from '@coldprep/shared';
 import { ProviderError, type ProviderName } from './errors';
 import { asInboxError, type InboundMail, type MailReader } from './mail/reader';
 import type { TokenManager } from './tokens';
@@ -179,7 +180,21 @@ export class MailSyncRunner {
           select: { id: true },
         });
         stored += 1;
-        if (!outbound) newReplyIds.push(row.id);
+        if (!outbound) {
+          newReplyIds.push(row.id);
+          // A person has answered: nothing more is sent to them. An automatic reply or a
+          // delivery failure is not an answer and leaves a follow-up as it was.
+          if (
+            classifyReply({ subject: m.subject, body: m.bodyText, fromEmail: m.fromEmail }).kind ===
+            'REPLY'
+          ) {
+            await cancelForReply(this.prisma, {
+              userId,
+              outreachId: thread?.id ?? null,
+              companyId,
+            });
+          }
+        }
       } catch (error) {
         // Already kept from an earlier look: exactly what a repeat is meant to find.
         if (!isUniqueViolation(error)) throw error;

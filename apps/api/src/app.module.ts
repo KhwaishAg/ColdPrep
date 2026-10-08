@@ -30,6 +30,7 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { SearchModule } from './search/search.module';
 import { IntegrationsModule } from './integrations/integrations.module';
 import { InboxModule } from './inbox/inbox.module';
+import { FollowUpsModule } from './follow-ups/follow-ups.module';
 import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
@@ -69,6 +70,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     SearchModule,
     IntegrationsModule,
     InboxModule,
+    FollowUpsModule,
     NotificationsModule,
   ],
   providers: [

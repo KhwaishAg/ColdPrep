@@ -52,7 +52,8 @@ export class FakeMail implements MailProvider {
     const id = `fake-msg-${this.provider.toLowerCase()}-${this.counter}`;
     const result: ProviderMailResult = {
       providerMessageId: id,
-      providerThreadId: `fake-thread-${this.counter}`,
+      // A follow-up stays in the conversation it follows.
+      providerThreadId: input.thread?.providerThreadId ?? `fake-thread-${this.counter}`,
       sentAt: new Date(),
     };
     this.sent.push({ input, result });

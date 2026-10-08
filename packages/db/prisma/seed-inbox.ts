@@ -1,5 +1,6 @@
 import type { PrismaClient } from '../generated/prisma';
 import { classifyReply, freshText } from '@coldprep/shared';
+import { prepareDueFollowUps } from '../src/follow-ups';
 
 /**
  * Demo replies for the Placement Inbox (step 4.2): three conversations on three demo
@@ -132,4 +133,61 @@ export async function seedInbox(prisma: PrismaClient, userId: string): Promise<v
     made += 1;
   }
   console.log(`  demo inbox: ${made} replies with suggestions, waiting for you to decide`);
+
+  // Follow-ups (step 4.3): two emails that have had no answer, one overdue and one coming up,
+  // and a cancelled one beside the replies above. The overdue one is written through the real
+  // sweep, so its draft is what a student would be given.
+  const quiet = usable.slice(CASES.length, CASES.length + 2);
+  const demoOutreach: string[] = [];
+  for (const [i, application] of quiet.entries()) {
+    const { company, title } = application.opportunity;
+    const sentAt = new Date(Date.now() - (i === 0 ? 7 : 2) * 86_400_000);
+    const outreach = await prisma.outreach.create({
+      data: {
+        userId,
+        status: 'SENT',
+        subject: `${title} at ${company.name}`,
+        sentAt,
+        providerThreadId: `demo-quiet-${i + 1}`,
+        companyId: company.id,
+        opportunityId: application.opportunity.id,
+        applicationId: application.id,
+        isDemo: true,
+      },
+    });
+    demoOutreach.push(outreach.id);
+    await prisma.followUp.create({
+      data: {
+        userId,
+        outreachId: outreach.id,
+        scheduledAt: new Date(Date.now() + (i === 0 ? -2 : 3) * 86_400_000),
+        sequenceNumber: 1,
+      },
+    });
+  }
+  const first = await prisma.outreach.findFirst({
+    where: { userId, isDemo: true, providerThreadId: 'demo-thread-1' },
+    select: { id: true },
+  });
+  if (first) {
+    await prisma.followUp.create({
+      data: {
+        userId,
+        outreachId: first.id,
+        scheduledAt: new Date(Date.now() - 86_400_000),
+        sequenceNumber: 1,
+        status: 'CANCELLED',
+        cancelledAt: new Date(),
+        cancelReason: 'REPLIED',
+      },
+    });
+  }
+  await prepareDueFollowUps(prisma, new Date(), 50, { userId });
+  await prisma.outreach.updateMany({
+    where: { userId, followUpOfId: { in: demoOutreach } },
+    data: { isDemo: true },
+  });
+  console.log(
+    '  demo follow-ups: 1 overdue (draft written), 1 coming up, 1 cancelled because they replied',
+  );
 }

@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { CircleAlert, Loader2, RefreshCw } from 'lucide-react';
 import type { JobResult } from '@coldprep/shared';
 import { ApiRequestError, apiFetch, apiSend } from '@/lib/api';
@@ -16,6 +17,7 @@ import { CompanyAvatar } from '@/components/shared/company-avatar';
 import { SkeletonRows } from '@/components/shared/skeleton';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { toast } from '@/components/shared/toaster';
+import { FollowUpList } from '@/components/follow-ups/follow-up-list';
 import {
   NEEDS_DECISION,
   REPLY_STATUS,
@@ -32,7 +34,7 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
-const EMPTY: Record<TabId, { title: string; description: string }> = {
+const EMPTY: Record<Exclude<TabId, 'followups'>, { title: string; description: string }> = {
   all: {
     title: 'No replies yet.',
     description:
@@ -45,10 +47,6 @@ const EMPTY: Record<TabId, { title: string; description: string }> = {
   interviews: {
     title: 'No interview invitations yet.',
     description: 'A reply that invites you to a call, a test or an interview appears here.',
-  },
-  followups: {
-    title: 'No follow-ups to show.',
-    description: 'Follow-ups you schedule for emails that have had no answer will be listed here.',
   },
 };
 
@@ -70,7 +68,10 @@ async function waitFor(jobId: string): Promise<string> {
  */
 export function InboxPage(): React.ReactElement {
   const status = useApiResource<InboxStatus>('/inbox/status');
-  const [tab, setTab] = React.useState<TabId>('all');
+  const wanted = useSearchParams().get('tab');
+  const [tab, setTab] = React.useState<TabId>(
+    TABS.some((t) => t.id === wanted) ? (wanted as TabId) : 'all',
+  );
   const list = useApiResource<InboxList>(`/inbox?tab=${tab}`);
   const [checking, setChecking] = React.useState(false);
 
@@ -146,17 +147,21 @@ export function InboxPage(): React.ReactElement {
         })}
       </div>
 
-      <Section title={TABS.find((t) => t.id === tab)?.label ?? 'All'} iconName="Inbox">
-        <DataState
-          status={list.status}
-          data={list.data && list.data.threads.length > 0 ? list.data : null}
-          loading={<SkeletonRows rows={4} />}
-          empty={{ iconName: 'Inbox', ...EMPTY[tab] }}
-          error={{ message: list.error?.message, onRetry: list.reload }}
-        >
-          {(data) => data.threads.map((t) => <Row key={t.id} thread={t} />)}
-        </DataState>
-      </Section>
+      {tab === 'followups' ? (
+        <FollowUpList />
+      ) : (
+        <Section title={TABS.find((t) => t.id === tab)?.label ?? 'All'} iconName="Inbox">
+          <DataState
+            status={list.status}
+            data={list.data && list.data.threads.length > 0 ? list.data : null}
+            loading={<SkeletonRows rows={4} />}
+            empty={{ iconName: 'Inbox', ...EMPTY[tab] }}
+            error={{ message: list.error?.message, onRetry: list.reload }}
+          >
+            {(data) => data.threads.map((t) => <Row key={t.id} thread={t} />)}
+          </DataState>
+        </Section>
+      )}
     </>
   );
 }

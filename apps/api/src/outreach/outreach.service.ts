@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { SendConfirmationSigner, hashDraft, sendKey, isValidAddress } from '@coldprep/integrations';
-import { addDraftVersion, loadDraftSource } from '@coldprep/db';
+import { addDraftVersion, cancelFollowUps, isStopped, loadDraftSource } from '@coldprep/db';
 import {
   ATTACHMENT_KINDS,
   ATTACHMENT_TYPES_SENTENCE,
@@ -17,6 +17,7 @@ import {
   buildDraftContext,
   checkDraft,
   personalization,
+  reasonText,
   sendLimitReason,
   type AttachmentKind,
   type DraftRequest,
@@ -59,6 +60,15 @@ export class OutreachService {
   async start(userId: string, input: DraftRequest) {
     if (input.outreachId) {
       await this.ownership.assertOwned('outreach', input.outreachId, userId, 'That draft');
+      const row = await this.prisma.outreach.findFirst({
+        where: { id: input.outreachId, userId },
+        select: { followUpOfId: true },
+      });
+      // A follow-up is short and written to follow the email before it; writing it again as a
+      // first email would undo that. It is edited by hand.
+      if (row?.followUpOfId) {
+        throw new ValidationError('A follow-up is edited by hand. Change its text and save it.');
+      }
     }
     if (input.opportunityId) {
       await this.ownership.assertOwned('opportunity', input.opportunityId, userId, 'That role');
@@ -120,6 +130,28 @@ export class OutreachService {
         lastError: true,
         guidance: true,
         updatedAt: true,
+        followUpOfId: true,
+        followUpOf: { select: { id: true, subject: true } },
+        asFollowUp: {
+          select: {
+            id: true,
+            status: true,
+            sequenceNumber: true,
+            scheduledAt: true,
+            cancelReason: true,
+          },
+        },
+        followUps: {
+          orderBy: { sequenceNumber: 'asc' },
+          select: {
+            id: true,
+            sequenceNumber: true,
+            status: true,
+            scheduledAt: true,
+            cancelReason: true,
+            followUpOutreachId: true,
+          },
+        },
         attachments: {
           orderBy: { createdAt: 'asc' },
           select: { id: true, kind: true, fileName: true, mimeType: true, sizeBytes: true },
@@ -197,7 +229,8 @@ export class OutreachService {
       select: { id: true, action: true, createdAt: true, metadata: true },
     });
 
-    const send = await this.sendReadiness(userId, outreach, issues);
+    const stopped = await isStopped(this.prisma, userId, outreach.contact?.email ?? null);
+    const send = await this.sendReadiness(userId, outreach, issues, stopped);
     // The resumes that can be attached with one click.
     const resumes = await this.prisma.resume.findMany({
       where: { userId },
@@ -219,6 +252,8 @@ export class OutreachService {
       ),
       contacts,
       resumes,
+      /** The student asked ColdPrep to stop contacting the recipient (SRS 7). */
+      stopped,
       context,
       panel,
       issues,
@@ -245,8 +280,10 @@ export class OutreachService {
       status: string;
       contact: { email: string | null } | null;
       attachments: { sizeBytes: number }[];
+      asFollowUp: { status: string; cancelReason: string | null } | null;
     },
     issues: ReturnType<typeof checkDraft>,
+    stopped: boolean,
   ): Promise<{
     available: boolean;
     reason: string | null;
@@ -261,6 +298,21 @@ export class OutreachService {
     }
     if (outreach.status === 'QUEUED') {
       return { available: false, reason: 'This email is being sent.', account: accountInfo };
+    }
+    if (stopped) {
+      return {
+        available: false,
+        reason:
+          'You asked ColdPrep to stop contacting this person, so nothing is sent to them. You can allow it again in Settings.',
+        account: accountInfo,
+      };
+    }
+    if (outreach.asFollowUp && outreach.asFollowUp.status !== 'SCHEDULED') {
+      return {
+        available: false,
+        reason: `This follow-up was cancelled. ${reasonText(outreach.asFollowUp.cancelReason)}`,
+        account: accountInfo,
+      };
     }
     if (!account) {
       return {
@@ -513,6 +565,9 @@ export class OutreachService {
 
   async remove(userId: string, id: string) {
     await this.assertDraftOwned(userId, id);
+    // Discarding a follow-up's draft means the student does not want that follow-up: it is
+    // cancelled, so the next sweep does not write it again.
+    await cancelFollowUps(this.prisma, { userId, followUpOutreachId: id }, 'DISCARDED');
     // Files uploaded for this email go with it. A resume attached by reference stays the resume's.
     const owned = await this.prisma.outreachAttachment.findMany({
       where: { outreachId: id, userId, ownsFile: true },

@@ -289,9 +289,12 @@ model StudentProfile {
   portfolioUrl       String?
 
   /// UI 30 AI Preferences. Off means no profile text is ever sent to a model.
-  aiEnabled      Boolean @default(true)
+  aiEnabled         Boolean @default(true)
   /// FR-064 / FR-065: whether ColdPrep may suggest plans and tasks (always overridable).
-  aiSuggestPlans Boolean @default(true)
+  aiSuggestPlans    Boolean @default(true)
+  /// FR-028: whether a follow-up is scheduled when an email is sent, and how many days after.
+  followUpsEnabled  Boolean @default(true)
+  followUpDelayDays Int     @default(5)
 
   /// UI 30 Calendar and Notifications (step 2.2). Which connected account events are
   /// pushed to, and whether every new event is pushed without being asked.
@@ -949,10 +952,16 @@ model Outreach {
   connectedAccountId String?
   connectedAccount   ConnectedAccount? @relation(fields: [connectedAccountId], references: [id], onDelete: SetNull)
 
-  drafts        EmailDraft[]
-  emailMessages EmailMessage[]
-  followUps     FollowUp[]
-  attachments   OutreachAttachment[]
+  drafts         EmailDraft[]
+  emailMessages  EmailMessage[]
+  followUps      FollowUp[]           @relation("FollowUpOriginal")
+  attachments    OutreachAttachment[]
+  /// Set when this email is a follow-up: the one it follows (FR-028).
+  followUpOfId   String?
+  followUpOf     Outreach?            @relation("FollowUpChain", fields: [followUpOfId], references: [id], onDelete: SetNull)
+  followUpEmails Outreach[]           @relation("FollowUpChain")
+  /// The follow-up this email is the draft or the sent copy of.
+  asFollowUp     FollowUp?            @relation("FollowUpDraft")
 
   @@index([userId, companyId, status])
   @@index([userId, status])
@@ -1027,6 +1036,9 @@ model EmailMessage {
   provider          IntegrationProvider
   providerMessageId String
   providerThreadId  String
+  /// The RFC 5322 Message-ID header ColdPrep gave a message it sent, which a follow-up
+  /// refers to so it sits in the same conversation.
+  rfcMessageId      String?
   subject           String?
   fromEmail         String
   fromName          String?
@@ -1108,12 +1120,16 @@ model FollowUp {
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  outreachId String
-  outreach   Outreach @relation(fields: [outreachId], references: [id], onDelete: Cascade)
-  contactId  String?
-  contact    Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  userId             String
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  outreachId         String
+  outreach           Outreach  @relation("FollowUpOriginal", fields: [outreachId], references: [id], onDelete: Cascade)
+  contactId          String?
+  contact            Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  /// The email written for this follow-up once it is due; the student edits and sends it
+  /// like any other. Unique, so a repeated sweep can never write two (NFR-004).
+  followUpOutreachId String?   @unique
+  followUpOutreach   Outreach? @relation("FollowUpDraft", fields: [followUpOutreachId], references: [id], onDelete: SetNull)
 
   @@index([userId, status, scheduledAt])
   @@index([outreachId])
@@ -2124,6 +2140,7 @@ enum AuditAction {
   STOP_CONTACT_SET
   REPLY_SUGGESTION_RESOLVED
   EMAIL_DATA_DELETED
+  STOP_CONTACT_CLEARED
 }
 
 enum ReminderChannel {

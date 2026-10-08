@@ -1,15 +1,30 @@
-import { createHash } from 'node:crypto';
-import { loadDraftSource, type ConnectedAccount, type PrismaClient } from '@coldprep/db';
+import { createHash, randomUUID } from 'node:crypto';
 import {
+  cancelFollowUps,
+  followUpsSentTo,
+  isStopped,
+  loadDraftSource,
+  scheduleFollowUp,
+  type ConnectedAccount,
+  type PrismaClient,
+} from '@coldprep/db';
+import {
+  FOLLOW_UP_CAP,
   attachmentSendProblem,
   blocking,
   buildDraftContext,
   checkDraft,
+  reasonText,
   sendLimitReason,
 } from '@coldprep/shared';
 import { ProviderError, type ProviderName } from './errors';
 import { isValidAddress } from './mail/mime';
-import { MailSendError, type MailAttachment, type MailProvider } from './mail/types';
+import {
+  MailSendError,
+  type MailAttachment,
+  type MailProvider,
+  type MailThread,
+} from './mail/types';
 import type { TokenManager } from './tokens';
 
 export type MailRegistry = Partial<Record<ProviderName, MailProvider>>;
@@ -88,6 +103,16 @@ export class MailSendRunner {
         company: { select: { name: true } },
         drafts: { orderBy: { version: 'desc' }, take: 1 },
         attachments: { orderBy: { createdAt: 'asc' } },
+        followUpOf: { select: { id: true, status: true, providerThreadId: true } },
+        asFollowUp: {
+          select: {
+            id: true,
+            status: true,
+            sequenceNumber: true,
+            outreachId: true,
+            cancelReason: true,
+          },
+        },
       },
     });
     if (!outreach) return { outcome: 'SKIPPED', reason: 'The draft no longer exists.' };
@@ -107,6 +132,21 @@ export class MailSendRunner {
         outreach,
         'The recipient has no valid email address. Add one on the company page.',
       );
+    }
+    // Nothing goes to someone the student asked ColdPrep to stop contacting, by hand or as
+    // a follow-up (SRS 7).
+    if (await isStopped(this.prisma, userId, to)) {
+      return this.refuse(
+        outreach,
+        'You asked ColdPrep to stop contacting this person, so nothing is sent to them.',
+      );
+    }
+    // A follow-up is only sent while it is still wanted, into the conversation it follows.
+    let thread: MailThread | undefined;
+    if (outreach.followUpOf) {
+      const guard = await this.followUpGuard(userId, outreach);
+      if (guard.problem) return this.refuse(outreach, guard.problem);
+      thread = guard.thread;
     }
     const loaded = await loadDraftSource(this.prisma, userId, {
       opportunityId: outreach.opportunityId,
@@ -181,6 +221,8 @@ export class MailSendRunner {
     }
 
     // ---- the send --------------------------------------------------------------
+    // The id other mail programs thread on; a follow-up to this email refers to it.
+    const messageId = `${randomUUID()}@${account.accountEmail.split('@')[1] ?? 'coldprep.local'}`;
     try {
       const accessToken = await this.tokens
         .accessTokenFor(account.id, userId)
@@ -194,8 +236,19 @@ export class MailSendRunner {
         subject: draft.subject,
         bodyText: draft.body,
         ...(attachments.length > 0 ? { attachments } : {}),
+        messageId,
+        ...(thread ? { thread } : {}),
       });
-      await this.recordSent(userId, outreach, draft, account, to, result, attachments.length);
+      await this.recordSent(
+        userId,
+        outreach,
+        draft,
+        account,
+        to,
+        result,
+        attachments.length,
+        messageId,
+      );
       return {
         outcome: 'SENT',
         providerMessageId: result.providerMessageId,
@@ -221,6 +274,65 @@ export class MailSendRunner {
     }
   }
 
+  /**
+   * Whether a follow-up may still go, and the conversation it goes into. A follow-up that was
+   * cancelled, that has been answered, that has reached the cap, or that follows an email
+   * ColdPrep never sent is refused here, whatever the screen said when it was confirmed.
+   */
+  private async followUpGuard(
+    userId: string,
+    outreach: {
+      id: string;
+      contactId: string | null;
+      followUpOf: { id: string; status: string; providerThreadId: string | null } | null;
+      asFollowUp: { id: string; status: string; cancelReason: string | null } | null;
+    },
+  ): Promise<{ problem?: string; thread?: MailThread }> {
+    const parent = outreach.followUpOf;
+    if (!parent) return {};
+    const link = outreach.asFollowUp;
+    if (link && link.status !== 'SCHEDULED') {
+      return { problem: `This follow-up was cancelled. ${reasonText(link.cancelReason)}` };
+    }
+    const answered =
+      parent.status === 'REPLIED' ||
+      (await this.prisma.emailMessage.count({
+        where: {
+          userId,
+          direction: 'INBOUND',
+          OR: [
+            { outreachId: parent.id },
+            ...(parent.providerThreadId ? [{ providerThreadId: parent.providerThreadId }] : []),
+          ],
+        },
+      })) > 0;
+    if (answered) {
+      if (link) await cancelFollowUps(this.prisma, { id: link.id }, 'REPLIED');
+      return { problem: 'They have replied, so a follow-up is not needed.' };
+    }
+    if ((await followUpsSentTo(this.prisma, userId, outreach.contactId)) >= FOLLOW_UP_CAP) {
+      return { problem: reasonText('CAP') };
+    }
+    if (!parent.providerThreadId) {
+      return {
+        problem:
+          'The email this follows up was not sent from ColdPrep, so there is no conversation to follow up on.',
+      };
+    }
+    const last = await this.prisma.emailMessage.findFirst({
+      where: { userId, outreachId: parent.id, direction: 'OUTBOUND' },
+      orderBy: { sentAt: 'desc' },
+      select: { rfcMessageId: true, providerMessageId: true },
+    });
+    return {
+      thread: {
+        providerThreadId: parent.providerThreadId,
+        inReplyTo: last?.rfcMessageId ?? null,
+        replyToProviderMessageId: last?.providerMessageId ?? null,
+      },
+    };
+  }
+
   // ---- recording ----------------------------------------------------------------
 
   private async recordSent(
@@ -230,12 +342,16 @@ export class MailSendRunner {
       applicationId: string | null;
       opportunityId: string | null;
       companyId: string | null;
+      contactId: string | null;
+      followUpOfId: string | null;
+      asFollowUp: { id: string; sequenceNumber: number; outreachId: string } | null;
     },
     draft: { subject: string; body: string; version: number },
     account: ConnectedAccount,
     to: string,
     result: { providerMessageId: string; providerThreadId: string; sentAt: Date },
     attachmentCount: number,
+    rfcMessageId: string,
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await tx.outreach.update({
@@ -257,6 +373,7 @@ export class MailSendRunner {
           provider: account.provider,
           providerMessageId: result.providerMessageId,
           providerThreadId: result.providerThreadId,
+          rfcMessageId,
           subject: draft.subject,
           fromEmail: account.accountEmail,
           fromName: account.displayName,
@@ -287,7 +404,7 @@ export class MailSendRunner {
             type: 'OUTREACH_SENT',
             fromStage: advance ? application.stage : null,
             toStage: advance ? 'CONTACTED' : null,
-            summary: 'Cold email sent',
+            summary: outreach.followUpOfId ? 'Follow-up email sent' : 'Cold email sent',
             // Ids, never the text of the email (NFR-013).
             metadata: { outreachId: outreach.id, providerThreadId: result.providerThreadId },
             occurredAt: result.sentAt,
@@ -313,6 +430,23 @@ export class MailSendRunner {
         });
       }
 
+      // A follow-up that went is finished, and the next one (if the cap allows) is scheduled.
+      // The first email schedules the first. Both only make a record: nothing is sent unasked.
+      if (outreach.asFollowUp) {
+        await tx.followUp.update({
+          where: { id: outreach.asFollowUp.id },
+          data: { status: 'SENT', sentAt: result.sentAt },
+        });
+      }
+      await scheduleFollowUp(tx, {
+        userId,
+        rootOutreachId: outreach.asFollowUp?.outreachId ?? outreach.id,
+        contactId: outreach.contactId,
+        recipientEmail: to,
+        sentAt: result.sentAt,
+        afterSequence: outreach.asFollowUp?.sequenceNumber ?? 0,
+      });
+
       await tx.auditEvent.create({
         data: {
           userId,
@@ -327,6 +461,7 @@ export class MailSendRunner {
             providerMessageId: result.providerMessageId,
             // How many files went, never their names or contents.
             attachments: attachmentCount,
+            followUp: Boolean(outreach.asFollowUp),
           },
         },
       });

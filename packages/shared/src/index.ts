@@ -28,3 +28,5 @@ export * from './send-limits';
 export * from './attachments';
 export * from './replies';
 export * from './schemas/replies';
+export * from './follow-ups';
+export * from './schemas/follow-ups';

@@ -57,6 +57,10 @@ const AUTO_SUBJECT = /(automatic reply|auto-?reply|autoreply|out of (the )?offic
 const AUTO_BODY =
   /(i am|i'm|we are|we're) (currently )?(out of (the )?office|away from (my|the) (desk|email))|this is an automated (reply|response|message)|automatic reply/i;
 
+/** Asking not to be written to again (SRS 7). */
+const STOP_REQUEST =
+  /(please (do not|don't|stop)|do not|don't|stop) (contact|email|emailing|contacting|write|writing|message)( me)?( again)?|unsubscribe|remove me from (your|the) (list|mailing)/i;
+
 const REJECT =
   /(regret to inform|unfortunately,? (we|i|after)|we (will|are going to) not be (moving|proceeding|taking)|not (be )?moving forward|will not be (moving|proceeding)|decided (not )?to (move|proceed|go) forward with (other|another)|decided to (pursue|proceed with|go with) (other|another)|position (has been|was|is) (now )?filled|not (been )?(selected|shortlisted)|unable to (offer|proceed|move forward)|no longer (considering|accepting)|we(?:'re| are) not (hiring|taking))/i;
 
@@ -136,6 +140,19 @@ export function classifyReply(input: ReplyInput): ReplyReading {
       evidence: firstMatch(AUTO_SUBJECT, subject) ?? firstMatch(AUTO_BODY, fresh),
       stage: null,
       kind: 'AUTO_REPLY',
+    };
+  }
+
+  const stop = firstMatch(STOP_REQUEST, all);
+  if (stop) {
+    return {
+      classification: 'REJECTED',
+      confidence: 0.85,
+      ambiguous: false,
+      rationale: 'They asked not to be contacted again. You can stop contacting them from here.',
+      evidence: stop,
+      stage: 'REJECTED',
+      kind: 'REPLY',
     };
   }
 

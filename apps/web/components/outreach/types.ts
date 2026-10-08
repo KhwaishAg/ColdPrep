@@ -36,6 +36,27 @@ export interface OutreachDetail {
   panel: Personalization | null;
   issues: DraftIssue[];
   recipientHasEmail: boolean;
+  /** The student asked ColdPrep to stop contacting the recipient (SRS 7). */
+  stopped: boolean;
+  /** Set when this email is a follow-up: the one it follows. */
+  followUpOfId: string | null;
+  followUpOf: { id: string; subject: string | null } | null;
+  asFollowUp: {
+    id: string;
+    status: 'SCHEDULED' | 'SENT' | 'CANCELLED' | 'SKIPPED' | 'FAILED';
+    sequenceNumber: number;
+    scheduledAt: string;
+    cancelReason: string | null;
+  } | null;
+  /** The follow-ups after this email (FR-028). */
+  followUps: {
+    id: string;
+    sequenceNumber: number;
+    status: 'SCHEDULED' | 'SENT' | 'CANCELLED' | 'SKIPPED' | 'FAILED';
+    scheduledAt: string;
+    cancelReason: string | null;
+    followUpOutreachId: string | null;
+  }[];
   /** What goes with the email: the resume, or files the student added. */
   attachments: {
     id: string;

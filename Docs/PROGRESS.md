@@ -19,7 +19,7 @@ What is built, step by step. Updated at the end of every step in
 | 3 | 3.3 Outreach drafts and composer | **Done** | 2026-10-07 |
 | 4 | 4.1 Email connection and sending | **Done** (live Gmail/Outlook check pending the console setup) | 2026-10-07 |
 | 4 | 4.2 Inbox intelligence | **Done** (live Gmail reading pending the permission and a reconnect) | 2026-10-08 |
-| 4 | 4.3 Follow-ups | Not started | — |
+| 4 | 4.3 Follow-ups | **Done** (live sending and reading pending the console steps) | 2026-10-09 |
 | 5 | 5.1 Preparation hub | Not started | — |
 | 5 | 5.2 Placement Memory | Not started | — |
 | 5 | 5.3 Adaptive plans | Not started | — |
@@ -420,8 +420,6 @@ SRS Phase 1: *the student can track a complete manual placement pipeline.* Met.
 | The **Today** section on the dashboard (UI §12) | FR-041 | 2.3 |
 | **Preparation progress** and **Analytics** sections on the dashboard (UI §41 items 5 and 6) | UI §9 | 5.1, 2.4 |
 | **Placement Readiness** counts application activity only; preparation, upcoming assessments and history are named in the UI as not counted yet | UI §10 | 5.3 |
-| "Overdue follow-ups" is wired but always 0 until follow-ups exist | FR-043 | 4.3 |
-| "Companies replied today" (UI §13 example): the replies are now stored, the dashboard tile is not wired to them | FR-043 | 4.3 |
 | Tasks added by quick add are findable by search but have no screen yet | FR-051 | 2.3 |
 | Events added by quick add have no calendar screen, and are not mirrored to Google or Microsoft | FR-044 | 2.2 |
 | The funnel's "Shortlisted" step is the ACKNOWLEDGED stage; campus drives that skip it count as having passed it | UI §14 | revisit in 2.4 |
@@ -1141,7 +1139,6 @@ needs the console setup below and the student's own confirmation to send a real 
 | Verification and password-reset emails are still logged, not sent. They come from the system, not from a student's mailbox, so they need a sender of their own. Decided 8 October: revisit when the app is complete (D-072) | FR-001 | when the app is complete |
 | Reminders by email are not sent. Decided 8 October: reminders stay in the app only for now (D-072); the channel stays in the schema | FR-045 | on request |
 | An email the provider accepted but whose answer was lost cannot be detected without reading the Sent folder, which this step deliberately cannot do; the student is asked to check | FR-029 | 4.2 (read permission, if chosen) |
-| Follow-ups are a separate step | FR-028 | 4.3 |
 | Send limits are fixed numbers, not a setting | SRS 8.2 | on request |
 
 ### Notes
@@ -1192,7 +1189,6 @@ Open items from this:
 | A real send with attachments through Gmail's upload route has not been run | FR-027 | when tried live |
 | Outlook takes 3 MB of attachments; larger needs a chunked upload | FR-027 | on request |
 | Uploaded files are not malware-scanned (recorded as not scanned, as for resumes) | SRS 7 | when a scanner is available |
-| Attachments are not offered on follow-ups, which do not exist yet | FR-028 | 4.3 |
 
 ### Follow-up, 8 October: who it is to, and what to focus on
 
@@ -1328,8 +1324,6 @@ a fake mailbox that answers as the providers document.
 | Reading a real Gmail inbox has not been run; needs the `gmail.readonly` scope added in Google Cloud (Data Access), then Settings → Email Accounts → Allow reading replies | FR-031 | when tried live |
 | Outlook reading has not been run live (Microsoft is not configured) | FR-031 | when configured |
 | Mail from a company on an address at a different domain (a job-board portal, a recruiting agency) is not found unless it is in a thread ColdPrep started. A way to add a domain to watch was not built | FR-031 | on request |
-| The dashboard's "Companies replied today" tile is not wired to the stored replies | FR-043 | 4.3 |
-| The Follow-ups tab is empty, and a reply does not yet cancel a scheduled follow-up | FR-028, FR-040 | 4.3 |
 | A delivery failure is shown and closed, but does not mark the outreach as bounced | FR-036 | on request |
 | An offer is read as "other", with the rationale saying so; the spec's four classes have no offer. The student moves the stage themselves | FR-033 | by design |
 | Conversations older than 90 days are not looked at again; the inbox lists the newest 300 | FR-031 | by design |
@@ -1352,3 +1346,107 @@ Things the student hit while using ColdPrep for real, with what was wrong and wh
 | # | Found | Bug | Fix |
 | --- | --- | --- | --- |
 | B-1 | 9 October | Drafting an email, then moving to another part of the app, threw the draft away. The composer's subject and message, and everything typed into the "Draft an email" dialog (who it is to, the note, a new person's name and address), lived only in the page's memory. The browser's leave warning covers closing the tab, not moving between pages inside the app, so nothing warned and nothing was kept | Unsaved edits are kept in the browser, on the student's own device, and given back on return: the composer keeps the subject and message while they differ from the saved version, says "We kept your unsaved changes from…" and offers "Go back to the saved version"; the dialog keeps what was typed until a draft is made. Edits made on an older saved version are never put on a newer one, kept work expires after 14 days, and a browser with storage blocked works as it did before. Covered by six browser tests that edit, leave through an in-app link and come back |
+
+---
+
+## Step 4.3 — Follow-ups
+
+Completed 9 October 2026. This closes Phase 4.
+
+### Built
+
+**A follow-up is a reminder with a draft, never an email that sends itself (FR-028, FR-026)** —
+when an email is sent, ColdPrep schedules a follow-up five days on (the student can set 1 to 30
+days in Settings → Follow-ups, or switch them off). Scheduling only makes a record. When it falls
+due, the worker writes a short draft, tells the student ("A follow-up is ready to review"), and
+waits. The student reads it, edits it if they like, and sends it through the same two-step
+confirmation as any email, so every limit, check, attachment and audit entry applies to it too.
+
+**The follow-up is an email of its own** — it is an `Outreach` linked to the email it follows,
+so it opens in the composer, can carry attachments, counts against the daily and per-minute
+limits, and shows up in the send history. It is edited by hand: "Write again" and "Plain draft"
+are not offered, because writing it again as a first email would undo it. The draft is written
+from the same closed list of facts and passes the same checks (no date or figure, no name that is
+not the student's). If a word in the first email's subject trips the checks, the follow-up falls
+back to a plain subject rather than never appearing.
+
+**In the same conversation** — it goes out as a reply in the thread of the email it follows:
+Gmail with the thread id and `In-Reply-To` and `References` headers (every email ColdPrep sends now
+carries its own `Message-ID`, stored so a later one can refer to it), Outlook as a reply to that
+message, addressed to whoever the original went to. With files attached it goes up as one multipart
+upload that also names the thread.
+
+**What stops it being a runaway (SRS 8.1)** —
+- **A cap** of two follow-ups per contact, counted across everything written to them. A third is
+  never scheduled, and one already waiting is stopped if the cap has been reached.
+- **One waiting at a time** for a conversation.
+- **A reply cancels it.** When a person answers, the follow-ups waiting on that conversation, and
+  on any other email to the same company, are cancelled with the reason "They replied." An
+  automatic reply or a delivery failure is not an answer and leaves it alone.
+- **A finished application, or follow-ups switched off, cancels it.**
+- **It is checked three times**: when it is scheduled, when it falls due, and again at the last
+  moment before a confirmed one is sent. A reply that arrives after the student confirmed, but
+  before the worker sent, stops the send, with nothing sent and a sentence saying why.
+- Discarding a follow-up's draft cancels it, so the next sweep does not write it again.
+
+**Stop contacting (SRS 7)** — "Stop contacting" on an email's recipient, or on a reply in the
+inbox, adds the address to a list. After that nothing is sent to it, by hand or as a follow-up,
+and the follow-ups waiting for it are cancelled. It says what it does first. Settings → Follow-ups
+lists who is on it and can allow them again. Both ways are audited by domain, never the address.
+A reply that says "please do not contact me again", "unsubscribe" or "remove me from your list"
+is now recognised as such and points to the button.
+
+**Where it shows (FR-040, FR-043)** — the Placement Inbox's Follow-ups tab lists what is overdue
+first, then what is coming, then what recently closed and why; each row can be read ("Review and
+send", or "Write it now" if no draft exists yet), moved to another day, or cancelled. The email
+that was sent lists its follow-ups; a follow-up says which email it follows, and a cancelled one
+says why it cannot be sent. The dashboard's "N follow-ups are overdue" opens the tab, and now also
+says "N companies replied today" (UI §13).
+
+**API** — `GET /follow-ups`, `POST /follow-ups/:id/prepare`, `PATCH /follow-ups/:id`,
+`POST /follow-ups/:id/cancel`, `GET|PUT /follow-ups/settings`, `GET|POST /stop-contacts`,
+`DELETE /stop-contacts/:id`. The worker's `follow-ups` queue runs a ten-minute sweep.
+
+**Data** — one migration: the delay and on/off setting, a follow-up's link to its draft, the link
+from a follow-up email to the one it follows, the `Message-ID` of a sent message, and an audit
+action. Demo data: one overdue follow-up with its draft written by the real sweep, one coming up,
+one cancelled because they replied.
+
+### Exit condition (SRS §14 and Phase 4)
+
+| Criterion | Result |
+| --- | --- |
+| The §14 flow passes: create application → draft email → approve → send → sync reply → confirm status | Pass, in one test through the real API and the same runners the worker uses (`flow.spec`): the draft is queued and written, approval and sending are separate calls and nothing goes until the second, the send is recorded with provider ids, a follow-up is scheduled, a reply is read and suggested as an interview, the follow-up is cancelled, confirming moves the application and writes the timeline, and recording the result updates the dashboard counts |
+| Follow-ups are cancelled when a reply arrives, and capped per contact | Pass. A person's reply cancels the waiting follow-up, an automatic reply does not, a late reply stops one already confirmed, and a third follow-up is never scheduled (API integration, 28 tests) |
+| The stop-contact mechanism works | Pass. A stopped address cannot be sent to by hand, as a follow-up, or by a send that was already queued, and the screen says why; allowing it again undoes it |
+| Overdue follow-ups appear on the dashboard and in the Follow-ups tab | Pass (API and 17 browser tests across three screen sizes) |
+| SRS Phase 4: the student can send and track outreach with safe provider integration | Pass against fake mailboxes. Not yet run against a real Gmail inbox (see below) |
+
+Checks run on 9 October: lint, typecheck and format clean; unit and integration tests pass
+(shared 237, ai 19, integrations 74, ingestion 21, web 40, API 338, including 28 for follow-ups
+and one for the whole flow); the whole Playwright suite passes on desktop, tablet and mobile
+(633 passed, 3 skipped as before, including 51 for follow-ups).
+
+Not verified live: a real follow-up through Gmail or Outlook, and reading a real inbox. The
+Gmail upload route used when a follow-up carries files, and the way Gmail threads a message that
+carries its own `Message-ID`, are as Google documents them and have not been exercised.
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| A real follow-up has not been sent through Gmail or Outlook; whether Gmail keeps the `Message-ID` ColdPrep gives a message (it threads by thread id either way) is unconfirmed | FR-028 | when tried live |
+| A follow-up draft is plain: it is not written by a model | FR-028 | on request |
+| The cap is fixed at two, not a setting | SRS 8.1 | on request |
+| A follow-up is scheduled only for an email with a contact who has an address; an email to the team has none | FR-028 | by design |
+| "Stop contacting" is by address; there is no domain-wide block | SRS 7 | on request |
+| A follow-up is not offered on emails sent before this step | FR-028 | by design |
+| The inbox's own tab counts are for the newest 300 conversations | FR-031 | by design |
+
+### Notes
+
+- A test of the follow-up wording found that a first email's subject with a word the checks do not
+  know would have stopped its follow-up from ever being written. The sweep now falls back to a
+  plain subject, and the checks no longer count a leading "Re:" as the first word of a line.
+- The sweep used by the tests is limited to one student, after a test run picked up another
+  student's follow-ups in the shared test database.

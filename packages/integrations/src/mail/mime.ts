@@ -51,6 +51,12 @@ function attachmentPart(a: MailAttachment): string {
   ].join('\r\n');
 }
 
+/** A Message-ID without its brackets, or null when it is not a plain id (nothing odd goes in a header). */
+function cleanId(id: string | null | undefined): string | null {
+  const bare = id?.trim().replace(/^<|>$/g, '') ?? '';
+  return /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$/.test(bare) ? bare : null;
+}
+
 export function buildMime(input: ProviderMailInput): string {
   const body = wrap76(
     Buffer.from(input.bodyText.replace(/\r?\n/g, '\r\n'), 'utf8').toString('base64'),
@@ -61,6 +67,10 @@ export function buildMime(input: ProviderMailInput): string {
     `Subject: ${encodeHeader(input.subject)}`,
     'MIME-Version: 1.0',
   ];
+  const id = cleanId(input.messageId);
+  if (id) top.push(`Message-ID: <${id}>`);
+  const replyTo = cleanId(input.thread?.inReplyTo);
+  if (replyTo) top.push(`In-Reply-To: <${replyTo}>`, `References: <${replyTo}>`);
   const attachments = input.attachments ?? [];
   if (attachments.length === 0) {
     return [

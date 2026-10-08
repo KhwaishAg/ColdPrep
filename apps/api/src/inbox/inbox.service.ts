@@ -133,8 +133,8 @@ export class InboxService {
       all: threads.length,
       replies: threads.filter(isReply).length,
       interviews: threads.filter(isInterview).length,
-      // Follow-ups are scheduled in step 4.3; there is nothing to list yet.
-      followups: 0,
+      // Follow-ups waiting: the tab lists them from /follow-ups.
+      followups: await this.prisma.followUp.count({ where: { userId, status: 'SCHEDULED' } }),
     };
     const shown =
       query.tab === 'replies'

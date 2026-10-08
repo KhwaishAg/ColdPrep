@@ -1192,3 +1192,61 @@ tied to the saved version it was typed on, so it can never be laid over a differ
 cost is that it is on one browser: a draft started on a phone and not saved is not on the laptop.
 Saving still creates the version.
 
+---
+
+## D-083 — A follow-up is a reminder with a draft, not an automatic send
+
+**Step 4.3** · FR-028, FR-026, SRS 8.1, SRS 8.2.
+
+The spec asks for scheduled follow-ups, and also for human confirmation of every outbound email
+and protection from runaway automated follow-ups. A follow-up that sent itself would break the
+second and risk the third, so a scheduled follow-up only makes a record; when it is due ColdPrep
+writes the draft and tells the student, who reads and confirms it. The cost is one more click
+each time. The benefit is that no email ever goes to a recruiter that the student has not seen.
+
+---
+
+## D-084 — The follow-up is an email in its own right
+
+**Step 4.3** · FR-028.
+
+Rather than a second, simpler way to send, a follow-up is an `Outreach` linked to the one it
+follows. It then gets, without new code, the composer, the checks, attachments, the confirmation,
+the send limits, the audit entry and the history, and cannot be sent in a way the first email
+could not. It is edited by hand; "write again" would turn it into a first email.
+
+---
+
+## D-085 — The cap, and when a follow-up is stopped
+
+**Step 4.3** · SRS 8.1.
+
+Two follow-ups per contact, ever, counted across every email the student wrote them, so starting
+a new email to someone who has already had two does not reset it. It is stopped when a person
+replies (including a reply from anyone at the same company, since a reply from them answers all
+of it), when the application is finished, when follow-ups are switched off, or when the contact is
+on the stop list, and it is checked when scheduled, when due, and just before sending. An automatic
+reply or a delivery failure does not count as an answer. Two is a judgement: enough to nudge
+once and to say it will not be pressed, and few enough that a student cannot become the person
+a recruiter blocks.
+
+---
+
+## D-086 — Five days, a day to a month
+
+**Step 4.3** · FR-028.
+
+The spec asks for a user-configurable delay without a default. Five days is long enough for a
+reply to a cold email to have come if it is coming and short enough that the email is still
+remembered; the student can set one to thirty days, and off.
+
+---
+
+## D-087 — Stop contacting is by address and beats everything
+
+**Step 4.3** · SRS 7.
+
+A stopped address cannot be sent to by hand, as a follow-up, or by a send that was queued before
+it was stopped. It is by address, because that is what a person asking to be left alone is
+identified by, and it is reversible from Settings. It is audited by the address's domain only.
+

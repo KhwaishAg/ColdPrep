@@ -242,7 +242,7 @@ export class AnalyticsService {
         kind: 'followups',
         tone: 'warning',
         title: `${overdueFollowUps} follow-up${overdueFollowUps === 1 ? ' is' : 's are'} overdue`,
-        href: '/off-campus',
+        href: '/inbox?tab=followups',
       });
     }
 
@@ -287,6 +287,30 @@ export class AnalyticsService {
         tone: 'success',
         title: `${offers.length} offer${offers.length === 1 ? '' : 's'} to decide on`,
         href: '/applications',
+      });
+    }
+
+    // Companies that answered today (UI 13): one count for each company, not each message.
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const repliedToday = await this.prisma.emailMessage.findMany({
+      where: {
+        userId,
+        direction: 'INBOUND',
+        isDemo: false,
+        companyId: { not: null },
+        sentAt: { gte: startOfDay },
+      },
+      distinct: ['companyId'],
+      select: { companyId: true },
+    });
+    if (repliedToday.length > 0) {
+      items.push({
+        id: 'replies',
+        kind: 'progress',
+        tone: 'success',
+        title: `${repliedToday.length} compan${repliedToday.length === 1 ? 'y' : 'ies'} replied today`,
+        href: '/inbox',
       });
     }
 

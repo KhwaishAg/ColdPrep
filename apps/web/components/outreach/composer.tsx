@@ -47,6 +47,8 @@ import {
 } from './new-recipient';
 import { WriteAgainDialog } from './write-again-dialog';
 import { Attachments } from './attachments';
+import { FollowUpPanel } from '@/components/follow-ups/follow-up-panel';
+import { StopContact } from '@/components/follow-ups/stop-contact';
 import { forgetUnsavedEmail, loadUnsavedEmail, saveUnsavedEmail } from './unsaved';
 import type { OutreachDetail } from './types';
 
@@ -288,7 +290,10 @@ function Editor({
           Off-Campus
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <h1>Email to {d.contact?.name ?? `${d.company.name} team`}</h1>
+          <h1>
+            {d.followUpOf ? 'Follow-up to' : 'Email to'}{' '}
+            {d.contact?.name ?? `${d.company.name} team`}
+          </h1>
           <Badge appearance="outline">{STATUS_LABEL[d.status]}</Badge>
           {d.isDemo ? <Badge appearance="outline">Demo</Badge> : null}
         </div>
@@ -306,7 +311,7 @@ function Editor({
             iconName="Mail"
             meta={saved ? `Version ${saved.version}` : undefined}
             action={
-              editable ? (
+              editable && !d.followUpOf ? (
                 <div className="flex items-center gap-1">
                   <Button
                     size="sm"
@@ -479,6 +484,8 @@ function Editor({
 
           <Attachments detail={d} editable={editable} reload={reload} />
 
+          <FollowUpPanel detail={d} reload={reload} />
+
           <Checks fix={fix} check={check} />
 
           <SendStatus detail={d} dirty={dirty} fixCount={fix.length} reload={reload} />
@@ -616,6 +623,15 @@ function Editor({
                 >
                   {d.contact ? 'Send to someone else' : 'Add who it is to'}
                 </Button>
+              ) : null}
+
+              {d.contact?.email ? (
+                <StopContact
+                  contactId={d.contact.id}
+                  name={d.contact.name}
+                  stopped={d.stopped}
+                  onChanged={reload}
+                />
               ) : null}
 
               {!d.contact ? (

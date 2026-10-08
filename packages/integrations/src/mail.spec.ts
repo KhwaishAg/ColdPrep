@@ -340,3 +340,118 @@ describe('an email with files', () => {
     });
   });
 });
+
+describe('a follow-up goes into the conversation it follows', () => {
+  const followUp: ProviderMailInput = {
+    ...input,
+    subject: 'Re: ML Engineering Intern at XYZ AI',
+    messageId: 'new-id-1@example.com',
+    thread: {
+      providerThreadId: 'thread-9',
+      inReplyTo: '<orig-1@example.com>',
+      replyToProviderMessageId: 'gmail-msg-1',
+    },
+  };
+
+  it('carries its own Message-ID and refers to the one it follows', () => {
+    const mime = buildMime(followUp);
+    expect(mime).toContain('Message-ID: <new-id-1@example.com>');
+    expect(mime).toContain('In-Reply-To: <orig-1@example.com>');
+    expect(mime).toContain('References: <orig-1@example.com>');
+  });
+
+  it('puts nothing odd in a header through an id', () => {
+    const mime = buildMime({
+      ...followUp,
+      messageId: 'x@example.com>\r\nBcc: evil@example.com',
+      thread: {
+        providerThreadId: 't',
+        inReplyTo: 'a@b.c\r\nBcc: evil@example.com',
+        replyToProviderMessageId: null,
+      },
+    });
+    expect(mime).not.toMatch(/Bcc:/);
+    expect(mime).not.toMatch(/Message-ID:/);
+    expect(mime).not.toMatch(/In-Reply-To:/);
+  });
+
+  it('an ordinary email has neither', () => {
+    const mime = buildMime(input);
+    expect(mime).not.toMatch(/In-Reply-To|References/);
+  });
+
+  it('is sent to Gmail with the thread id beside the message', async () => {
+    const f = fakeFetch({ json: { id: 'm2', threadId: 'thread-9' } });
+    const result = await new GmailMail(f.http).send('tok', followUp);
+    const body = JSON.parse(f.calls[0]?.body ?? '{}') as { raw: string; threadId: string };
+    expect(body.threadId).toBe('thread-9');
+    expect(Buffer.from(body.raw, 'base64url').toString()).toContain(
+      'In-Reply-To: <orig-1@example.com>',
+    );
+    expect(result.providerThreadId).toBe('thread-9');
+  });
+
+  it('with files as well, goes up as one multipart upload that names the thread', async () => {
+    const f = fakeFetch({ json: { id: 'm2', threadId: 'thread-9' } });
+    await new GmailMail(f.http).send('tok', {
+      ...followUp,
+      attachments: [
+        { fileName: 'cv.pdf', mimeType: 'application/pdf', content: Buffer.from('%PDF-1.4 x') },
+      ],
+    });
+    expect(f.calls[0]?.url).toContain('uploadType=multipart');
+    expect(f.calls[0]?.headers['content-type']).toMatch(/^multipart\/related; boundary=/);
+    expect(f.calls[0]?.body).toContain('{"threadId":"thread-9"}');
+    expect(f.calls[0]?.body).toContain('Content-Type: message/rfc822');
+    expect(f.calls[0]?.body).toContain('filename="cv.pdf"');
+  });
+
+  it('is created as a reply in Outlook, addressed to who it was sent to, with its files, then sent', async () => {
+    const f = fakeFetch(
+      { json: { id: 'draft-2', conversationId: 'conv-1' } }, // createReply
+      { json: {} }, // PATCH
+      { json: {} }, // attachment
+      { status: 202 }, // send
+    );
+    const result = await new GraphMail(f.http).send('tok', {
+      ...followUp,
+      attachments: [
+        { fileName: 'cv.pdf', mimeType: 'application/pdf', content: Buffer.from('%PDF-1.4 x') },
+      ],
+    });
+    expect(f.calls.map((c) => c.url.replace('https://graph.microsoft.com/v1.0/me', ''))).toEqual([
+      '/messages/gmail-msg-1/createReply',
+      '/messages/draft-2',
+      '/messages/draft-2/attachments',
+      '/messages/draft-2/send',
+    ]);
+    const patched = JSON.parse(f.calls[1]?.body ?? '{}') as {
+      toRecipients: { emailAddress: { address: string } }[];
+      subject: string;
+    };
+    expect(patched.toRecipients[0]?.emailAddress.address).toBe('rahul@xyz.ai');
+    expect(patched.subject).toBe('Re: ML Engineering Intern at XYZ AI');
+    expect(result).toMatchObject({ providerMessageId: 'draft-2', providerThreadId: 'conv-1' });
+  });
+
+  it('a failure before the Outlook reply is sent is a clear no, and one in the send is not', async () => {
+    const early = fakeFetch({ status: 503, json: {} });
+    await expect(new GraphMail(early.http).send('tok', followUp)).rejects.toMatchObject({
+      outcome: 'NOT_SENT',
+    });
+    const late = fakeFetch(
+      { json: { id: 'draft-2', conversationId: 'conv-1' } },
+      { json: {} },
+      { status: 503, json: {} },
+    );
+    await expect(new GraphMail(late.http).send('tok', followUp)).rejects.toMatchObject({
+      outcome: 'UNKNOWN',
+    });
+  });
+
+  it('stays in the conversation in the fake mailbox', async () => {
+    const mail = new FakeMail('GOOGLE');
+    const result = await mail.send('tok', followUp);
+    expect(result.providerThreadId).toBe('thread-9');
+  });
+});

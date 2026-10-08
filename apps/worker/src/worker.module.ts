@@ -8,7 +8,7 @@ import { MailSyncProcessor, MailSyncScheduler } from './processors/mail-sync.pro
 import { MailSendProcessor } from './processors/mail-send.processor';
 import { ReminderScheduler, RemindersProcessor } from './processors/reminders.processor';
 import { WorkerIntegrations } from './integrations.service';
-import { FollowUpsProcessor } from './processors/follow-ups.processor';
+import { FollowUpScheduler, FollowUpsProcessor } from './processors/follow-ups.processor';
 import { AiProcessor } from './processors/ai.processor';
 import { CompanyIngestionProcessor } from './processors/company-ingestion.processor';
 import { AnalyticsProcessor, AnalyticsScheduler } from './processors/analytics.processor';
@@ -40,6 +40,7 @@ import { CalendarSyncProcessor } from './processors/calendar-sync.processor';
     MailSyncProcessor,
     MailSendProcessor,
     RemindersProcessor,
+    FollowUpScheduler,
     FollowUpsProcessor,
     AiProcessor,
     CompanyIngestionProcessor,

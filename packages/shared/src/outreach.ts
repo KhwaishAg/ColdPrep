@@ -627,7 +627,8 @@ export function checkDraft(
   const vocab = vocabularyOf(ctx);
   const seen = new Set<string>();
   for (const line of text.split('\n')) {
-    const words = line.match(WORD) ?? [];
+    // "Re:" in front of a subject is not a word of its own: the word after it still starts the line.
+    const words = line.replace(/^\s*(re|fwd?):\s*/i, '').match(WORD) ?? [];
     for (const [i, raw] of words.entries()) {
       if (i === 0) continue; // the first word of a line is capitalised by habit
       const w = raw.replace(/[.'-]+$/, '');

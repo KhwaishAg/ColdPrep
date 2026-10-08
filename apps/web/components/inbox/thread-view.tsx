@@ -19,6 +19,7 @@ import { DataState } from '@/components/shared/data-state';
 import { SkeletonRows } from '@/components/shared/skeleton';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { toast } from '@/components/shared/toaster';
+import { StopContact } from '@/components/follow-ups/stop-contact';
 import { NEEDS_DECISION, REPLY_STATUS, type SuggestionDetail, type ThreadDetail } from './types';
 
 const selectClass =
@@ -70,6 +71,7 @@ export function ThreadView({ id }: { id: string }): React.ReactElement {
               <div className="flex flex-col gap-4">
                 <ApplicationCard thread={t} />
                 <SuggestionPanel thread={t} reload={thread.reload} />
+                <SenderControl thread={t} />
               </div>
             </div>
           </>
@@ -105,6 +107,21 @@ function Conversation({ thread }: { thread: ThreadDetail }): React.ReactElement 
         );
       })}
     </Section>
+  );
+}
+
+/** Stop contacting whoever wrote the newest reply (SRS 7), whatever the suggestion says. */
+function SenderControl({ thread }: { thread: ThreadDetail }): React.ReactElement | null {
+  const latest = [...thread.messages].reverse().find((m) => m.direction === 'INBOUND');
+  const [stopped, setStopped] = React.useState(false);
+  if (!latest) return null;
+  return (
+    <StopContact
+      email={latest.fromEmail}
+      name={latest.fromName ?? latest.fromEmail}
+      stopped={stopped}
+      onChanged={() => setStopped(true)}
+    />
   );
 }
 

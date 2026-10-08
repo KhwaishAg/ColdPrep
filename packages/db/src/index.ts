@@ -38,3 +38,4 @@ export function createPrismaClient(options: {
 export * from './analytics';
 export * from './fit';
 export * from './outreach';
+export * from './follow-ups';

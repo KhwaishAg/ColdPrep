@@ -215,7 +215,7 @@ test.describe('the Placement Inbox', () => {
     await page.getByRole('tab', { name: /Interviews/ }).click();
     await expect.poll(() => asked.includes('interviews')).toBe(true);
     await page.getByRole('tab', { name: /Follow-ups/ }).click();
-    await expect(page.getByText('No follow-ups to show.')).toBeVisible();
+    await expect(page.getByText('No follow-ups waiting.')).toBeVisible();
     await expect(page.getByRole('tab', { name: /Follow-ups/ })).toHaveAttribute(
       'aria-selected',
       'true',

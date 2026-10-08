@@ -21,6 +21,15 @@ export interface MailAttachment {
   readonly content: Buffer;
 }
 
+/** Where in a conversation an email belongs: a follow-up goes in the thread it follows (FR-028). */
+export interface MailThread {
+  readonly providerThreadId: string;
+  /** The RFC 5322 Message-ID of the email being followed up, for In-Reply-To and References. */
+  readonly inReplyTo: string | null;
+  /** The provider's own id for that email, for a provider that replies by message. */
+  readonly replyToProviderMessageId: string | null;
+}
+
 export interface ProviderMailInput {
   readonly fromEmail: string;
   readonly fromName: string | null;
@@ -28,6 +37,9 @@ export interface ProviderMailInput {
   readonly subject: string;
   readonly bodyText: string;
   readonly attachments?: readonly MailAttachment[];
+  /** The Message-ID header to give this email, so a follow-up can refer to it. */
+  readonly messageId?: string;
+  readonly thread?: MailThread;
 }
 
 export interface ProviderMailResult {

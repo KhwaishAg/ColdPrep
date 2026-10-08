@@ -10,6 +10,7 @@ import { PrivacySection } from '@/components/settings/privacy-section';
 import { PendingSection } from '@/components/settings/pending-section';
 import { CalendarSection } from '@/components/settings/calendar-section';
 import { EmailSection } from '@/components/settings/email-section';
+import { FollowUpsSection } from '@/components/settings/follow-ups-section';
 import { NotificationsSection } from '@/components/settings/notifications-section';
 import { AiPreferencesSection } from '@/components/settings/ai-preferences-section';
 
@@ -37,6 +38,8 @@ export default function SettingsPage(): React.ReactElement {
         <SecuritySection />
 
         <EmailSection />
+
+        <FollowUpsSection />
 
         <CalendarSection />
 
