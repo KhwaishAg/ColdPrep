@@ -104,6 +104,7 @@ export const detail = (over: Record<string, unknown> = {}) => {
     panel: personalization(context, draft),
     issues: checkDraft(draft, context),
     recipientHasEmail: true,
+    guidance: null,
     sentAt: null,
     lastError: null,
     send: {

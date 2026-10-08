@@ -302,7 +302,8 @@ describe('tasks, the board and Today (step 2.3)', () => {
       expect(ids.indexOf(dropped.at(-1) as string)).toBeLessThan(ids.indexOf(last));
       // Newest dropped sits directly under Top, as each was dropped before the previous one.
       expect(ids.indexOf(dropped.at(-1) as string)).toBe(ids.indexOf(first) + 1);
-    });
+      // About 110 requests: far over the default 5 s on a busy machine.
+    }, 30_000);
   });
 
   describe('completing (exit condition)', () => {

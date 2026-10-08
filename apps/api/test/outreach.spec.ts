@@ -229,6 +229,21 @@ describe('outreach drafts (step 3.3)', () => {
       });
     });
 
+    it('takes a note on what the draft should focus on, and refuses an overlong one', async () => {
+      queued.length = 0;
+      await send('post', '/outreach/draft', a, {
+        opportunityId: oppId,
+        guidance: 'Keep it short. I am free from June.',
+      }).expect(202);
+      expect(queued[0]).toMatchObject({
+        data: { request: { guidance: 'Keep it short. I am free from June.' } },
+      });
+      await send('post', '/outreach/draft', a, {
+        opportunityId: oppId,
+        guidance: 'x'.repeat(601),
+      }).expect(400);
+    });
+
     it('needs to know who it is for', async () => {
       await send('post', '/outreach/draft', a, {}).expect(400);
     });
@@ -265,7 +280,7 @@ describe('outreach drafts (step 3.3)', () => {
         version: 1,
         subject: 'Backend Intern at Fit Co',
         isAiGenerated: true,
-        promptVersion: 'email-draft@1',
+        promptVersion: 'email-draft@2',
         editedByUserAt: null,
       });
       expect(body.draft.groundingRefs).toEqual(['student.name', 'contact.name', 'role.title']);
@@ -302,7 +317,7 @@ describe('outreach drafts (step 3.3)', () => {
       });
       expect(job).toMatchObject({
         status: 'SUCCEEDED',
-        promptVersion: 'email-draft@1',
+        promptVersion: 'email-draft@2',
         provider: 'scripted',
       });
       const shown = transport.calls[0] ?? '';
@@ -496,6 +511,73 @@ describe('outreach drafts (step 3.3)', () => {
       const out = await write({ opportunityId: oppId, contactId });
       expect(out.writtenBy).toBe('FACTS');
       expect(out.notes.join(' ')).toMatch(/did not answer/);
+    });
+
+    describe('the student’s note', () => {
+      const note = 'I want a summer internship and am free from 15 June.';
+
+      it('is shown to the model as the student’s own words, and what it states may be used', async () => {
+        transport.script(
+          draftOf(`${GOOD}\n\nI am free from 15 June.`, 'Backend Intern at Fit Co', [
+            'student.name',
+            'student.note',
+          ]),
+        );
+        const out = await write({ opportunityId: oppId, contactId, guidance: note });
+        expect(out.writtenBy).toBe('AI');
+        const shown = transport.calls[0] ?? '';
+        expect(shown).toContain('[student.note] ' + note);
+        const row = await prisma.outreach.findUniqueOrThrow({ where: { id: out.outreachId } });
+        expect(row.guidance).toBe(note);
+        // The composer is given the same facts, so what it re-checks agrees with what was written.
+        const body = (await get(`/outreach/${out.outreachId}`, a).expect(200)).body;
+        expect(body.guidance).toBe(note);
+        expect(body.issues.filter((i: { severity: string }) => i.severity === 'FIX')).toEqual([]);
+        const job = await prisma.aIJob.findFirstOrThrow({
+          where: { userId: aliceId, kind: 'EMAIL_DRAFT' },
+          orderBy: { createdAt: 'desc' },
+        });
+        expect(job.promptVersion).toBe('email-draft@2');
+      });
+
+      it('does not let a figure the note never stated through', async () => {
+        transport.script(
+          draftOf(`${GOOD}\n\nI am free from 20 June.`, 'Backend Intern at Fit Co', [
+            'student.name',
+          ]),
+          draftOf(GOOD),
+        );
+        const out = await write({ opportunityId: oppId, contactId, guidance: note });
+        expect(out.notes.join(' ')).toMatch(/corrected/);
+        expect(transport.calls).toHaveLength(2);
+      });
+
+      it('stays with a draft through new versions, until replaced or cleared', async () => {
+        const first = await write({ opportunityId: oppId, contactId, guidance: note }, false);
+        const stored = () =>
+          prisma.outreach
+            .findUniqueOrThrow({ where: { id: first.outreachId } })
+            .then((r) => r.guidance);
+        expect(await stored()).toBe(note);
+        await write({ outreachId: first.outreachId }, false);
+        expect(await stored()).toBe(note);
+        await write({ outreachId: first.outreachId, guidance: 'Mention Python.' }, false);
+        expect(await stored()).toBe('Mention Python.');
+        await write({ outreachId: first.outreachId, guidance: '' }, false);
+        expect(await stored()).toBeNull();
+      });
+
+      it('is also used by the last look before sending, so the two agree', async () => {
+        const out = await write({ opportunityId: oppId, contactId, guidance: note }, false);
+        const row = await prisma.outreach.findUniqueOrThrow({ where: { id: out.outreachId } });
+        const loaded = await loadDraftSource(prisma, aliceId, {
+          opportunityId: row.opportunityId,
+          companyId: row.companyId,
+          contactId: row.contactId,
+          guidance: row.guidance,
+        });
+        expect(loaded.ok && loaded.source.guidance).toBe(note);
+      });
     });
 
     it('can be addressed to the team when there is no contact yet', async () => {

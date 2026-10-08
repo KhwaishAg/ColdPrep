@@ -23,7 +23,13 @@ export type LoadedDraftSource =
 export async function loadDraftSource(
   prisma: PrismaClient,
   userId: string,
-  want: { opportunityId?: string | null; companyId?: string | null; contactId?: string | null },
+  want: {
+    opportunityId?: string | null;
+    companyId?: string | null;
+    contactId?: string | null;
+    /** The student's own note for the draft, which its checks then allow (see `DraftSource`). */
+    guidance?: string | null;
+  },
 ): Promise<LoadedDraftSource> {
   let opportunity: {
     id: string;
@@ -207,6 +213,7 @@ export async function loadDraftSource(
         : null,
       contact: contact ? { name: contact.name, role: contact.role, email: contact.email } : null,
       relevantKeys,
+      guidance: want.guidance ?? null,
     },
   };
 }
@@ -220,6 +227,11 @@ export interface SaveDraftArgs {
   modelVersion?: string | null;
   /** The facts the draft was allowed to use and said it used, for review after the fact (SRS 11). */
   groundingRefs?: string[];
+  /**
+   * The student's note for this draft. Left out, the one already on the outreach stays;
+   * an empty string clears it.
+   */
+  guidance?: string;
   /** Set when the student wrote it. */
   editedByUser?: boolean;
   isDemo?: boolean;
@@ -239,6 +251,7 @@ export async function createOutreachWithDraft(
       companyId: target.companyId,
       opportunityId: target.opportunityId,
       contactId: target.contactId,
+      guidance: draft.guidance?.trim() ? draft.guidance.trim() : null,
       isDemo: draft.isDemo ?? false,
       drafts: {
         create: {
@@ -285,7 +298,13 @@ export async function addDraftVersion(
         editedByUserAt: draft.editedByUser ? new Date() : null,
       },
     });
-    await tx.outreach.update({ where: { id: outreachId }, data: { subject: draft.subject } });
+    await tx.outreach.update({
+      where: { id: outreachId },
+      data: {
+        subject: draft.subject,
+        ...(draft.guidance !== undefined ? { guidance: draft.guidance.trim() || null } : {}),
+      },
+    });
     return row;
   });
 }

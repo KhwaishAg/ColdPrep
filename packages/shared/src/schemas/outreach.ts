@@ -32,6 +32,15 @@ export const draftRequestSchema = z
     outreachId: idSchema.optional(),
     /** Off writes the plain draft from the facts, with no model. */
     useAi: z.boolean().default(true),
+    /**
+     * What the student wants the email to focus on or sound like, in their own words.
+     * Left out keeps what was said before; empty clears it.
+     */
+    guidance: z
+      .string()
+      .transform((s) => s.trim())
+      .pipe(z.string().max(600, 'Keep the note under 600 characters.'))
+      .optional(),
   })
   .refine((v) => v.outreachId || v.opportunityId || v.companyId, {
     message: 'Say which company or role the email is for.',

@@ -103,6 +103,7 @@ export class OutreachService {
         contactId: true,
         sentAt: true,
         lastError: true,
+        guidance: true,
         updatedAt: true,
         company: { select: { id: true, name: true, logoUrl: true, domain: true } },
         contact: { select: { id: true, name: true, role: true, email: true } },
@@ -144,6 +145,7 @@ export class OutreachService {
       opportunityId: outreach.opportunityId,
       companyId: outreach.companyId,
       contactId: outreach.contactId,
+      guidance: outreach.guidance,
     });
 
     const contacts = await this.prisma.contact.findMany({

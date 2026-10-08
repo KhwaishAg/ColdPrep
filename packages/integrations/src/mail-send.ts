@@ -92,6 +92,7 @@ export class MailSendRunner {
       opportunityId: outreach.opportunityId,
       companyId: outreach.companyId,
       contactId: outreach.contactId,
+      guidance: outreach.guidance,
     });
     if (loaded.ok) {
       const problems = blocking(checkDraft(draft, buildDraftContext(loaded.source)));

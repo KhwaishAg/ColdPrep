@@ -1149,5 +1149,32 @@ needs the console setup below and the student's own confirmation to send a real 
 
 - Disconnecting a provider removes the whole connection, so it also removes the calendar when
   both were granted through it; the disconnect confirmation says so.
-- The tasks suite's "many drops into the board" test timed out once in a full parallel run and
-  passes alone and on a rerun; it is a timing limit under load and unrelated to this step.
+- The tasks suite's "many drops into the board" test makes about 110 requests with the default
+  5 s limit, and failed whenever the machine was busy. It now has a 30 s limit.
+
+### Follow-up, 8 October: who it is to, and what to focus on
+
+Found by the first real use of the composer. A draft to a company with no contact had no way to
+say who it was to: the only route was to leave the app, add a contact on the company page and
+come back. And "Write again" regenerated with no way to say what to change.
+
+- **Who it is to, typed in** — the Draft dialog has "Someone new...": a name, an email address
+  and optionally what they do there. In the composer, "Add who it is to" does the same and a
+  contact with no address can be given one in place. They are saved as a contact at the
+  company, so they can be written to again. Native browser validation is off on the form so
+  the messages are ColdPrep's own.
+- **A note on what to focus on (FR-024)** — optional, up to 600 characters, in the student's
+  own words, on the first draft and on every "Write again" (which shows the last note to keep,
+  change or clear). It is kept with the draft, so the composer's live checks and the check
+  just before sending agree with what was written. What the note states (a date, a figure, a
+  technology) is the student's own claim and may appear in the email; a claim about the
+  recipient or the company ("we met", "they are hiring") still cannot, because those checks do
+  not read it. Run against the real model on 8 October: a note asking for a summer 2027
+  internship and a 15-minute call was followed and accepted first time, and a note asking it to
+  say the company was hiring and that they had met was accepted with neither claim made.
+- **Prompt** — a second version of the email prompt (`email-draft@2`) tells the model how to
+  treat the note; version 1 stays in the registry so earlier AI records still resolve.
+- **Data** — one migration: `Outreach.guidance`.
+- **Tests** — API integration (the note reaches the model, is kept, replaced, cleared and used
+  by the pre-send check), shared (the note is a fact, allows what it states and nothing else),
+  and four browser tests.

@@ -73,6 +73,13 @@ export interface DraftSource {
   contact: { name: string; role: string | null; email: string | null } | null;
   /** Profile items the fit check found relevant, as `project:<id>`, `skill:<id>`, `experience:<id>`. */
   relevantKeys: readonly string[];
+  /**
+   * What the student asked the draft to focus on, in their own words. It is theirs, so
+   * anything it states (a date, a figure, a name) is a fact they stand behind and may appear
+   * in the draft. It cannot establish that anyone knows the recipient or that a company is
+   * hiring: those checks do not read it.
+   */
+  guidance?: string | null;
 }
 
 export type DraftFactGroup = 'STUDENT' | 'EXPERIENCE' | 'COMPANY' | 'ROLE' | 'CONTACT';
@@ -331,6 +338,17 @@ export function buildDraftContext(source: DraftSource): DraftContext {
         signal: false,
       });
     }
+  }
+
+  if (clean(source.guidance)) {
+    facts.push({
+      key: 'student.note',
+      group: 'STUDENT',
+      label: 'Your note',
+      text: clean(source.guidance),
+      markers: [],
+      signal: false,
+    });
   }
 
   const links = [

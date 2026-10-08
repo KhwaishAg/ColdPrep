@@ -374,6 +374,132 @@ test.describe('the outreach composer', () => {
     });
   });
 
+  test('asks who it is to, with their address, and what to focus on', async ({ page }) => {
+    const company = await call<{ id: string }>(page, 'post', '/companies', { name: 'Acme' });
+    let asked: Record<string, unknown> | null = null;
+    await page.route('**/outreach/draft', (route) => {
+      asked = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ status: 202, json: { jobId: 'draft-job', status: 'QUEUED' } });
+    });
+    await page.route('**/jobs/draft-job', (route) =>
+      route.fulfill({
+        json: {
+          jobId: 'draft-job',
+          status: 'SUCCEEDED',
+          progress: 100,
+          resultRef: { entityType: 'Outreach', entityId: 'draft-1' },
+        },
+      }),
+    );
+    await serve(page);
+
+    await page.goto(`/companies/${company.id}`);
+    await page.getByRole('button', { name: 'Draft an email' }).first().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Who is it to?').selectOption({ label: 'Someone new...' });
+
+    // It will not go on without a name and an address.
+    await dialog.getByRole('button', { name: 'Write the draft' }).click();
+    await expect(dialog).toContainText('Add their name, so the email can greet them.');
+    await dialog.getByLabel('Their name').fill('Priya Nair');
+    await dialog.getByLabel('Their email address').fill('not-an-address');
+    await dialog.getByRole('button', { name: 'Write the draft' }).click();
+    await expect(dialog).toContainText('Add their email address, like name@company.com.');
+
+    await dialog.getByLabel('Their email address').fill('priya@acme.example');
+    await dialog.getByLabel('What they do there (optional)').fill('Engineering Manager');
+    await dialog
+      .getByLabel('What should it focus on? (optional)')
+      .fill('I want a summer internship. Keep it short.');
+    await dialog.getByRole('button', { name: 'Write the draft' }).click();
+    await expect(page).toHaveURL(/\/off-campus\/outreach\/draft-1$/, { timeout: 15_000 });
+
+    // She is now a contact at the company, and the draft was asked for with her and the note.
+    const listed = await page.request.get(`${API}/contacts`);
+    const contacts = (await listed.json()) as { id: string; name: string; email: string }[];
+    const priya = contacts.find((c) => c.name === 'Priya Nair');
+    expect(priya?.email).toBe('priya@acme.example');
+    expect(asked).toMatchObject({
+      contactId: priya?.id,
+      useAi: true,
+      guidance: 'I want a summer internship. Keep it short.',
+    });
+  });
+
+  test('Write again asks what to change, and keeps the last note to edit', async ({ page }) => {
+    let asked: Record<string, unknown> | null = null;
+    await page.route('**/outreach/draft', (route) => {
+      asked = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ status: 202, json: { jobId: 'again-job', status: 'QUEUED' } });
+    });
+    await page.route('**/jobs/again-job', (route) =>
+      route.fulfill({
+        json: { jobId: 'again-job', status: 'SUCCEEDED', progress: 100, progressMessage: 'Done.' },
+      }),
+    );
+    await serve(page, detail({ guidance: 'Keep it short.' }));
+    await open(page);
+    await page.getByRole('button', { name: 'Write again' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Write a new version' });
+    const note = dialog.getByLabel('What should it focus on? (optional)');
+    await expect(note).toHaveValue('Keep it short.');
+    await note.fill('Ask for a 15-minute call, and say I am free from June.');
+    await dialog.getByRole('button', { name: 'Write it again' }).click();
+    await expect.poll(() => asked).not.toBeNull();
+    expect(asked).toEqual({
+      outreachId: 'draft-1',
+      useAi: true,
+      guidance: 'Ask for a 15-minute call, and say I am free from June.',
+    });
+  });
+
+  test('can be given a recipient and their address right here', async ({ page }) => {
+    const team = detail({ contact: null, recipientHasEmail: false });
+    await serve(page, team);
+    let contact: Record<string, unknown> | null = null;
+    let recipient: Record<string, unknown> | null = null;
+    await page.route('**/companies/*/contacts', (route) => {
+      contact = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ status: 201, json: { id: 'new-contact' } });
+    });
+    await page.route('**/outreach/draft-1/recipient', (route) => {
+      recipient = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ json: {} });
+    });
+    await open(page);
+    const panel = page.getByRole('region', { name: 'Recipient' });
+    await expect(panel).toContainText('has no email address to send to');
+    await panel.getByRole('button', { name: 'Add who it is to' }).click();
+    await panel.getByRole('button', { name: 'Add and use' }).click();
+    await expect(panel).toContainText('Add their name, so the email can greet them.');
+    await panel.getByLabel('Their name').fill('Priya Nair');
+    await panel.getByLabel('Their email address').fill('priya@xyz.ai');
+    await panel.getByRole('button', { name: 'Add and use' }).click();
+    await expect.poll(() => recipient).not.toBeNull();
+    expect(contact).toEqual({ name: 'Priya Nair', email: 'priya@xyz.ai' });
+    expect(recipient).toEqual({ contactId: 'new-contact' });
+  });
+
+  test('a contact with no address can be given one', async ({ page }) => {
+    const priya = { id: 't2', name: 'Priya Nair', role: null, email: null };
+    await serve(page, detail({ contact: priya, recipientHasEmail: false }));
+    let put: Record<string, unknown> | null = null;
+    await page.route('**/contacts/t2', (route) => {
+      put = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ json: {} });
+    });
+    await open(page);
+    const panel = page.getByRole('region', { name: 'Recipient' });
+    await expect(panel).toContainText('There is no email address for Priya Nair yet.');
+    await panel.getByLabel('Their email address').fill('nope');
+    await panel.getByRole('button', { name: 'Save address' }).click();
+    await expect(panel).toContainText('Add their email address, like name@company.com.');
+    await panel.getByLabel('Their email address').fill('priya@xyz.ai');
+    await panel.getByRole('button', { name: 'Save address' }).click();
+    await expect.poll(() => put).not.toBeNull();
+    expect(put).toEqual({ name: 'Priya Nair', email: 'priya@xyz.ai' });
+  });
+
   test('a contact’s own button starts a draft to them', async ({ page }) => {
     const company = await call<{ id: string }>(page, 'post', '/companies', { name: 'Acme' });
     await call(page, 'post', `/companies/${company.id}/contacts`, { name: 'Rahul Sharma' });

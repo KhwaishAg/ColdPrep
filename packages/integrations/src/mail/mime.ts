@@ -18,14 +18,12 @@ const oneLine = (s: string): string => s.replace(/[\r\n]+/g, ' ').trim();
 /** RFC 2047 for anything outside printable ASCII. */
 function encodeHeader(value: string): string {
   const v = oneLine(value);
-  // eslint-disable-next-line no-control-regex
   return /^[\x20-\x7e]*$/.test(v) ? v : `=?UTF-8?B?${Buffer.from(v, 'utf8').toString('base64')}?=`;
 }
 
 function formatAddress(email: string, name: string | null): string {
   const n = name ? oneLine(name) : '';
   if (!n) return email;
-  // eslint-disable-next-line no-control-regex
   const plain = /^[\x20-\x7e]*$/.test(n) ? `"${n.replace(/["\\]/g, '')}"` : encodeHeader(n);
   return `${plain} <${email}>`;
 }

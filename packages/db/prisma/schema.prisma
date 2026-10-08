@@ -924,6 +924,9 @@ model Outreach {
   sendIdempotencyKey String?        @unique
   /// FR-036 / FR-029: why the last attempt failed, if it did. Not a provider dump.
   lastError          String?
+  /// What the student asked the draft to focus on, in their own words. Their words are theirs:
+  /// facts stated in it may be used, and checks allow them.
+  guidance           String?
   isDemo             Boolean        @default(false)
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt

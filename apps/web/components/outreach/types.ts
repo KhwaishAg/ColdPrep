@@ -36,6 +36,8 @@ export interface OutreachDetail {
   panel: Personalization | null;
   issues: DraftIssue[];
   recipientHasEmail: boolean;
+  /** What the student asked this draft to focus on, in their own words. */
+  guidance: string | null;
   sentAt: string | null;
   lastError: string | null;
   /** Whether it could be sent now, and if not, why (FR-026). */

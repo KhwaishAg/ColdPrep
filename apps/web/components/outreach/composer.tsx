@@ -38,6 +38,14 @@ import { toast } from '@/components/shared/toaster';
 import { PreviewDialog } from './dialogs';
 import { SendDialog } from './send-dialog';
 import { SendStatus } from './send-status';
+import {
+  EMPTY_RECIPIENT,
+  NewRecipientFields,
+  addRecipient,
+  recipientProblem,
+  type NewRecipient,
+} from './new-recipient';
+import { WriteAgainDialog } from './write-again-dialog';
 import type { OutreachDetail } from './types';
 
 const STATUS_LABEL: Record<OutreachDetail['status'], string> = {
@@ -100,6 +108,12 @@ function Editor({
   const [preview, setPreview] = React.useState(false);
   const [sending, setSending] = React.useState(false);
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
+  const [askAgain, setAskAgain] = React.useState(false);
+  const [addingPerson, setAddingPerson] = React.useState(false);
+  const [person, setPerson] = React.useState<NewRecipient>(EMPTY_RECIPIENT);
+  const [contactEmail, setContactEmail] = React.useState('');
+  const [recipientError, setRecipientError] = React.useState<string | null>(null);
+  const [savingRecipient, setSavingRecipient] = React.useState(false);
 
   const saved = d.draft;
   const dirty = saved ? subject !== saved.subject || body !== saved.body : false;
@@ -138,11 +152,16 @@ function Editor({
     }
   }
 
-  async function rewrite(useAi: boolean): Promise<void> {
+  /** A new version. `note` is what the student said to focus on; left out, the last one stays. */
+  async function rewrite(useAi: boolean, note?: string): Promise<void> {
     setError(null);
     setWriting(useAi ? 'Gathering what you have to say...' : 'Writing from your profile...');
     try {
-      const job = await apiSend<JobResult>('POST', '/outreach/draft', { outreachId: d.id, useAi });
+      const job = await apiSend<JobResult>('POST', '/outreach/draft', {
+        outreachId: d.id,
+        useAi,
+        ...(note !== undefined ? { guidance: note } : {}),
+      });
       for (let i = 0; i < 120; i += 1) {
         await new Promise((r) => setTimeout(r, 1000));
         const status = await apiFetch<JobResult>(`/jobs/${job.jobId}`);
@@ -178,6 +197,55 @@ function Editor({
       reload();
     } catch (e) {
       setError(e instanceof ApiRequestError ? e.message : 'Could not change the recipient.');
+    }
+  }
+
+  /** Someone typed in here: saved as a contact at the company, then made who it is to. */
+  async function addPerson(): Promise<void> {
+    const problem = recipientProblem(person);
+    if (problem) {
+      setRecipientError(problem);
+      return;
+    }
+    setRecipientError(null);
+    setSavingRecipient(true);
+    try {
+      const contactId = await addRecipient(d.company.id, person);
+      await apiSend('PATCH', `/outreach/${d.id}/recipient`, { contactId });
+      setPerson(EMPTY_RECIPIENT);
+      setAddingPerson(false);
+      toast.success('Added. Use “Write again” to address the email to them.');
+      reload();
+    } catch (e) {
+      setRecipientError(e instanceof ApiRequestError ? e.message : 'That did not save. Try again.');
+    } finally {
+      setSavingRecipient(false);
+    }
+  }
+
+  /** The address of a contact who had none. */
+  async function saveContactEmail(): Promise<void> {
+    if (!d.contact) return;
+    const problem = recipientProblem({ name: d.contact.name, email: contactEmail, role: '' });
+    if (problem) {
+      setRecipientError(problem);
+      return;
+    }
+    setRecipientError(null);
+    setSavingRecipient(true);
+    try {
+      await apiSend('PUT', `/contacts/${d.contact.id}`, {
+        name: d.contact.name,
+        ...(d.contact.role ? { role: d.contact.role } : {}),
+        email: contactEmail.trim(),
+      });
+      setContactEmail('');
+      toast.success('Email address saved');
+      reload();
+    } catch (e) {
+      setRecipientError(e instanceof ApiRequestError ? e.message : 'That did not save. Try again.');
+    } finally {
+      setSavingRecipient(false);
     }
   }
 
@@ -227,7 +295,7 @@ function Editor({
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => void rewrite(true)}
+                    onClick={() => setAskAgain(true)}
                     disabled={dirty || writing !== null}
                     title={dirty ? 'Save your changes first' : 'Write a new version with AI'}
                   >
@@ -464,26 +532,96 @@ function Editor({
                 </div>
               ) : null}
 
+              {editable && addingPerson ? (
+                <div className="flex flex-col gap-3 rounded-control border border-border bg-surface-2 p-3">
+                  <NewRecipientFields
+                    idPrefix="mail-person"
+                    value={person}
+                    onChange={setPerson}
+                    disabled={savingRecipient}
+                  />
+                  {recipientError ? (
+                    <p role="alert" className="text-xs text-tone-danger">
+                      {recipientError}
+                    </p>
+                  ) : null}
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={savingRecipient}
+                      onClick={() => void addPerson()}
+                    >
+                      Add and use
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setAddingPerson(false);
+                        setRecipientError(null);
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              ) : editable ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setAddingPerson(true);
+                    setRecipientError(null);
+                  }}
+                >
+                  {d.contact ? 'Send to someone else' : 'Add who it is to'}
+                </Button>
+              ) : null}
+
               {!d.contact ? (
                 <p className="text-xs leading-relaxed text-text-secondary">
-                  This is addressed to the team. Add a contact on the{' '}
-                  <Link
-                    href={`/companies/${d.company.id}`}
-                    className="text-primary hover:underline"
-                  >
-                    company page
-                  </Link>{' '}
-                  to write to a person.
+                  This is addressed to the team, and has no email address to send to. Add the person
+                  you are writing to, or choose a contact above.
                 </p>
               ) : !d.recipientHasEmail ? (
-                <p className="flex items-start gap-1.5 text-xs leading-relaxed text-text-secondary">
-                  <TriangleAlert
-                    className="mt-0.5 size-3.5 shrink-0 text-tone-warning"
-                    aria-hidden
-                  />
-                  There is no email address for {d.contact.name} yet. Add one on the company page
-                  before sending.
-                </p>
+                <div className="flex flex-col gap-2">
+                  <p className="flex items-start gap-1.5 text-xs leading-relaxed text-text-secondary">
+                    <TriangleAlert
+                      className="mt-0.5 size-3.5 shrink-0 text-tone-warning"
+                      aria-hidden
+                    />
+                    There is no email address for {d.contact.name} yet. Add it to send this.
+                  </p>
+                  {editable ? (
+                    <>
+                      <label htmlFor="mail-contact-email" className="text-xs font-medium text-text">
+                        Their email address
+                      </label>
+                      <Input
+                        id="mail-contact-email"
+                        type="email"
+                        autoComplete="off"
+                        value={contactEmail}
+                        disabled={savingRecipient}
+                        onChange={(e) => setContactEmail(e.target.value)}
+                      />
+                      {recipientError && !addingPerson ? (
+                        <p role="alert" className="text-xs text-tone-danger">
+                          {recipientError}
+                        </p>
+                      ) : null}
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={savingRecipient}
+                        onClick={() => void saveContactEmail()}
+                      >
+                        Save address
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
               ) : null}
             </div>
           </Section>
@@ -510,6 +648,12 @@ function Editor({
         check={check}
       />
       <SendDialog open={sending} onOpenChange={setSending} outreachId={d.id} onFinished={reload} />
+      <WriteAgainDialog
+        open={askAgain}
+        onOpenChange={setAskAgain}
+        initialNote={d.guidance ?? ''}
+        onSubmit={(note) => void rewrite(true, note)}
+      />
     </>
   );
 }

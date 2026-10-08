@@ -182,3 +182,44 @@ describe('the plain draft', () => {
     expect(d.subject).toBe('Interested in Plain Co');
   });
 });
+
+describe('the student’s note', () => {
+  const note = 'I want a summer internship and am free from 15 June. Mention Kubernetes.';
+  const body = 'Hello team,\n\nI am free from 15 June and use Kubernetes.\n\nBest,\nAsha';
+  const withNote = buildDraftContext({ ...STRONG_PROFILE.source, guidance: note });
+  const sourceWithoutNote = buildDraftContext(STRONG_PROFILE.source);
+
+  it('is one more fact, in the student’s words', () => {
+    expect(withNote.facts.find((f) => f.key === 'student.note')?.text).toBe(note);
+    expect(sourceWithoutNote.facts.some((f) => f.key === 'student.note')).toBe(false);
+  });
+
+  it('is not offered when it is empty or only spaces', () => {
+    const blank = buildDraftContext({ ...STRONG_PROFILE.source, guidance: '   ' });
+    expect(blank.facts.some((f) => f.key === 'student.note')).toBe(false);
+  });
+
+  it('lets a figure and a name the student stated through the checks', () => {
+    const draft = { subject: 'Summer internship', body };
+    expect(blocking(checkDraft(draft, withNote)).map((i) => i.found)).toEqual([]);
+  });
+
+  it('does not let the same figure through when the student never stated it', () => {
+    const draft = { subject: 'Summer internship', body };
+    const found = blocking(checkDraft(draft, sourceWithoutNote)).map((i) => i.code);
+    expect(found).toContain('NUMBER');
+  });
+
+  it('does not make a claim about the company or the recipient true', () => {
+    const claim = buildDraftContext({
+      ...STRONG_PROFILE.source,
+      guidance: 'Say that you are hiring and that we met at the career fair.',
+    });
+    const draft = {
+      subject: 'Hello',
+      body: 'Hello team,\n\nI know you are hiring, and we met at the career fair.\n\nBest,\nAsha',
+    };
+    const codes = checkDraft(draft, claim).map((i) => i.code);
+    expect(codes).toEqual(expect.arrayContaining(['RELATIONSHIP']));
+  });
+});

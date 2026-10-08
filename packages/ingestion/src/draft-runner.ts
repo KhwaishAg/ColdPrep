@@ -5,7 +5,7 @@ import {
   loadDraftSource,
   type DraftTarget,
 } from '@coldprep/db';
-import { EMAIL_DRAFT_V1, draftWithModel, type LlmPort } from '@coldprep/ai';
+import { EMAIL_DRAFT_V2, draftWithModel, type LlmPort } from '@coldprep/ai';
 import {
   DRAFT_ENGINE_VERSION,
   blocking,
@@ -62,11 +62,11 @@ export class DraftRunner {
     const say = (p: number, m: string) => ctx.progress?.(p, m) ?? Promise.resolve();
 
     // A new version of an existing draft keeps its recipient and role.
-    let existing: { id: string; target: DraftTarget } | null = null;
+    let existing: { id: string; target: DraftTarget; guidance: string | null } | null = null;
     if (request.outreachId) {
       const row = await db.outreach.findFirst({
         where: { id: request.outreachId, userId: ctx.userId },
-        select: { id: true, companyId: true, opportunityId: true, contactId: true },
+        select: { id: true, companyId: true, opportunityId: true, contactId: true, guidance: true },
       });
       if (!row?.companyId) throw new DraftError('That draft is not here any more.');
       existing = {
@@ -76,14 +76,20 @@ export class DraftRunner {
           opportunityId: row.opportunityId,
           contactId: row.contactId,
         },
+        guidance: row.guidance,
       };
     }
+
+    // The student's note: a new one replaces the last, an empty one clears it, and with none
+    // given the draft keeps the note it already had.
+    const guidance = request.guidance !== undefined ? request.guidance : (existing?.guidance ?? '');
 
     await say(15, 'Gathering what you have to say...');
     const loaded = await loadDraftSource(db, ctx.userId, {
       opportunityId: existing?.target.opportunityId ?? request.opportunityId,
       companyId: existing?.target.companyId ?? request.companyId,
       contactId: existing ? existing.target.contactId : request.contactId,
+      guidance,
     });
     if (!loaded.ok) {
       throw new DraftError(
@@ -163,12 +169,13 @@ export class DraftRunner {
       subject,
       body,
       isAiGenerated: writtenBy === 'AI',
-      promptVersion: writtenBy === 'AI' ? `${EMAIL_DRAFT_V1.id}@${EMAIL_DRAFT_V1.version}` : null,
+      promptVersion: writtenBy === 'AI' ? `${EMAIL_DRAFT_V2.id}@${EMAIL_DRAFT_V2.version}` : null,
       modelVersion:
         writtenBy === 'AI'
           ? `${DRAFT_ENGINE_VERSION}+${this.deps.modelName ?? 'model'}`
           : DRAFT_ENGINE_VERSION,
       groundingRefs: usedFacts,
+      ...(request.guidance !== undefined || !existing ? { guidance } : {}),
     };
     let outreachId: string;
     if (existing) {

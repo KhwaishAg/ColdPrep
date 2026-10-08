@@ -5,7 +5,7 @@ import {
   type DraftIssue,
   type EmailDraftOutput,
 } from '@coldprep/shared';
-import { EMAIL_DRAFT_V1 } from './prompt-registry';
+import { EMAIL_DRAFT_V2 } from './prompt-registry';
 import type { GroundingFact, LlmPort } from './llm.port';
 
 /**
@@ -74,8 +74,8 @@ export async function draftWithModel(llm: LlmPort, ctx: DraftContext): Promise<D
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const { output } = await llm.complete({
       kind: 'EMAIL_DRAFT',
-      promptId: EMAIL_DRAFT_V1.id,
-      promptVersion: EMAIL_DRAFT_V1.version,
+      promptId: EMAIL_DRAFT_V2.id,
+      promptVersion: EMAIL_DRAFT_V2.version,
       variables:
         attempt === 1
           ? {}
@@ -86,7 +86,7 @@ export async function draftWithModel(llm: LlmPort, ctx: DraftContext): Promise<D
       untrustedContext: untrusted
         ? [{ label: 'what was read about the company and the role', text: untrusted }]
         : [],
-      outputSchema: EMAIL_DRAFT_V1.outputSchema,
+      outputSchema: EMAIL_DRAFT_V2.outputSchema,
     });
 
     issues = checkDraft(output, ctx, output.usedFacts);

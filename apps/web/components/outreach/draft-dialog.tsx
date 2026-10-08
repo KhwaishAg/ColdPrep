@@ -9,6 +9,17 @@ import { ApiRequestError, apiFetch, apiSend } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/shared/form-dialog';
 import { ProgressBar } from '@/components/shared/metric';
+import { GuidanceField } from './guidance-field';
+import {
+  EMPTY_RECIPIENT,
+  NewRecipientFields,
+  addRecipient,
+  recipientProblem,
+  type NewRecipient,
+} from './new-recipient';
+
+/** The select's value for someone who is not a contact yet. */
+const NEW_PERSON = '__new__';
 
 const selectClass =
   'h-11 w-full rounded-control border border-border bg-surface px-3 text-sm text-text focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-ring';
@@ -47,6 +58,8 @@ export function DraftDialog({
   const router = useRouter();
   const [contactId, setContactId] = React.useState(defaultContactId ?? '');
   const [useAi, setUseAi] = React.useState(true);
+  const [guidance, setGuidance] = React.useState('');
+  const [person, setPerson] = React.useState<NewRecipient>(EMPTY_RECIPIENT);
   const [phase, setPhase] = React.useState<'form' | 'running' | 'failed'>('form');
   const [message, setMessage] = React.useState('Gathering what you have to say...');
   const [percent, setPercent] = React.useState(0);
@@ -58,6 +71,8 @@ export function DraftDialog({
     setWasOpen(open);
     if (open && phase !== 'running') {
       setContactId(defaultContactId ?? '');
+      setGuidance('');
+      setPerson(EMPTY_RECIPIENT);
       setPhase('form');
       setError(null);
     }
@@ -65,14 +80,25 @@ export function DraftDialog({
 
   async function submit(event: React.FormEvent): Promise<void> {
     event.preventDefault();
+    if (contactId === NEW_PERSON) {
+      const problem = recipientProblem(person);
+      if (problem) {
+        setError(problem);
+        setPhase('failed');
+        return;
+      }
+    }
     setPhase('running');
     setPercent(3);
     setMessage('Gathering what you have to say...');
     try {
+      const recipientId =
+        contactId === NEW_PERSON ? await addRecipient(companyId, person) : contactId;
       const job = await apiSend<JobResult>('POST', '/outreach/draft', {
         ...(opportunityId ? { opportunityId } : { companyId }),
-        ...(contactId ? { contactId } : {}),
+        ...(recipientId ? { contactId: recipientId } : {}),
         useAi,
+        ...(useAi && guidance.trim() ? { guidance: guidance.trim() } : {}),
       });
       for (let i = 0; i < 120; i += 1) {
         await new Promise((r) => setTimeout(r, 1000));
@@ -127,7 +153,7 @@ export function DraftDialog({
           </div>
 
           {phase === 'form' || phase === 'failed' ? (
-            <form onSubmit={(e) => void submit(e)}>
+            <form noValidate onSubmit={(e) => void submit(e)}>
               <div className="flex flex-col gap-4 px-5 py-4">
                 {phase === 'failed' && error ? (
                   <p role="alert" className="flex items-start gap-1.5 text-xs text-tone-danger">
@@ -151,6 +177,7 @@ export function DraftDialog({
                     onChange={(e) => setContactId(e.target.value)}
                   >
                     <option value="">The {companyName} team</option>
+                    <option value={NEW_PERSON}>Someone new...</option>
                     {contacts.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -159,6 +186,9 @@ export function DraftDialog({
                     ))}
                   </select>
                 </FormField>
+                {contactId === NEW_PERSON ? (
+                  <NewRecipientFields idPrefix="draft-person" value={person} onChange={setPerson} />
+                ) : null}
                 <label className="flex items-start gap-2.5 text-[13px] text-text">
                   <input
                     type="checkbox"
@@ -175,6 +205,9 @@ export function DraftDialog({
                     </span>
                   </span>
                 </label>
+                {useAi ? (
+                  <GuidanceField id="draft-guidance" value={guidance} onChange={setGuidance} />
+                ) : null}
               </div>
               <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
                 <Button

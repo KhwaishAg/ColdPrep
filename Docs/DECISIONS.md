@@ -1060,3 +1060,30 @@ reminder channel is left unused (it stays in the schema). Verification and passw
 emails are logged, not sent, for now. They need a sender that is not a student's own mailbox,
 and the student will decide when the app is complete whether to add one.
 
+---
+
+## D-073 — The student's note is their own words, not a source of facts about others
+
+**8 October, after Step 4.1** · FR-024, SRS 11.
+
+A student may tell the writer what to focus on. The spec asked for a composer that is "not a
+chat window", so it is one optional box on the draft, not a conversation. Because the student
+wrote it, what it states about themselves (a date they are free, the kind of role they want, a
+figure) is treated as a fact they stand behind, and the checks allow it. It does not widen what
+can be claimed about anyone else: the checks for "knows or has met the recipient" and "the
+company is hiring" do not read the note, so a note asking for either is left out. The note is
+stored with the draft so the checks run on the screen, in the writer and just before sending all
+see the same facts. Prompt version 2 was added for it rather than changing version 1, so
+earlier AI records still point at the text that produced them.
+
+---
+
+## D-074 — Someone typed in becomes a contact
+
+**8 October, after Step 4.1** · FR-024.
+
+A person entered while writing an email is saved as a contact at the company, not held only
+inside the draft. A name and an address are required, because the reason to enter someone here
+is to send to them. Doing it this way means the same person appears in the company's contacts
+and can be written to again, and there is one place an address lives.
+
