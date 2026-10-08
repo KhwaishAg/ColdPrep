@@ -374,6 +374,124 @@ test.describe('the outreach composer', () => {
     });
   });
 
+  // ---- unsaved work survives leaving the page (bug fix, 9 October) ---------------------------
+
+  test('an email being edited is still there after going to another page and back', async ({
+    page,
+  }) => {
+    await serve(page);
+    await open(page);
+    const message = page.getByLabel('Message');
+    const saved = await message.inputValue();
+    await message.fill(`${saved}\n\nA line I was in the middle of writing`);
+    await page.getByLabel('Subject').fill('A subject I changed');
+
+    // In-app navigation, which the browser's own leave warning never covers.
+    await page.getByRole('link', { name: 'Off-Campus' }).first().click();
+    await expect(page).toHaveURL(/\/off-campus$/);
+
+    await open(page);
+    await expect(page.getByLabel('Message')).toHaveValue(
+      `${saved}\n\nA line I was in the middle of writing`,
+    );
+    await expect(page.getByLabel('Subject')).toHaveValue('A subject I changed');
+    await expect(page.getByText('We kept your unsaved changes from')).toBeVisible();
+    // It is still unsaved, so saving is still on offer.
+    await expect(page.getByRole('button', { name: 'Save draft' })).toBeEnabled();
+  });
+
+  test('can go back to the saved version, and then nothing is kept', async ({ page }) => {
+    await serve(page);
+    await open(page);
+    const message = page.getByLabel('Message');
+    const saved = await message.inputValue();
+    await message.fill('something else entirely');
+    await page.getByRole('link', { name: 'Off-Campus' }).first().click();
+    await open(page);
+    await page.getByRole('button', { name: 'Go back to the saved version' }).click();
+    await expect(page.getByLabel('Message')).toHaveValue(saved);
+    await expect(page.getByText('We kept your unsaved changes from')).toHaveCount(0);
+
+    await page.getByRole('link', { name: 'Off-Campus' }).first().click();
+    await open(page);
+    await expect(page.getByText('We kept your unsaved changes from')).toHaveCount(0);
+    await expect(page.getByLabel('Message')).toHaveValue(saved);
+  });
+
+  test('edits made on an older version are not put on a newer one', async ({ page }) => {
+    await serve(page);
+    await open(page);
+    const saved = await page.getByLabel('Message').inputValue();
+    await page.evaluate(() =>
+      window.localStorage.setItem(
+        'coldprep:unsaved:email:draft-1',
+        JSON.stringify({
+          at: Date.now(),
+          value: { subject: 'Old', body: 'Written on version 99', version: 99 },
+        }),
+      ),
+    );
+    await page.reload();
+    await expect(page.getByLabel('Message')).toHaveValue(saved);
+    await expect(page.getByText('We kept your unsaved changes from')).toHaveCount(0);
+  });
+
+  test('still works when the browser will not keep anything', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw new Error('storage is blocked');
+        },
+      });
+    });
+    await serve(page);
+    await open(page);
+    await page.getByLabel('Message').fill('typing with storage off');
+    await expect(page.getByLabel('Message')).toHaveValue('typing with storage off');
+    await expect(page.getByRole('button', { name: 'Save draft' })).toBeEnabled();
+  });
+
+  test('the Draft an email dialog keeps what was typed when it is closed or left', async ({
+    page,
+  }) => {
+    const company = await call<{ id: string }>(page, 'post', '/companies', { name: 'Acme' });
+    await page.goto(`/companies/${company.id}`);
+    await page.getByRole('button', { name: 'Draft an email' }).first().click();
+    let dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Who is it to?').selectOption({ label: 'Someone new...' });
+    await dialog.getByLabel('Their name').fill('Priya Nair');
+    await dialog.getByLabel('Their email address').fill('priya@acme.example');
+    await dialog.getByLabel('What should it focus on? (optional)').fill('Ask for a short call.');
+
+    // Closed by accident, then opened again.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await page.getByRole('button', { name: 'Draft an email' }).first().click();
+    dialog = page.getByRole('dialog');
+    await expect(dialog.getByLabel('Their name')).toHaveValue('Priya Nair');
+    await expect(dialog.getByLabel('Their email address')).toHaveValue('priya@acme.example');
+    await expect(dialog.getByLabel('What should it focus on? (optional)')).toHaveValue(
+      'Ask for a short call.',
+    );
+
+    // Left for another page, and back.
+    await page.keyboard.press('Escape');
+    await page.goto('/companies');
+    await page.goto(`/companies/${company.id}`);
+    await page.getByRole('button', { name: 'Draft an email' }).first().click();
+    await expect(page.getByRole('dialog').getByLabel('Their name')).toHaveValue('Priya Nair');
+  });
+
+  test('the dialog starts clean when nothing was typed', async ({ page }) => {
+    const company = await call<{ id: string }>(page, 'post', '/companies', { name: 'Acme' });
+    await page.goto(`/companies/${company.id}`);
+    await page.getByRole('button', { name: 'Draft an email' }).first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByLabel('Who is it to?')).toHaveValue('');
+    await expect(dialog.getByLabel('What should it focus on? (optional)')).toHaveValue('');
+    await expect(dialog.getByLabel(/Have AI write the first draft/)).toBeChecked();
+  });
+
   test('asks who it is to, with their address, and what to focus on', async ({ page }) => {
     const company = await call<{ id: string }>(page, 'post', '/companies', { name: 'Acme' });
     let asked: Record<string, unknown> | null = null;

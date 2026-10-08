@@ -1342,3 +1342,13 @@ a fake mailbox that answers as the providers document.
   invitation whatever the rest says, including one that was planted. That is why the model's
   opinion and the student's confirmation both stand between a reading and any change.
 - Before this step the application's Emails tab said "arrives in step 4.2". It now lists emails.
+
+---
+
+## Bugs found in use
+
+Things the student hit while using ColdPrep for real, with what was wrong and what was done.
+
+| # | Found | Bug | Fix |
+| --- | --- | --- | --- |
+| B-1 | 9 October | Drafting an email, then moving to another part of the app, threw the draft away. The composer's subject and message, and everything typed into the "Draft an email" dialog (who it is to, the note, a new person's name and address), lived only in the page's memory. The browser's leave warning covers closing the tab, not moving between pages inside the app, so nothing warned and nothing was kept | Unsaved edits are kept in the browser, on the student's own device, and given back on return: the composer keeps the subject and message while they differ from the saved version, says "We kept your unsaved changes from…" and offers "Go back to the saved version"; the dialog keeps what was typed until a draft is made. Edits made on an older saved version are never put on a newer one, kept work expires after 14 days, and a browser with storage blocked works as it did before. Covered by six browser tests that edit, leave through an in-app link and come back |

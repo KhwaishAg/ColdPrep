@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/shared/form-dialog';
 import { ProgressBar } from '@/components/shared/metric';
 import { GuidanceField } from './guidance-field';
+import { forgetForm, loadForm, saveForm } from './unsaved';
 import {
   EMPTY_RECIPIENT,
   NewRecipientFields,
@@ -23,6 +24,14 @@ const NEW_PERSON = '__new__';
 
 const selectClass =
   'h-11 w-full rounded-control border border-border bg-surface px-3 text-sm text-text focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-ring';
+
+/** What the dialog keeps between visits. */
+interface DialogMemory {
+  contactId: string;
+  useAi: boolean;
+  guidance: string;
+  person: NewRecipient;
+}
 
 export interface DraftContact {
   id: string;
@@ -65,18 +74,39 @@ export function DraftDialog({
   const [percent, setPercent] = React.useState(0);
   const [error, setError] = React.useState<string | null>(null);
 
-  // Start fresh each time it opens, unless a draft is being written.
+  // What was typed last time is still here when it opens again, unless a draft is being
+  // written. Leaving the page, or closing the dialog by accident, no longer costs it.
+  const memoryKey = `draft-dialog:${companyId}:${opportunityId ?? ''}`;
   const [wasOpen, setWasOpen] = React.useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open && phase !== 'running') {
-      setContactId(defaultContactId ?? '');
-      setGuidance('');
-      setPerson(EMPTY_RECIPIENT);
+      const kept = loadForm<DialogMemory>(memoryKey);
+      const stillThere =
+        kept?.contactId === '' ||
+        kept?.contactId === NEW_PERSON ||
+        contacts.some((c) => c.id === kept?.contactId);
+      setContactId(defaultContactId ?? (stillThere ? (kept?.contactId ?? '') : ''));
+      setUseAi(kept?.useAi ?? true);
+      setGuidance(kept?.guidance ?? '');
+      setPerson(kept?.person ?? EMPTY_RECIPIENT);
       setPhase('form');
       setError(null);
     }
   }
+
+  React.useEffect(() => {
+    if (!open || phase === 'running') return;
+    const pristine =
+      contactId === (defaultContactId ?? '') &&
+      useAi &&
+      guidance === '' &&
+      person.name === '' &&
+      person.email === '' &&
+      person.role === '';
+    if (pristine) forgetForm(memoryKey);
+    else saveForm<DialogMemory>(memoryKey, { contactId, useAi, guidance, person });
+  }, [open, phase, memoryKey, contactId, defaultContactId, useAi, guidance, person]);
 
   async function submit(event: React.FormEvent): Promise<void> {
     event.preventDefault();
@@ -106,6 +136,7 @@ export function DraftDialog({
         if (status.status === 'FAILED')
           throw new Error(status.failureReason ?? 'That did not finish.');
         if (status.status === 'SUCCEEDED' && status.resultRef) {
+          forgetForm(memoryKey);
           onOpenChange(false);
           router.push(`/off-campus/outreach/${status.resultRef.entityId}`);
           return;

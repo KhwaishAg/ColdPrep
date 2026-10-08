@@ -1178,3 +1178,17 @@ student who withdraws access does not expect ColdPrep to keep what that access b
 reply event on the application's timeline is their record of what happened, and ColdPrep's own
 sent emails are theirs. Both deletions are audited.
 
+---
+
+## D-082 — Unsaved work is kept in the browser, not saved as versions
+
+**9 October, bug B-1** · FR-025.
+
+The fix for losing a draft when the student moves around the app keeps what they typed on their
+own device and gives it back, rather than saving it to the server as they type. A server save
+would make a new version on every pause and bury the ones the student chose to keep (D-062: each
+save is a version). Keeping it locally costs nothing in versions, sends nothing anywhere, and is
+tied to the saved version it was typed on, so it can never be laid over a different one. The
+cost is that it is on one browser: a draft started on a phone and not saved is not on the laptop.
+Saving still creates the version.
+

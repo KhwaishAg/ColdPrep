@@ -47,6 +47,7 @@ import {
 } from './new-recipient';
 import { WriteAgainDialog } from './write-again-dialog';
 import { Attachments } from './attachments';
+import { forgetUnsavedEmail, loadUnsavedEmail, saveUnsavedEmail } from './unsaved';
 import type { OutreachDetail } from './types';
 
 const STATUS_LABEL: Record<OutreachDetail['status'], string> = {
@@ -101,8 +102,11 @@ function Editor({
   reload: () => void;
 }): React.ReactElement {
   const router = useRouter();
-  const [subject, setSubject] = React.useState(d.draft?.subject ?? '');
-  const [body, setBody] = React.useState(d.draft?.body ?? '');
+  // Edits not yet saved survive leaving this page and coming back (see ./unsaved).
+  const [restored] = React.useState(() => restoreUnsaved(d));
+  const [restoredAt, setRestoredAt] = React.useState<number | null>(restored?.at ?? null);
+  const [subject, setSubject] = React.useState(restored?.subject ?? d.draft?.subject ?? '');
+  const [body, setBody] = React.useState(restored?.body ?? d.draft?.body ?? '');
   const [saving, setSaving] = React.useState(false);
   const [writing, setWriting] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -121,6 +125,16 @@ function Editor({
   // A draft, or one that failed to send: both are still the student's to change.
   // One that is going, or has gone, is not.
   const editable = d.status === 'DRAFT' || d.status === 'DELIVERY_FAILED';
+
+  // Keep what is typed while it is unsaved, and let go of it once it is saved, sent or gone.
+  React.useEffect(() => {
+    if (!saved || !editable) {
+      forgetUnsavedEmail(d.id);
+      return;
+    }
+    if (dirty) saveUnsavedEmail(d.id, { subject, body, version: saved.version });
+    else forgetUnsavedEmail(d.id);
+  }, [d.id, saved, editable, dirty, subject, body]);
 
   // Warn before leaving with edits that are not saved.
   React.useEffect(() => {
@@ -253,6 +267,7 @@ function Editor({
   async function discard(): Promise<void> {
     try {
       await apiSend('DELETE', `/outreach/${d.id}`);
+      forgetUnsavedEmail(d.id);
       toast.success('Draft discarded');
       router.push('/off-campus');
     } catch (e) {
@@ -330,6 +345,27 @@ function Editor({
                   <span>Written from your profile, with no AI.</span>
                 )}
               </p>
+
+              {restoredAt && dirty ? (
+                <p
+                  role="status"
+                  className="flex flex-wrap items-center gap-x-2 text-xs text-text-secondary"
+                >
+                  We kept your unsaved changes from {formatDateTime(new Date(restoredAt))}. Save to
+                  keep them.
+                  <button
+                    type="button"
+                    className="text-primary hover:underline"
+                    onClick={() => {
+                      setSubject(saved?.subject ?? '');
+                      setBody(saved?.body ?? '');
+                      setRestoredAt(null);
+                    }}
+                  >
+                    Go back to the saved version
+                  </button>
+                </p>
+              ) : null}
 
               {writing ? (
                 <div
@@ -659,6 +695,23 @@ function Editor({
       />
     </>
   );
+}
+
+/**
+ * Edits kept from an earlier visit, if they were made on the version that is saved now and
+ * differ from it. Anything else is stale and is let go.
+ */
+function restoreUnsaved(d: OutreachDetail): { subject: string; body: string; at: number } | null {
+  const saved = d.draft;
+  if (!saved || (d.status !== 'DRAFT' && d.status !== 'DELIVERY_FAILED')) return null;
+  const kept = loadUnsavedEmail(d.id);
+  if (!kept) return null;
+  const { subject, body, version } = kept.value;
+  if (version !== saved.version || (subject === saved.subject && body === saved.body)) {
+    forgetUnsavedEmail(d.id);
+    return null;
+  }
+  return { subject, body, at: kept.at };
 }
 
 function Checks({ fix, check }: { fix: DraftIssue[]; check: DraftIssue[] }): React.ReactElement {
