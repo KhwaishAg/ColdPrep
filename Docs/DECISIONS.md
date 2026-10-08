@@ -1049,3 +1049,14 @@ tokens and revokes the grant where the provider allows. The disconnect confirmat
 the calendar goes with it. Splitting it would mean holding two grants per provider and asking for
 consent twice, which is more to understand and no more private.
 
+---
+
+## D-072 — Reminders stay in the app; system emails wait
+
+**8 October, after Step 4.1** · FR-045, FR-001.
+
+The student chose that reminders appear in the app only and are not emailed, so the email
+reminder channel is left unused (it stays in the schema). Verification and password-reset
+emails are logged, not sent, for now. They need a sender that is not a student's own mailbox,
+and the student will decide when the app is complete whether to add one.
+

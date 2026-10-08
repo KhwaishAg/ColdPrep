@@ -1138,8 +1138,8 @@ needs the console setup below and the student's own confirmation to send a real 
 | --- | --- | --- |
 | Live Gmail and Outlook sends have not been run; needs the Gmail API enabled and the `gmail.send` scope added in Google Cloud (Testing mode, own address as test user), and `Mail.Send` added to the Microsoft app registration | FR-030 | when the console steps are done |
 | In Testing mode Google expires the refresh token after 7 days; the connection then shows an error and needs reconnecting | FR-030 | by design until the app is verified |
-| Verification and password-reset emails are still logged, not sent. They come from the system, not from a student's mailbox, so they need a sender of their own (an SMTP account), which is a decision and may cost money | FR-001 | decision needed |
-| Reminders by email are not sent: the channel exists, but sending a student a reminder through their own mailbox needs a decision on whether that is wanted | FR-045 | decision needed |
+| Verification and password-reset emails are still logged, not sent. They come from the system, not from a student's mailbox, so they need a sender of their own. Decided 8 October: revisit when the app is complete (D-072) | FR-001 | when the app is complete |
+| Reminders by email are not sent. Decided 8 October: reminders stay in the app only for now (D-072); the channel stays in the schema | FR-045 | on request |
 | An email the provider accepted but whose answer was lost cannot be detected without reading the Sent folder, which this step deliberately cannot do; the student is asked to check | FR-029 | 4.2 (read permission, if chosen) |
 | Reading replies needs a separate read permission, asked for only then | FR-031 | 4.2 |
 | Follow-ups are a separate step | FR-028 | 4.3 |
