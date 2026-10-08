@@ -8,6 +8,9 @@ import {
 } from './types';
 
 const SEND_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
+/** Gmail's documented route for a message with files: the raw message is the body (up to 35 MB). */
+const UPLOAD_URL =
+  'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media';
 
 /**
  * Gmail, through the REST API with the `gmail.send` scope only: it can send, and it
@@ -22,19 +25,27 @@ export class GmailMail implements MailProvider {
     if (input.to.length === 0 || !input.to.every(isValidAddress)) {
       throw new MailSendError('GOOGLE', 'CLIENT', 'NOT_SENT', 400);
     }
-    const raw = base64Url(buildMime(input));
+    const withFiles = (input.attachments?.length ?? 0) > 0;
+    const mime = buildMime(input);
 
     let response: Response;
     try {
       response = await providerRequest(
         'GOOGLE',
-        SEND_URL,
-        {
-          method: 'POST',
-          headers: { ...bearer(accessToken), 'Content-Type': 'application/json' },
-          body: JSON.stringify({ raw }),
-        },
-        this.http,
+        withFiles ? UPLOAD_URL : SEND_URL,
+        withFiles
+          ? {
+              method: 'POST',
+              headers: { ...bearer(accessToken), 'Content-Type': 'message/rfc822' },
+              body: mime,
+            }
+          : {
+              method: 'POST',
+              headers: { ...bearer(accessToken), 'Content-Type': 'application/json' },
+              body: JSON.stringify({ raw: base64Url(mime) }),
+            },
+        // Files take longer to go up than a few lines of text.
+        withFiles ? { ...this.http, timeoutMs: this.http.timeoutMs ?? 60_000 } : this.http,
       );
       await ensureOk('GOOGLE', response);
     } catch (error) {

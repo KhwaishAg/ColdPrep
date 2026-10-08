@@ -1,9 +1,15 @@
 import { createHash } from 'node:crypto';
 import { loadDraftSource, type ConnectedAccount, type PrismaClient } from '@coldprep/db';
-import { blocking, buildDraftContext, checkDraft, sendLimitReason } from '@coldprep/shared';
+import {
+  attachmentSendProblem,
+  blocking,
+  buildDraftContext,
+  checkDraft,
+  sendLimitReason,
+} from '@coldprep/shared';
 import { ProviderError, type ProviderName } from './errors';
 import { isValidAddress } from './mail/mime';
-import { MailSendError, type MailProvider } from './mail/types';
+import { MailSendError, type MailAttachment, type MailProvider } from './mail/types';
 import type { TokenManager } from './tokens';
 
 export type MailRegistry = Partial<Record<ProviderName, MailProvider>>;
@@ -25,8 +31,20 @@ export type MailOutcome =
 export const sendKey = (outreachId: string, version: number, bodyHash: string): string =>
   createHash('sha256').update(`${outreachId}:${version}:${bodyHash}`).digest('hex');
 
-export const hashDraft = (to: string, subject: string, body: string): string =>
-  createHash('sha256').update(`${to}\n${subject}\n${body}`).digest('hex');
+/**
+ * What a confirmation is tied to. `attachments` is the signature of the files attached
+ * (see `attachmentSignature`), so adding or swapping a file after confirming needs a new
+ * confirmation. With no files the hash is what it always was.
+ */
+export const hashDraft = (to: string, subject: string, body: string, attachments = ''): string =>
+  createHash('sha256')
+    .update(`${to}\n${subject}\n${body}${attachments ? `\n${attachments}` : ''}`)
+    .digest('hex');
+
+/** Where the bytes of an attachment are read from, at the moment of sending. */
+export interface AttachmentReader {
+  read(key: string): Promise<Buffer>;
+}
 
 /**
  * Sends one approved email through the connected account (FR-027, FR-029, SRS 7).
@@ -52,6 +70,7 @@ export class MailSendRunner {
     private readonly tokens: TokenManager,
     private readonly mail: MailRegistry,
     private readonly now: () => Date = () => new Date(),
+    private readonly files: AttachmentReader | null = null,
   ) {}
 
   async send(args: {
@@ -68,6 +87,7 @@ export class MailSendRunner {
         contact: { select: { email: true, name: true } },
         company: { select: { name: true } },
         drafts: { orderBy: { version: 'desc' }, take: 1 },
+        attachments: { orderBy: { createdAt: 'asc' } },
       },
     });
     if (!outreach) return { outcome: 'SKIPPED', reason: 'The draft no longer exists.' };
@@ -134,6 +154,32 @@ export class MailSendRunner {
       );
     }
 
+    // ---- the files --------------------------------------------------------------
+    // Read now, not earlier, so what goes is what is stored at this moment. Anything that
+    // cannot be read or does not match what was confirmed stops the send before it starts.
+    const sizeProblem = attachmentSendProblem(outreach.attachments, account.provider);
+    if (sizeProblem) return this.refuse(outreach, sizeProblem);
+    const attachments: MailAttachment[] = [];
+    for (const file of outreach.attachments) {
+      let content: Buffer;
+      try {
+        if (!this.files) throw new Error('no reader');
+        content = await this.files.read(file.storageKey);
+      } catch {
+        return this.refuse(
+          outreach,
+          `ColdPrep could not read the attachment ${file.fileName}. Remove it and add it again, then try sending.`,
+        );
+      }
+      if (content.length !== file.sizeBytes) {
+        return this.refuse(
+          outreach,
+          `The attachment ${file.fileName} has changed since you added it. Remove it and add it again.`,
+        );
+      }
+      attachments.push({ fileName: file.fileName, mimeType: file.mimeType, content });
+    }
+
     // ---- the send --------------------------------------------------------------
     try {
       const accessToken = await this.tokens
@@ -147,8 +193,9 @@ export class MailSendRunner {
         to: [to],
         subject: draft.subject,
         bodyText: draft.body,
+        ...(attachments.length > 0 ? { attachments } : {}),
       });
-      await this.recordSent(userId, outreach, draft, account, to, result);
+      await this.recordSent(userId, outreach, draft, account, to, result, attachments.length);
       return {
         outcome: 'SENT',
         providerMessageId: result.providerMessageId,
@@ -188,6 +235,7 @@ export class MailSendRunner {
     account: ConnectedAccount,
     to: string,
     result: { providerMessageId: string; providerThreadId: string; sentAt: Date },
+    attachmentCount: number,
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await tx.outreach.update({
@@ -277,6 +325,8 @@ export class MailSendRunner {
             version: draft.version,
             toDomain: to.split('@')[1] ?? null,
             providerMessageId: result.providerMessageId,
+            // How many files went, never their names or contents.
+            attachments: attachmentCount,
           },
         },
       });

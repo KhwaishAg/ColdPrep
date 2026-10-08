@@ -60,6 +60,12 @@ export const setRecipientSchema = z.object({
 });
 export type SetRecipientInput = z.infer<typeof setRecipientSchema>;
 
+/** Attaches the student's resume to an email. Left out, their main resume. */
+export const attachResumeSchema = z.object({
+  resumeId: idSchema.optional(),
+});
+export type AttachResumeInput = z.infer<typeof attachResumeSchema>;
+
 /** The confirmation the student gave, from the step before. Nothing is sent without it. */
 export const sendRequestSchema = z.object({
   token: z.string().min(20).max(2000),

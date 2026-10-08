@@ -46,6 +46,7 @@ import {
   type NewRecipient,
 } from './new-recipient';
 import { WriteAgainDialog } from './write-again-dialog';
+import { Attachments } from './attachments';
 import type { OutreachDetail } from './types';
 
 const STATUS_LABEL: Record<OutreachDetail['status'], string> = {
@@ -439,6 +440,8 @@ function Editor({
               </div>
             </div>
           </Section>
+
+          <Attachments detail={d} editable={editable} reload={reload} />
 
           <Checks fix={fix} check={check} />
 

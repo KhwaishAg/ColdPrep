@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   CalendarSyncRunner,
   MailSendRunner,
+  S3AttachmentReader,
   TokenCipher,
   TokenManager,
   createCalendarRegistry,
@@ -60,6 +61,22 @@ export class WorkerIntegrations {
     );
   }
 
+  /** Reads attachments from storage, or nothing when storage is not set up. */
+  private attachmentReader(): S3AttachmentReader | null {
+    const env = workerEnv();
+    if (!env.S3_ENDPOINT || !env.S3_BUCKET || !env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY) {
+      return null;
+    }
+    return new S3AttachmentReader({
+      endpoint: env.S3_ENDPOINT,
+      region: env.S3_REGION,
+      bucket: env.S3_BUCKET,
+      accessKeyId: env.S3_ACCESS_KEY_ID,
+      secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+      forcePathStyle: env.S3_FORCE_PATH_STYLE === 'true',
+    });
+  }
+
   get calendarSync(): CalendarSyncRunner {
     if (!this.calendar) {
       const credentials = this.credentials();
@@ -79,6 +96,8 @@ export class WorkerIntegrations {
         this.jobRecords.client,
         this.tokens(credentials),
         createMailRegistry(credentials),
+        () => new Date(),
+        this.attachmentReader(),
       );
     }
     return this.mail;

@@ -105,6 +105,8 @@ export const detail = (over: Record<string, unknown> = {}) => {
     issues: checkDraft(draft, context),
     recipientHasEmail: true,
     guidance: null,
+    attachments: [],
+    resumes: [],
     sentAt: null,
     lastError: null,
     send: {

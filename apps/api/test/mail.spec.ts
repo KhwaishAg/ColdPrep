@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import {
   MailSendRunner,
   OAuthStateSigner,
+  S3AttachmentReader,
   SendConfirmationSigner,
   TokenCipher,
   TokenManager,
@@ -16,6 +17,10 @@ import {
   type MailOutcome,
 } from '@coldprep/integrations';
 import { DAILY_SEND_CAP } from '@coldprep/shared';
+import {
+  OBJECT_STORAGE_PORT,
+  type ObjectStoragePort,
+} from '../src/profile/adapters/object-storage.port';
 import { AppModule } from '../src/app.module';
 import { env } from '../src/config/config.module';
 import { IntegrationKit } from '../src/integrations/integration-kit';
@@ -65,6 +70,7 @@ describe('connecting email and sending (step 4.1)', () => {
   let runner: MailSendRunner;
   let signer: OAuthStateSigner;
   let confirmations: SendConfirmationSigner;
+  let storage: ObjectStoragePort;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -75,7 +81,20 @@ describe('connecting email and sending (step 4.1)', () => {
           const cipher = TokenCipher.fromBase64(env().ENCRYPTION_KEY);
           signer = new OAuthStateSigner(env().ENCRYPTION_KEY);
           const tokens = new TokenManager(db, cipher, fakes.oauth);
-          runner = new MailSendRunner(db, tokens, fakes.mail);
+          runner = new MailSendRunner(
+            db,
+            tokens,
+            fakes.mail,
+            () => new Date(),
+            new S3AttachmentReader({
+              endpoint: env().S3_ENDPOINT,
+              region: env().S3_REGION,
+              bucket: env().S3_BUCKET,
+              accessKeyId: env().S3_ACCESS_KEY_ID,
+              secretAccessKey: env().S3_SECRET_ACCESS_KEY,
+              forcePathStyle: env().S3_FORCE_PATH_STYLE,
+            }),
+          );
           return { cipher, signer, oauth: fakes.oauth, calendars: fakes.calendars, tokens };
         },
       })
@@ -97,6 +116,7 @@ describe('connecting email and sending (step 4.1)', () => {
     );
     await app.init();
     prisma = app.get(PrismaService);
+    storage = app.get<ObjectStoragePort>(OBJECT_STORAGE_PORT, { strict: false });
     process.env.DISABLE_RATE_LIMIT = 'true';
     confirmations = new SendConfirmationSigner(env().ENCRYPTION_KEY);
     a = await signUp(alice);
@@ -720,6 +740,239 @@ describe('connecting email and sending (step 4.1)', () => {
     });
   });
 
+  describe('attachments', () => {
+    const pdf = (extra = 200) =>
+      Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(extra, 0x20)]);
+    const upload = (cookie: string, id: string, body: Buffer, filename: string) =>
+      request(app.getHttpServer())
+        .post(`/outreach/${id}/attachments`)
+        .set('Cookie', cookie)
+        .attach('file', body, { filename, contentType: 'application/pdf' });
+    const attachmentsOf = async (id: string) =>
+      (await get(`/outreach/${id}`, a).expect(200)).body.attachments as {
+        id: string;
+        kind: string;
+        fileName: string;
+        sizeBytes: number;
+      }[];
+    let resumeKey = '';
+    let resumeId = '';
+
+    beforeAll(async () => {
+      resumeKey = `resumes/${aliceId}/test-${run}.pdf`;
+      await storage.put({ key: resumeKey, body: pdf(500), contentType: 'application/pdf' });
+      resumeId = (
+        await prisma.resume.create({
+          data: {
+            userId: aliceId,
+            label: 'Resume',
+            fileName: 'Alice Resume.pdf',
+            mimeType: 'application/pdf',
+            sizeBytes: pdf(500).length,
+            storageKey: resumeKey,
+            isPrimary: true,
+          },
+        })
+      ).id;
+    });
+
+    it('takes a file, keeps it under the student, and lists it with the email', async () => {
+      const id = await draft();
+      const res = await upload(a, id, pdf(), 'Portfolio.pdf').expect(201);
+      expect(res.body).toEqual([
+        expect.objectContaining({
+          kind: 'FILE',
+          fileName: 'Portfolio.pdf',
+          sizeBytes: pdf().length,
+        }),
+      ]);
+      const row = await prisma.outreachAttachment.findFirstOrThrow({ where: { outreachId: id } });
+      expect(row.storageKey.startsWith(`attachments/${aliceId}/`)).toBe(true);
+      expect(row.ownsFile).toBe(true);
+      expect((await storage.get(row.storageKey)).body.equals(pdf())).toBe(true);
+      expect(await attachmentsOf(id)).toHaveLength(1);
+    });
+
+    it('decides what a file is by its bytes, not its name, and refuses what it cannot send', async () => {
+      const id = await draft();
+      const program = Buffer.from('MZ\x90\x00 a program pretending to be a document');
+      const refused = await upload(a, id, program, 'resume.pdf').expect(400);
+      expect(refused.body.message).toMatch(/PDF, Word \(\.docx\), PNG or JPEG/);
+      await upload(a, id, Buffer.from('just some text, not a document'), 'notes.pdf').expect(400);
+      // A zip that is not a Word document is not one.
+      await upload(
+        a,
+        id,
+        Buffer.concat([Buffer.from([0x50, 0x4b, 3, 4]), Buffer.alloc(50)]),
+        'a.docx',
+      ).expect(400);
+      expect(await attachmentsOf(id)).toHaveLength(0);
+      // A real image is fine, and is named for what it is.
+      const png = Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        Buffer.alloc(30),
+      ]);
+      const ok = await upload(a, id, png, '../../certificate.pdf').expect(201);
+      expect(ok.body[0].fileName).toBe('certificate.png');
+    });
+
+    it('allows three files and ten megabytes, and says which limit it hit', async () => {
+      const id = await draft();
+      await upload(a, id, pdf(), 'one.pdf').expect(201);
+      await upload(a, id, pdf(), 'one.pdf').expect(400);
+      await upload(a, id, pdf(), 'two.pdf').expect(201);
+      await upload(a, id, pdf(), 'three.pdf').expect(201);
+      const fourth = await upload(a, id, pdf(), 'four.pdf').expect(400);
+      expect(fourth.body.message).toMatch(/up to 3 files/);
+
+      const big = await draft();
+      await upload(a, big, pdf(6 * 1024 * 1024), 'big-1.pdf').expect(201);
+      const over = await upload(a, big, pdf(5 * 1024 * 1024), 'big-2.pdf').expect(400);
+      expect(over.body.message).toMatch(/10\.0 MB in total/);
+    });
+
+    it('attaches the resume with one call, by reference', async () => {
+      const id = await draft();
+      const res = await send('post', `/outreach/${id}/attachments/resume`, a, {}).expect(201);
+      expect(res.body).toEqual([
+        expect.objectContaining({ kind: 'RESUME', fileName: 'Alice Resume.pdf' }),
+      ]);
+      const row = await prisma.outreachAttachment.findFirstOrThrow({ where: { outreachId: id } });
+      expect(row).toMatchObject({ storageKey: resumeKey, ownsFile: false });
+      // The detail offers the resume to attach, and the same one cannot go twice.
+      const detail = (await get(`/outreach/${id}`, a).expect(200)).body;
+      expect(detail.resumes).toEqual([expect.objectContaining({ id: resumeId, isPrimary: true })]);
+      await send('post', `/outreach/${id}/attachments/resume`, a, {}).expect(400);
+    });
+
+    it('never attaches another student’s resume or touches their draft', async () => {
+      const id = await draft();
+      const theirs = await prisma.resume.create({
+        data: {
+          userId: (await prisma.user.findUniqueOrThrow({ where: { email: mallory.email } })).id,
+          label: 'm',
+          fileName: 'm.pdf',
+          mimeType: 'application/pdf',
+          sizeBytes: 10,
+          storageKey: 'resumes/mallory',
+        },
+      });
+      await send('post', `/outreach/${id}/attachments/resume`, a, { resumeId: theirs.id }).expect(
+        404,
+      );
+      await upload(m, id, pdf(), 'x.pdf').expect(404);
+      await send('post', `/outreach/${id}/attachments/resume`, m, {}).expect(404);
+      await upload(a, id, pdf(), 'mine.pdf').expect(201);
+      const mine = (await attachmentsOf(id))[0];
+      await send('delete', `/outreach/${id}/attachments/${mine?.id}`, m).expect(404);
+      expect(await attachmentsOf(id)).toHaveLength(1);
+    });
+
+    it('removing a file deletes it, but removing the resume leaves the resume alone', async () => {
+      const id = await draft();
+      await upload(a, id, pdf(), 'own.pdf').expect(201);
+      await send('post', `/outreach/${id}/attachments/resume`, a, {}).expect(201);
+      const [own, resume] = await attachmentsOf(id);
+      const ownKey = (await prisma.outreachAttachment.findUniqueOrThrow({ where: { id: own?.id } }))
+        .storageKey;
+
+      await send('delete', `/outreach/${id}/attachments/${own?.id}`, a).expect(200);
+      await expect(storage.get(ownKey)).rejects.toBeTruthy();
+      await send('delete', `/outreach/${id}/attachments/${resume?.id}`, a).expect(200);
+      expect((await storage.get(resumeKey)).body.length).toBe(pdf(500).length);
+      expect(await attachmentsOf(id)).toHaveLength(0);
+    });
+
+    it('discarding a draft takes its uploaded files with it', async () => {
+      const id = await draft();
+      await upload(a, id, pdf(), 'gone.pdf').expect(201);
+      const key = (await prisma.outreachAttachment.findFirstOrThrow({ where: { outreachId: id } }))
+        .storageKey;
+      await send('delete', `/outreach/${id}`, a).expect(204);
+      await expect(storage.get(key)).rejects.toBeTruthy();
+    });
+
+    it('is part of what the student confirms: adding or removing a file asks again', async () => {
+      const id = await draft();
+      await upload(a, id, pdf(), 'cv.pdf').expect(201);
+      const prepared = (await send('post', `/outreach/${id}/send/prepare`, a).expect(200)).body;
+      expect(prepared.attachments).toEqual([
+        expect.objectContaining({ fileName: 'cv.pdf', sizeBytes: pdf().length }),
+      ]);
+      // A file added after the confirmation was given is not covered by it.
+      await upload(a, id, pdf(), 'extra.pdf').expect(201);
+      const refused = await send('post', `/outreach/${id}/send`, a, {
+        token: prepared.token,
+      }).expect(409);
+      expect(refused.body.message).toMatch(/attachments/);
+      // Confirmed afresh, it goes.
+      await confirm(id).then((r) => expect(r.status).toBe(202));
+      expect(queued.pop()?.name).toBe('mail-send');
+    });
+
+    it('is sent with the email, and recorded as having gone', async () => {
+      const id = await draft();
+      await upload(a, id, pdf(300), 'Portfolio.pdf').expect(201);
+      await send('post', `/outreach/${id}/attachments/resume`, a, {}).expect(201);
+      await confirm(id).then((r) => expect(r.status).toBe(202));
+
+      const outcome = await work();
+      expect(outcome.outcome).toBe('SENT');
+      const sent = fakes.mail.GOOGLE.sent.at(-1)?.input.attachments;
+      expect(sent?.map((f) => f.fileName).sort()).toEqual(['Alice Resume.pdf', 'Portfolio.pdf']);
+      expect(sent?.find((f) => f.fileName === 'Portfolio.pdf')?.content.equals(pdf(300))).toBe(
+        true,
+      );
+      expect(sent?.find((f) => f.fileName === 'Alice Resume.pdf')?.content.length).toBe(
+        pdf(500).length,
+      );
+
+      // The audit trail says how many files, and not what they were.
+      const audit = await prisma.auditEvent.findFirstOrThrow({
+        where: { userId: aliceId, action: 'EMAIL_SENT', entityId: id },
+      });
+      expect(audit.metadata).toMatchObject({ attachments: 2 });
+      expect(JSON.stringify(audit.metadata)).not.toContain('Portfolio');
+
+      // They stay on the email as the record of what went, and can no longer be changed.
+      expect(await attachmentsOf(id)).toHaveLength(2);
+      await upload(a, id, pdf(), 'late.pdf').expect(409);
+      const first = (await attachmentsOf(id))[0];
+      await send('delete', `/outreach/${id}/attachments/${first?.id}`, a).expect(409);
+    });
+
+    it('is not sent, and says why, when a file cannot be read at the last moment', async () => {
+      const id = await draft();
+      await upload(a, id, pdf(), 'vanishing.pdf').expect(201);
+      await confirm(id).then((r) => expect(r.status).toBe(202));
+      const key = (await prisma.outreachAttachment.findFirstOrThrow({ where: { outreachId: id } }))
+        .storageKey;
+      await storage.delete(key);
+
+      const before = fakes.mail.GOOGLE.sent.length;
+      const outcome = await work();
+      expect(outcome).toMatchObject({ outcome: 'FAILED', mayHaveSent: false });
+      expect(fakes.mail.GOOGLE.sent).toHaveLength(before);
+      const row = await prisma.outreach.findUniqueOrThrow({ where: { id } });
+      expect(row.status).toBe('DELIVERY_FAILED');
+      expect(row.lastError).toMatch(/could not read the attachment vanishing\.pdf/);
+    });
+
+    it('is not sent if the stored file is not the one that was added', async () => {
+      const id = await draft();
+      await upload(a, id, pdf(), 'swapped.pdf').expect(201);
+      await confirm(id).then((r) => expect(r.status).toBe(202));
+      const key = (await prisma.outreachAttachment.findFirstOrThrow({ where: { outreachId: id } }))
+        .storageKey;
+      await storage.put({ key, body: pdf(999), contentType: 'application/pdf' });
+
+      const before = fakes.mail.GOOGLE.sent.length;
+      const outcome = await work();
+      expect(outcome).toMatchObject({ outcome: 'FAILED', mayHaveSent: false });
+      expect(fakes.mail.GOOGLE.sent).toHaveLength(before);
+    });
+  });
+
   describe('ownership (NFR-007)', () => {
     it('another student cannot prepare or send a draft that is not theirs', async () => {
       const id = await draft();
@@ -734,5 +987,8 @@ describe('connecting email and sending (step 4.1)', () => {
     expect(hashDraft('x@b.co', 'Subject', 'Body')).not.toBe(base);
     expect(hashDraft('a@b.co', 'Subject!', 'Body')).not.toBe(base);
     expect(hashDraft('a@b.co', 'Subject', 'Body.')).not.toBe(base);
+    // Files are part of what is confirmed; with none the hash is what it always was.
+    expect(hashDraft('a@b.co', 'Subject', 'Body', '')).toBe(base);
+    expect(hashDraft('a@b.co', 'Subject', 'Body', 'a:10:a.pdf')).not.toBe(base);
   });
 });

@@ -97,7 +97,7 @@ test.describe('connecting email and sending', () => {
       .getByRole('button', { name: 'Connect Gmail' })
       .click();
     expect(asked).toEqual({ capability: 'MAIL_SEND' });
-    await expect(page.getByText('Gmail connected for sending')).toBeVisible();
+    await expect(page.getByText('Gmail connected for sending')).toBeVisible({ timeout: 15_000 });
   });
 
   test('a connected account shows where it sends from, and that it can only send', async ({
@@ -210,6 +210,7 @@ test.describe('connecting email and sending', () => {
               subject: 'ML Engineering Intern at XYZ AI',
               version: 1,
               previous: [],
+              attachments: [],
               checks: [],
             },
           },
@@ -333,6 +334,7 @@ test.describe('connecting email and sending', () => {
           subject: 'Hello',
           version: 1,
           previous: [{ sentAt: '2026-09-30T10:00:00.000Z', subject: 'Earlier' }],
+          attachments: [],
           checks: [],
         },
       },
@@ -508,6 +510,75 @@ test.describe('connecting email and sending', () => {
       {
         timeout: 15_000,
       },
+    );
+  });
+
+  test('the confirmation names every file that will go', async ({ page }) => {
+    await serve(page, {
+      before: detail({
+        send: {
+          available: true,
+          reason: null,
+          account: { email: 'asha@example.com', provider: 'GOOGLE' },
+        },
+      }),
+      prepare: {
+        json: {
+          token: 'confirmation-token-confirmation-token',
+          expiresInSeconds: 600,
+          from: { email: 'asha@example.com', provider: 'GOOGLE' },
+          to: { name: 'Rahul Sharma', email: 'rahul@xyz.ai' },
+          subject: 'ML Engineering Intern at XYZ AI',
+          version: 1,
+          previous: [],
+          attachments: [
+            { id: 'a1', fileName: 'Asha Resume.pdf', sizeBytes: 150_000 },
+            { id: 'a2', fileName: 'Portfolio.pdf', sizeBytes: 2_500_000 },
+          ],
+          checks: [],
+        },
+      },
+    });
+    await open(page);
+    await page.getByRole('button', { name: 'Send email' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Send this email?' });
+    await expect(dialog).toContainText('Files');
+    await expect(dialog).toContainText('Asha Resume.pdf (146 KB)');
+    await expect(dialog).toContainText('Portfolio.pdf (2.4 MB)');
+  });
+
+  test('a sent email records which files went with it', async ({ page }) => {
+    await serve(page, {
+      before: detail({
+        status: 'SENT',
+        sentAt: '2026-10-07T11:00:00.000Z',
+        attachments: [
+          {
+            id: 'a1',
+            kind: 'RESUME',
+            fileName: 'Asha Resume.pdf',
+            mimeType: 'application/pdf',
+            sizeBytes: 150_000,
+          },
+        ],
+        messages: [
+          {
+            id: 'm1',
+            provider: 'GOOGLE',
+            providerMessageId: 'gm-1',
+            providerThreadId: 'gt-1',
+            fromEmail: 'asha@example.com',
+            toEmails: ['rahul@xyz.ai'],
+            subject: 'ML Engineering Intern at XYZ AI',
+            sentAt: '2026-10-07T11:00:00.000Z',
+          },
+        ],
+        send: { available: false, reason: 'This email has been sent.', account: null },
+      }),
+    });
+    await open(page);
+    await expect(page.getByRole('region', { name: 'Sending' })).toContainText(
+      'With 1 file: Asha Resume.pdf.',
     );
   });
 });

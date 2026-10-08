@@ -1,14 +1,24 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { SendConfirmationSigner, hashDraft, sendKey, isValidAddress } from '@coldprep/integrations';
 import { addDraftVersion, loadDraftSource } from '@coldprep/db';
 import {
+  ATTACHMENT_KINDS,
+  ATTACHMENT_TYPES_SENTENCE,
+  ATTACH_MAX_TOTAL_BYTES,
   QUEUE_NAMES,
   SEND_CONFIRMATION_TTL_SECONDS,
+  attachmentFileName,
+  attachmentProblem,
+  attachmentSendProblem,
+  attachmentSignature,
   blocking,
+  detectAttachmentKind,
   buildDraftContext,
   checkDraft,
   personalization,
   sendLimitReason,
+  type AttachmentKind,
   type DraftRequest,
   type SetRecipientInput,
   type UpdateDraftInput,
@@ -18,6 +28,10 @@ import { JobsService } from '../jobs/jobs.service';
 import { OwnershipService } from '../common/ownership.service';
 import { ConflictError, NotFoundError, ValidationError } from '../common/errors';
 import { env } from '../config/config.module';
+import {
+  OBJECT_STORAGE_PORT,
+  type ObjectStoragePort,
+} from '../profile/adapters/object-storage.port';
 
 /** A send that never reported back is not left "sending" for ever. */
 const STUCK_AFTER_MS = 10 * 60_000;
@@ -39,6 +53,7 @@ export class OutreachService {
     private readonly prisma: PrismaService,
     private readonly jobs: JobsService,
     private readonly ownership: OwnershipService,
+    @Inject(OBJECT_STORAGE_PORT) private readonly storage: ObjectStoragePort,
   ) {}
 
   async start(userId: string, input: DraftRequest) {
@@ -105,6 +120,10 @@ export class OutreachService {
         lastError: true,
         guidance: true,
         updatedAt: true,
+        attachments: {
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, kind: true, fileName: true, mimeType: true, sizeBytes: true },
+        },
         company: { select: { id: true, name: true, logoUrl: true, domain: true } },
         contact: { select: { id: true, name: true, role: true, email: true } },
         opportunity: { select: { id: true, title: true, type: true, location: true } },
@@ -179,6 +198,12 @@ export class OutreachService {
     });
 
     const send = await this.sendReadiness(userId, outreach, issues);
+    // The resumes that can be attached with one click.
+    const resumes = await this.prisma.resume.findMany({
+      where: { userId },
+      orderBy: [{ isPrimary: 'desc' }, { createdAt: 'desc' }],
+      select: { id: true, label: true, fileName: true, sizeBytes: true, isPrimary: true },
+    });
     const { drafts, emailMessages, ...rest } = outreach;
     return {
       ...rest,
@@ -193,6 +218,7 @@ export class OutreachService {
         }),
       ),
       contacts,
+      resumes,
       context,
       panel,
       issues,
@@ -218,6 +244,7 @@ export class OutreachService {
       id: string;
       status: string;
       contact: { email: string | null } | null;
+      attachments: { sizeBytes: number }[];
     },
     issues: ReturnType<typeof checkDraft>,
   ): Promise<{
@@ -259,6 +286,8 @@ export class OutreachService {
         account: accountInfo,
       };
     }
+    const files = attachmentSendProblem(outreach.attachments, account.provider);
+    if (files) return { available: false, reason: files, account: accountInfo };
     const limit = sendLimitReason(await this.recentSends(userId));
     if (limit) return { available: false, reason: limit, account: accountInfo };
     return { available: true, reason: null, account: accountInfo };
@@ -299,7 +328,12 @@ export class OutreachService {
     if (!detail.send.available)
       throw new ValidationError(detail.send.reason ?? 'That cannot be sent.');
     const to = detail.contact?.email as string;
-    const hash = hashDraft(to, detail.draft.subject, detail.draft.body);
+    const hash = hashDraft(
+      to,
+      detail.draft.subject,
+      detail.draft.body,
+      attachmentSignature(detail.attachments),
+    );
 
     const previous = await this.prisma.emailMessage.findMany({
       where: { userId, direction: 'OUTBOUND', toEmails: { has: to } },
@@ -318,6 +352,12 @@ export class OutreachService {
       to: { name: detail.contact?.name ?? null, email: to },
       subject: detail.draft.subject,
       version: detail.draft.version,
+      /** What goes with it, so the confirmation names every file. */
+      attachments: detail.attachments.map(({ id: fileId, fileName, sizeBytes }) => ({
+        id: fileId,
+        fileName,
+        sizeBytes,
+      })),
       /** Earlier emails to the same address, so a repeat is a choice and not a surprise. */
       previous,
       checks: detail.issues,
@@ -343,10 +383,11 @@ export class OutreachService {
     const to = detail.contact?.email ?? '';
     if (
       draft.version !== claims.version ||
-      hashDraft(to, draft.subject, draft.body) !== claims.hash
+      hashDraft(to, draft.subject, draft.body, attachmentSignature(detail.attachments)) !==
+        claims.hash
     ) {
       throw new ConflictError(
-        'The email changed after you confirmed it. Read it again and confirm.',
+        'The email changed after you confirmed it, including its attachments. Read it again and confirm.',
       );
     }
     if (!detail.send.available)
@@ -472,7 +513,120 @@ export class OutreachService {
 
   async remove(userId: string, id: string) {
     await this.assertDraftOwned(userId, id);
+    // Files uploaded for this email go with it. A resume attached by reference stays the resume's.
+    const owned = await this.prisma.outreachAttachment.findMany({
+      where: { outreachId: id, userId, ownsFile: true },
+      select: { storageKey: true },
+    });
     await this.prisma.outreach.delete({ where: { id } });
+    await Promise.all(owned.map((f) => this.storage.delete(f.storageKey).catch(() => undefined)));
+  }
+
+  // ---- attachments (FR-024) ------------------------------------------------------------
+
+  private attachmentRows(userId: string, outreachId: string) {
+    return this.prisma.outreachAttachment.findMany({
+      where: { outreachId, userId },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, kind: true, fileName: true, mimeType: true, sizeBytes: true },
+    });
+  }
+
+  /**
+   * A file from the student's computer. Its own leading bytes decide what it is, never the
+   * name or the type the browser declared, so a renamed program is refused (SRS 7).
+   */
+  async addFile(userId: string, id: string, file: { buffer: Buffer; originalname: string }) {
+    await this.assertDraftOwned(userId, id);
+    if (file.buffer.length > ATTACH_MAX_TOTAL_BYTES) {
+      throw new ValidationError(
+        `That file is too large. Attachments can be ${ATTACH_MAX_TOTAL_BYTES / 1024 / 1024} MB in total.`,
+      );
+    }
+    const kind = detectAttachmentKind(file.buffer);
+    if (!kind) {
+      throw new ValidationError(
+        `That kind of file cannot be attached. Use ${ATTACHMENT_TYPES_SENTENCE}.`,
+      );
+    }
+    const fileName = attachmentFileName(file.originalname, kind);
+    const problem = attachmentProblem(await this.attachmentRows(userId, id), {
+      fileName,
+      sizeBytes: file.buffer.length,
+    });
+    if (problem) throw new ValidationError(problem);
+
+    const { mimeType, extension } = ATTACHMENT_KINDS[kind];
+    // Prefixed with the owner id, so keys are unguessable and a listing cannot cross accounts.
+    const key = `attachments/${userId}/${randomUUID()}.${extension}`;
+    await this.storage.put({ key, body: file.buffer, contentType: mimeType });
+    try {
+      await this.prisma.outreachAttachment.create({
+        data: {
+          userId,
+          outreachId: id,
+          kind: 'FILE',
+          fileName,
+          mimeType,
+          sizeBytes: file.buffer.length,
+          storageKey: key,
+          ownsFile: true,
+        },
+      });
+    } catch (error) {
+      await this.storage.delete(key).catch(() => undefined);
+      throw error;
+    }
+    return this.attachmentRows(userId, id);
+  }
+
+  /** The student's resume, attached by reference: the file stays the resume's. */
+  async addResume(userId: string, id: string, resumeId?: string) {
+    await this.assertDraftOwned(userId, id);
+    const resume = resumeId
+      ? await this.prisma.resume.findFirst({ where: { id: resumeId, userId } })
+      : await this.prisma.resume.findFirst({
+          where: { userId },
+          orderBy: [{ isPrimary: 'desc' }, { createdAt: 'desc' }],
+        });
+    if (!resume) {
+      throw resumeId
+        ? new NotFoundError('That resume')
+        : new ValidationError(
+            'You have not uploaded a resume yet. Add one in your profile, or attach a file instead.',
+          );
+    }
+    const kind: AttachmentKind = resume.mimeType === ATTACHMENT_KINDS.pdf.mimeType ? 'pdf' : 'docx';
+    const fileName = attachmentFileName(resume.fileName, kind);
+    const problem = attachmentProblem(await this.attachmentRows(userId, id), {
+      fileName,
+      sizeBytes: resume.sizeBytes,
+    });
+    if (problem) throw new ValidationError(problem);
+    await this.prisma.outreachAttachment.create({
+      data: {
+        userId,
+        outreachId: id,
+        kind: 'RESUME',
+        fileName,
+        mimeType: resume.mimeType,
+        sizeBytes: resume.sizeBytes,
+        storageKey: resume.storageKey,
+        ownsFile: false,
+      },
+    });
+    return this.attachmentRows(userId, id);
+  }
+
+  async removeAttachment(userId: string, id: string, attachmentId: string) {
+    await this.assertDraftOwned(userId, id);
+    const row = await this.prisma.outreachAttachment.findFirst({
+      where: { id: attachmentId, outreachId: id, userId },
+    });
+    if (!row) throw new NotFoundError('That attachment');
+    await this.prisma.outreachAttachment.delete({ where: { id: row.id } });
+    if (row.ownsFile) await this.storage.delete(row.storageKey).catch(() => undefined);
+    return this.attachmentRows(userId, id);
   }
 
   /** A draft the student owns, and that has not gone anywhere. */

@@ -14,12 +14,20 @@ import { ProviderError, type ProviderErrorKind, type ProviderName } from '../err
  *
  * An adapter never reports a send that did not happen, and never hides one that may have.
  */
+/** A file that goes with the email. The bytes are read at the moment of sending. */
+export interface MailAttachment {
+  readonly fileName: string;
+  readonly mimeType: string;
+  readonly content: Buffer;
+}
+
 export interface ProviderMailInput {
   readonly fromEmail: string;
   readonly fromName: string | null;
   readonly to: readonly string[];
   readonly subject: string;
   readonly bodyText: string;
+  readonly attachments?: readonly MailAttachment[];
 }
 
 export interface ProviderMailResult {

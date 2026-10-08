@@ -24,6 +24,15 @@ const schema = z.object({
   INGESTION_BROWSER: z.enum(['true', 'false']).default('true'),
   INGESTION_ALLOW_PRIVATE_HOSTS: z.enum(['true', 'false']).default('false'),
 
+  // Where attachments are read from when an email is sent (step 4.1). Optional: with no
+  // storage settings a send with files fails with a sentence, and a send without them works.
+  S3_ENDPOINT: z.string().default(''),
+  S3_REGION: z.string().default('us-east-1'),
+  S3_BUCKET: z.string().default(''),
+  S3_ACCESS_KEY_ID: z.string().default(''),
+  S3_SECRET_ACCESS_KEY: z.string().default(''),
+  S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('true'),
+
   // Needed to refresh tokens and push calendar events (step 2.2). Optional: a provider
   // with no credentials is simply unavailable, never an error at startup.
   GOOGLE_CLIENT_ID: z.string().default(''),

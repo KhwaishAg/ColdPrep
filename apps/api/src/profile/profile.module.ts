@@ -22,6 +22,6 @@ import { AiStatusController } from './ai-status.controller';
     S3ObjectStorage,
     { provide: OBJECT_STORAGE_PORT, useExisting: S3ObjectStorage },
   ],
-  exports: [ProfileService],
+  exports: [ProfileService, OBJECT_STORAGE_PORT],
 })
 export class ProfileModule {}

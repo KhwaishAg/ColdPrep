@@ -248,3 +248,95 @@ describe('the fake mailbox used in tests', () => {
     await expect(mail.send('T', { ...input, to: ['bad'] })).rejects.toBeInstanceOf(ProviderError);
   });
 });
+
+describe('an email with files', () => {
+  const pdf = Buffer.from('%PDF-1.4 resume bytes');
+  const files = [
+    { fileName: 'Asha Rao – Resume.pdf', mimeType: 'application/pdf', content: pdf },
+    { fileName: 'cert.png', mimeType: 'image/png', content: Buffer.from([1, 2, 3, 4]) },
+  ];
+  const withFiles: ProviderMailInput = { ...input, attachments: files };
+
+  it('is multipart: the text first, then each file as base64 with its name', () => {
+    const mime = buildMime(withFiles);
+    expect(mime).toMatch(/Content-Type: multipart\/mixed; boundary="coldprep-[0-9a-f]{24}"/);
+    const boundary = /boundary="([^"]+)"/.exec(mime)?.[1] ?? '';
+    const parts = mime.split(`--${boundary}`);
+    // the headers, the text, two files, and the closing marker
+    expect(parts).toHaveLength(5);
+    expect(parts[1]).toContain('text/plain');
+    expect(parts[2]).toContain('Content-Type: application/pdf');
+    expect(parts[2]).toContain('Content-Disposition: attachment;');
+    expect(parts[2]).toContain(pdf.toString('base64'));
+    expect(parts[3]).toContain('name="cert.png"');
+    expect(parts[4]?.trim()).toBe('--');
+  });
+
+  it('names a file in plain ASCII and in UTF-8, so every mail program reads it', () => {
+    const mime = buildMime(withFiles);
+    expect(mime).toContain('filename="Asha Rao _ Resume.pdf"');
+    expect(mime).toContain("filename*=UTF-8''Asha%20Rao%20%E2%80%93%20Resume.pdf");
+  });
+
+  it('cannot be made to add a header or a part through a file name', () => {
+    const mime = buildMime({
+      ...input,
+      attachments: [
+        {
+          fileName: 'a.pdf"\r\nContent-Type: text/html\r\n\r\n<script>',
+          mimeType: 'application/pdf',
+          content: pdf,
+        },
+      ],
+    });
+    expect(mime).not.toMatch(/\r\nContent-Type: text\/html/);
+    expect(mime.match(/Content-Disposition/g)).toHaveLength(1);
+  });
+
+  it('with no files is the same plain message as before', () => {
+    expect(buildMime({ ...input, attachments: [] })).toBe(buildMime(input));
+  });
+
+  it('goes to Gmail through the upload route, as the raw message', async () => {
+    const f = fakeFetch({ json: { id: 'm1', threadId: 't1' } });
+    const result = await new GmailMail(f.http).send('tok', withFiles);
+    expect(result.providerMessageId).toBe('m1');
+    expect(f.calls[0]?.url).toContain('/upload/gmail/v1/users/me/messages/send?uploadType=media');
+    expect(f.calls[0]?.headers['content-type']).toBe('message/rfc822');
+    expect(f.calls[0]?.body).toContain('multipart/mixed');
+    expect(f.calls[0]?.body).toContain(pdf.toString('base64'));
+  });
+
+  it('with no files still goes to Gmail as it did', async () => {
+    const f = fakeFetch({ json: { id: 'm1', threadId: 't1' } });
+    await new GmailMail(f.http).send('tok', input);
+    expect(f.calls[0]?.url).not.toContain('/upload/');
+    expect(f.calls[0]?.headers['content-type']).toBe('application/json');
+  });
+
+  it('is carried to Outlook as file attachments on the message it creates', async () => {
+    const f = fakeFetch({ json: { id: 'o1', conversationId: 'c1' } }, { status: 202 });
+    await new GraphMail(f.http).send('tok', withFiles);
+    const created = JSON.parse(f.calls[0]?.body ?? '{}') as {
+      attachments: { name: string; contentType: string; contentBytes: string }[];
+    };
+    expect(created.attachments).toHaveLength(2);
+    expect(created.attachments[0]).toMatchObject({
+      '@odata.type': '#microsoft.graph.fileAttachment',
+      name: 'Asha Rao – Resume.pdf',
+      contentType: 'application/pdf',
+      contentBytes: pdf.toString('base64'),
+    });
+  });
+
+  it('a refusal of a message with files is a clear no, an outage is not', async () => {
+    const refused = fakeFetch({ status: 403, json: {} });
+    await expect(new GmailMail(refused.http).send('tok', withFiles)).rejects.toMatchObject({
+      outcome: 'NOT_SENT',
+    });
+    const outage = fakeFetch({ status: 503, json: {} });
+    await expect(new GmailMail(outage.http).send('tok', withFiles)).rejects.toMatchObject({
+      outcome: 'UNKNOWN',
+    });
+  });
+});

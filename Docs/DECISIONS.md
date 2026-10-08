@@ -1087,3 +1087,30 @@ inside the draft. A name and an address are required, because the reason to ente
 is to send to them. Doing it this way means the same person appears in the company's contacts
 and can be written to again, and there is one place an address lives.
 
+---
+
+## D-075 — Attachments are covered by the confirmation, and the resume is by reference
+
+**8 October, after Step 4.1** · FR-026, FR-027, SRS 7.
+
+The confirmation the student gives is tied to the recipient, subject, text and the exact list of
+files, so a file cannot be added or swapped after they said yes. The resume is attached by
+reference to the stored resume instead of copying it, so there is one copy of it, and removing it
+from an email cannot delete it. A file the student uploads for an email is owned by that email
+and removed with it. After the send the rows stay as the record of what went. The type of a file
+is decided by its bytes, and only PDF, Word, PNG and JPEG are accepted, because those are what a
+placement email needs and anything executable or scriptable is better refused than filtered.
+
+---
+
+## D-076 — Ten megabytes in total, three for Outlook
+
+**8 October, after Step 4.1** · FR-027.
+
+Three files and 10 MB in total keeps a first cold email small enough to be welcome and well
+under Gmail's own limit. Outlook accepts attachments in the same call as the message only up to
+a few megabytes, and a larger one needs a chunked upload session that was not built, so Outlook
+is limited to 3 MB from ColdPrep and a larger email says so and suggests Gmail, instead of
+failing at the provider. Gmail is sent through its documented upload route for messages with
+files rather than the plain JSON route.
+

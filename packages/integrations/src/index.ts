@@ -29,6 +29,7 @@ export * from './mail/gmail';
 export * from './mail/graph-mail';
 export * from './mail/fake';
 export * from './mail-send';
+export * from './storage';
 export * from './reminders';
 
 export interface ProviderCredentials {

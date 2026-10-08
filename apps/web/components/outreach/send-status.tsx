@@ -60,6 +60,9 @@ export function SendStatus({
                   ? ` from ${d.messages[0].fromEmail} to ${d.messages[0].toEmails.join(', ')}`
                   : ''}
                 . It is in your Sent folder.
+                {d.attachments.length > 0
+                  ? ` With ${d.attachments.length === 1 ? '1 file' : `${d.attachments.length} files`}: ${d.attachments.map((a) => a.fileName).join(', ')}.`
+                  : ''}
               </span>
             </p>
           ) : null}

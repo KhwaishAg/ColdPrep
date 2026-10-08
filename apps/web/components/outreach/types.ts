@@ -36,6 +36,16 @@ export interface OutreachDetail {
   panel: Personalization | null;
   issues: DraftIssue[];
   recipientHasEmail: boolean;
+  /** What goes with the email: the resume, or files the student added. */
+  attachments: {
+    id: string;
+    kind: 'RESUME' | 'FILE';
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+  }[];
+  /** Resumes that can be attached with one click, the main one first. */
+  resumes: { id: string; label: string; fileName: string; sizeBytes: number; isPrimary: boolean }[];
   /** What the student asked this draft to focus on, in their own words. */
   guidance: string | null;
   sentAt: string | null;

@@ -500,6 +500,198 @@ test.describe('the outreach composer', () => {
     expect(put).toEqual({ name: 'Priya Nair', email: 'priya@xyz.ai' });
   });
 
+  // ---- attachments ------------------------------------------------------------------
+
+  const RESUME = {
+    id: 'r1',
+    label: 'Asha Resume',
+    fileName: 'Asha Resume.pdf',
+    sizeBytes: 150_000,
+    isPrimary: true,
+  };
+  const FILE = {
+    id: 'a1',
+    kind: 'FILE' as const,
+    fileName: 'Portfolio.pdf',
+    mimeType: 'application/pdf',
+    sizeBytes: 2048,
+  };
+
+  /** A composer whose attachments change as the student adds and removes them. */
+  async function serveAttachable(
+    page: Page,
+    start: { attachments?: unknown[]; resumes?: unknown[] },
+  ) {
+    const state = { attachments: start.attachments ?? [], resumes: start.resumes ?? [RESUME] };
+    const calls: { method: string; url: string; type?: string; body?: unknown }[] = [];
+    const apiOrigin = new URL(API).origin;
+    await page.route(
+      (url) => url.origin === apiOrigin && url.pathname === '/outreach/draft-1',
+      (route) => route.fulfill({ json: detail({ ...state }) }),
+    );
+    await page.route(
+      (url) => url.origin === apiOrigin && url.pathname.startsWith('/outreach/draft-1/attachments'),
+      (route) => {
+        const request = route.request();
+        calls.push({
+          method: request.method(),
+          url: new URL(request.url()).pathname,
+          type: request.headers()['content-type'],
+          body: request.postData()?.includes('Portfolio.pdf')
+            ? 'Portfolio.pdf'
+            : request.postDataJSON?.(),
+        });
+        return route.fulfill({ status: 201, json: [] });
+      },
+    );
+    return { state, calls };
+  }
+
+  test('says nothing is attached, and offers the resume and a file', async ({ page }) => {
+    await serveAttachable(page, {});
+    await open(page);
+    const section = page.getByRole('region', { name: 'Attachments' });
+    await expect(section).toContainText('Nothing is attached.');
+    await expect(section.getByRole('button', { name: 'Attach resume' })).toBeEnabled();
+    await expect(section.getByRole('button', { name: 'Attach a file' })).toBeEnabled();
+    await expect(section).toContainText('Up to 3 files, 10.0 MB in total.');
+    await expect(section).toContainText('PDF, Word (.docx), PNG or JPEG');
+  });
+
+  test('the resume attaches with one click, and names which one', async ({ page }) => {
+    const { state, calls } = await serveAttachable(page, {});
+    await open(page);
+    state.attachments = [
+      { ...FILE, id: 'a2', kind: 'RESUME', fileName: 'Asha Resume.pdf', sizeBytes: 150_000 },
+    ];
+    await page.getByRole('button', { name: 'Attach resume' }).click();
+    await expect.poll(() => calls.length).toBe(1);
+    expect(calls[0]).toMatchObject({
+      method: 'POST',
+      url: '/outreach/draft-1/attachments/resume',
+      body: { resumeId: 'r1' },
+    });
+    const section = page.getByRole('region', { name: 'Attachments' });
+    await expect(section).toContainText('Asha Resume.pdf');
+    await expect(section).toContainText('146 KB · your resume');
+  });
+
+  test('a file from the computer goes up, and shows in the list', async ({ page }) => {
+    const { state, calls } = await serveAttachable(page, {});
+    await open(page);
+    state.attachments = [FILE];
+    await page.getByLabel('Choose a file to attach').setInputFiles({
+      name: 'Portfolio.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4 portfolio'),
+    });
+    await expect.poll(() => calls.length).toBe(1);
+    expect(calls[0]?.url).toBe('/outreach/draft-1/attachments');
+    expect(calls[0]?.type).toMatch(/^multipart\/form-data; boundary=/);
+    expect(calls[0]?.body).toBe('Portfolio.pdf');
+    await expect(page.getByRole('region', { name: 'Attachments' })).toContainText(
+      'Portfolio.pdf2 KB',
+    );
+  });
+
+  test('says why a file was refused, in the words the server gave', async ({ page }) => {
+    await serveAttachable(page, {});
+    await page.route('**/outreach/draft-1/attachments', (route) =>
+      route.fulfill({
+        status: 400,
+        json: {
+          statusCode: 400,
+          code: 'VALIDATION_FAILED',
+          message: 'That kind of file cannot be attached. Use PDF, Word (.docx), PNG or JPEG.',
+          correlationId: 'c',
+          timestamp: '2026-10-08T00:00:00.000Z',
+        },
+      }),
+    );
+    await open(page);
+    await page.getByLabel('Choose a file to attach').setInputFiles({
+      name: 'setup.exe',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from('MZ not a document'),
+    });
+    await expect(
+      page.getByRole('region', { name: 'Attachments' }).getByRole('alert'),
+    ).toContainText('That kind of file cannot be attached.');
+  });
+
+  test('a file over the limit is refused before it is sent anywhere', async ({ page }) => {
+    const { calls } = await serveAttachable(page, {});
+    await open(page);
+    await page.getByLabel('Choose a file to attach').setInputFiles({
+      name: 'huge.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.alloc(11 * 1024 * 1024, 0x20),
+    });
+    await expect(
+      page.getByRole('region', { name: 'Attachments' }).getByRole('alert'),
+    ).toContainText('That file is 11.0 MB.');
+    expect(calls).toHaveLength(0);
+  });
+
+  test('a file can be taken off again', async ({ page }) => {
+    const { calls } = await serveAttachable(page, { attachments: [FILE] });
+    await open(page);
+    await page.getByRole('button', { name: 'Remove Portfolio.pdf' }).click();
+    await expect.poll(() => calls.length).toBe(1);
+    expect(calls[0]).toMatchObject({ method: 'DELETE', url: '/outreach/draft-1/attachments/a1' });
+  });
+
+  test('stops at three files, and says so', async ({ page }) => {
+    const three = ['A.pdf', 'B.pdf', 'C.pdf'].map((fileName, i) => ({
+      ...FILE,
+      id: `f${i}`,
+      fileName,
+    }));
+    await serveAttachable(page, { attachments: three });
+    await open(page);
+    const section = page.getByRole('region', { name: 'Attachments' });
+    await expect(section.getByRole('button', { name: 'Attach resume' })).toBeDisabled();
+    await expect(section.getByRole('button', { name: 'Attach a file' })).toBeDisabled();
+  });
+
+  test('with no resume uploaded, points to the profile instead', async ({ page }) => {
+    await serveAttachable(page, { resumes: [] });
+    await open(page);
+    const section = page.getByRole('region', { name: 'Attachments' });
+    await expect(section).toContainText('No resume uploaded yet.');
+    await expect(section.getByRole('link', { name: 'Add one in your profile' })).toHaveAttribute(
+      'href',
+      '/profile',
+    );
+    await expect(section.getByRole('button', { name: 'Attach resume' })).toHaveCount(0);
+  });
+
+  test('chooses between resumes when there is more than one', async ({ page }) => {
+    const { calls } = await serveAttachable(page, {
+      resumes: [RESUME, { ...RESUME, id: 'r2', label: 'Data roles', isPrimary: false }],
+    });
+    await open(page);
+    await page.getByLabel('Which resume').selectOption({ label: 'Data roles' });
+    await page.getByRole('button', { name: 'Attach resume' }).click();
+    await expect.poll(() => calls.length).toBe(1);
+    expect(calls[0]?.body).toEqual({ resumeId: 'r2' });
+  });
+
+  test('a sent email shows what went with it, and cannot be changed', async ({ page }) => {
+    await serveAttachable(page, { attachments: [FILE] });
+    await page.route(
+      (url) => url.pathname === '/outreach/draft-1' && url.origin === new URL(API).origin,
+      (route) =>
+        route.fulfill({
+          json: detail({ status: 'SENT', sentAt: '2026-10-08T10:00:00.000Z', attachments: [FILE] }),
+        }),
+    );
+    await open(page);
+    const section = page.getByRole('region', { name: 'Attachments' });
+    await expect(section).toContainText('Portfolio.pdf');
+    await expect(section.getByRole('button')).toHaveCount(0);
+  });
+
   test('a contact’s own button starts a draft to them', async ({ page }) => {
     const company = await call<{ id: string }>(page, 'post', '/companies', { name: 'Acme' });
     await call(page, 'post', `/companies/${company.id}/contacts`, { name: 'Rahul Sharma' });
@@ -584,6 +776,17 @@ test.describe('the outreach composer', () => {
       await expect(page.getByRole('region', { name: 'Earlier versions' })).toContainText(
         'AI-written',
       );
+
+      // A real file goes up to storage and comes back in the list, and can be taken off again.
+      await page.getByLabel('Choose a file to attach').setInputFiles({
+        name: 'Certificate.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('%PDF-1.4 certificate'),
+      });
+      const attachments = page.getByRole('region', { name: 'Attachments' });
+      await expect(attachments).toContainText('Certificate.pdf');
+      await page.getByRole('button', { name: 'Remove Certificate.pdf' }).click();
+      await expect(attachments).toContainText('Nothing is attached.');
 
       // With no email connected there is nothing to send from, and it says so.
       await expect(page.getByRole('button', { name: 'Send email' })).toBeDisabled();

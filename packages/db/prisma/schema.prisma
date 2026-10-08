@@ -45,14 +45,15 @@ model User {
   auditEvents       AuditEvent[]
   notifications     Notification[]
 
-  profile        StudentProfile?
-  educations     Education[]
-  studentSkills  StudentSkill[]
-  projects       Project[]
-  experiences    Experience[]
-  resumes        Resume[]
-  targetRoles    TargetRole[]
-  profileChanges ProfileChange[]
+  profile             StudentProfile?
+  educations          Education[]
+  studentSkills       StudentSkill[]
+  projects            Project[]
+  experiences         Experience[]
+  resumes             Resume[]
+  outreachAttachments OutreachAttachment[]
+  targetRoles         TargetRole[]
+  profileChanges      ProfileChange[]
 
   companies         Company[]
   contacts          Contact[]
@@ -949,11 +950,38 @@ model Outreach {
   drafts        EmailDraft[]
   emailMessages EmailMessage[]
   followUps     FollowUp[]
+  attachments   OutreachAttachment[]
 
   @@index([userId, companyId, status])
   @@index([userId, status])
   @@index([userId, sentAt])
   @@index([providerThreadId])
+}
+
+/// Files that go with an email. The student's resume is attached by reference (the file stays
+/// the resume's, and is never deleted with the attachment); anything else is uploaded and owned
+/// by the attachment. Once the email is sent the rows stay, as the record of what went out.
+model OutreachAttachment {
+  id         String   @id @default(cuid())
+  /// RESUME or FILE.
+  kind       String
+  fileName   String
+  mimeType   String
+  sizeBytes  Int
+  storageKey String
+  /// True when the file belongs to this attachment and goes when it does.
+  ownsFile   Boolean  @default(false)
+  /// SRS 7: uploads are not malware-scanned in this deployment, and that is recorded, not implied.
+  scanStatus String   @default("not-scanned")
+  createdAt  DateTime @default(now())
+
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  outreachId String
+  outreach   Outreach @relation(fields: [outreachId], references: [id], onDelete: Cascade)
+
+  @@index([outreachId])
+  @@index([userId])
 }
 
 /// FR-024, FR-025. Editable, versioned, and never sent on its own — a send

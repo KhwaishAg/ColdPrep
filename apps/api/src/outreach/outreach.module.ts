@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ProfileModule } from '../profile/profile.module';
 import { OutreachController } from './outreach.controller';
 import { OutreachService } from './outreach.service';
 
@@ -16,6 +17,7 @@ import { OutreachService } from './outreach.service';
  * domain noticing.
  */
 @Module({
+  imports: [ProfileModule],
   controllers: [OutreachController],
   providers: [OutreachService],
   exports: [OutreachService],

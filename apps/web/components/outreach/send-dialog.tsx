@@ -6,6 +6,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { CheckCircle2, CircleAlert, Loader2, TriangleAlert, X } from 'lucide-react';
 import type { DraftIssue, JobResult } from '@coldprep/shared';
 import { ApiRequestError, apiFetch, apiSend } from '@/lib/api';
+import { formatBytes } from '@coldprep/shared';
 import { formatDate } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 
@@ -17,6 +18,7 @@ interface Prepared {
   subject: string;
   version: number;
   previous: { sentAt: string; subject: string | null }[];
+  attachments: { id: string; fileName: string; sizeBytes: number }[];
   checks: DraftIssue[];
 }
 
@@ -186,6 +188,21 @@ export function SendDialog({
                   </dd>
                   <dt className="text-text-muted">Subject</dt>
                   <dd className="font-medium text-text">{phase.prepared.subject}</dd>
+                  {phase.prepared.attachments.length > 0 ? (
+                    <>
+                      <dt className="text-text-muted">Files</dt>
+                      <dd className="text-text">
+                        <ul className="flex flex-col gap-0.5">
+                          {phase.prepared.attachments.map((a) => (
+                            <li key={a.id} className="break-all">
+                              {a.fileName}{' '}
+                              <span className="text-text-muted">({formatBytes(a.sizeBytes)})</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </dd>
+                    </>
+                  ) : null}
                 </dl>
                 {phase.prepared.previous.length > 0 ? (
                   <p className="flex items-start gap-1.5 text-xs leading-relaxed text-text-secondary">
@@ -207,8 +224,8 @@ export function SendDialog({
                   </ul>
                 ) : null}
                 <p className="text-xs leading-relaxed text-text-muted">
-                  This confirmation is for this exact email. If you change a word, you will be asked
-                  again.
+                  This confirmation is for this exact email. If you change a word or a file, you
+                  will be asked again.
                 </p>
               </>
             ) : null}

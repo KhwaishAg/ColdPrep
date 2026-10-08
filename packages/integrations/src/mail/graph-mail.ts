@@ -39,9 +39,21 @@ export class GraphMail implements MailProvider {
             subject: input.subject.replace(/[\r\n]+/g, ' ').trim(),
             body: { contentType: 'Text', content: input.bodyText },
             toRecipients: input.to.map((address) => ({ emailAddress: { address } })),
+            ...((input.attachments?.length ?? 0) > 0
+              ? {
+                  attachments: (input.attachments ?? []).map((a) => ({
+                    '@odata.type': '#microsoft.graph.fileAttachment',
+                    name: a.fileName,
+                    contentType: a.mimeType,
+                    contentBytes: a.content.toString('base64'),
+                  })),
+                }
+              : {}),
           }),
         },
-        this.http,
+        (input.attachments?.length ?? 0) > 0
+          ? { ...this.http, timeoutMs: this.http.timeoutMs ?? 60_000 }
+          : this.http,
       );
       await ensureOk('MICROSOFT', res);
       created = (await res.json()) as typeof created;

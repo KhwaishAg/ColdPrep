@@ -1152,6 +1152,49 @@ needs the console setup below and the student's own confirmation to send a real 
 - The tasks suite's "many drops into the board" test makes about 110 requests with the default
   5 s limit, and failed whenever the machine was busy. It now has a 30 s limit.
 
+### Follow-up, 8 October: attachments
+
+An email can go with files. Not in the spec, asked for by the student after the first real send.
+
+- **What can be attached** — the student's resume in one click ("Attach resume", with a choice
+  when there is more than one), or any file from their computer ("Attach a file"): PDF, Word
+  (.docx), PNG or JPEG. Up to 3 files and 10 MB in total. A file's own leading bytes decide what
+  it is, never its name or the type the browser said, so a renamed program is refused, and a zip
+  counts only if it is a Word document. The name it goes out under is cleaned (no folders, no
+  characters that do not belong in a header) and ends as the content really is.
+- **The resume stays the resume's** — it is attached by reference. Taking it off an email, or
+  discarding the email, never deletes the resume. A file uploaded for an email belongs to that
+  email and goes with it.
+- **Confirmation covers the files** — the send dialog lists every file by name and size. A file
+  added, removed or swapped after the confirmation was given needs a new one, the same as editing
+  a word of the text. Once the email is queued or sent its files cannot be changed, and they stay
+  on the email as the record of what went; the send history says "With 2 files: ...". The audit
+  event records how many files, not their names.
+- **At the last moment** — the worker reads each file from storage when it sends, and refuses,
+  with nothing sent, if one cannot be read or is not the size that was added.
+- **Providers** — Gmail through its documented upload route for a message with files (the raw
+  message as the body, up to 35 MB); Outlook with the files on the message it creates. Outlook
+  takes 3 MB of attachments from ColdPrep, because more needs a chunked upload; a bigger email says
+  so and suggests Gmail.
+- **API** — `POST /outreach/:id/attachments` (a file), `POST /outreach/:id/attachments/resume`,
+  `DELETE /outreach/:id/attachments/:attachmentId`. The email's detail now lists
+  `attachments` and the `resumes` that can be attached. The worker gets read-only storage access
+  from the same S3 settings.
+- **Data** — one migration: `OutreachAttachment`.
+- **Tests** — shared (file kinds, names, limits, the Outlook size, what a confirmation is tied
+  to), integrations (the multipart message, both providers' calls), API integration against real
+  storage (11 tests: upload, refusals, limits, the resume by reference, removal, discard,
+  confirmation, a send with files, an unreadable or changed file), and browser tests.
+
+Open items from this:
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| A real send with attachments through Gmail's upload route has not been run | FR-027 | when tried live |
+| Outlook takes 3 MB of attachments; larger needs a chunked upload | FR-027 | on request |
+| Uploaded files are not malware-scanned (recorded as not scanned, as for resumes) | SRS 7 | when a scanner is available |
+| Attachments are not offered on follow-ups, which do not exist yet | FR-028 | 4.3 |
+
 ### Follow-up, 8 October: who it is to, and what to focus on
 
 Found by the first real use of the composer. A draft to a company with no contact had no way to

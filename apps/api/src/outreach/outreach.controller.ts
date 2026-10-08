@@ -8,12 +8,19 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import {
+  ATTACH_MAX_TOTAL_BYTES,
+  attachResumeSchema,
   draftRequestSchema,
   sendRequestSchema,
   setRecipientSchema,
   updateDraftSchema,
+  type AttachResumeInput,
   type DraftRequest,
   type SendRequestInput,
   type SetRecipientInput,
@@ -21,6 +28,7 @@ import {
 } from '@coldprep/shared';
 import { CurrentUserId } from '../common/decorators/current-user';
 import { ZodPipe } from '../common/zod-pipe';
+import { ValidationError } from '../common/errors';
 import { OutreachService } from './outreach.service';
 
 /** The user id always comes from the session (NFR-007). Nothing here sends an email. */
@@ -99,6 +107,42 @@ export class OutreachController {
     @Body(new ZodPipe(sendRequestSchema)) body: SendRequestInput,
   ) {
     return this.service.send(userId, id, body.token);
+  }
+
+  /** A file from the student's computer, to go with this email. */
+  @Post(':id/attachments')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: ATTACH_MAX_TOTAL_BYTES, files: 1 },
+    }),
+  )
+  attachFile(
+    @CurrentUserId() userId: string,
+    @Param('id') id: string,
+    @UploadedFile() file: { buffer: Buffer; originalname: string } | undefined,
+  ) {
+    if (!file) throw new ValidationError('Choose a file to attach.');
+    return this.service.addFile(userId, id, file);
+  }
+
+  /** The student's resume, attached by reference. */
+  @Post(':id/attachments/resume')
+  attachResume(
+    @CurrentUserId() userId: string,
+    @Param('id') id: string,
+    @Body(new ZodPipe(attachResumeSchema)) body: AttachResumeInput,
+  ) {
+    return this.service.addResume(userId, id, body.resumeId);
+  }
+
+  @Delete(':id/attachments/:attachmentId')
+  removeAttachment(
+    @CurrentUserId() userId: string,
+    @Param('id') id: string,
+    @Param('attachmentId') attachmentId: string,
+  ) {
+    return this.service.removeAttachment(userId, id, attachmentId);
   }
 
   @Delete(':id')
