@@ -30,7 +30,14 @@ describe('navigation map', () => {
     );
 
     expect(byGroup.Overview).toEqual(['Dashboard', 'Today', 'Calendar']);
-    expect(byGroup.Placement).toEqual(['On-Campus', 'Off-Campus', 'Applications', 'Companies']);
+    // The Placement Inbox (UI 22) has no place in UI 7's list; it sits beside Off-Campus (D-077).
+    expect(byGroup.Placement).toEqual([
+      'On-Campus',
+      'Off-Campus',
+      'Inbox',
+      'Applications',
+      'Companies',
+    ]);
     expect(byGroup.Preparation).toEqual(['Preparation', 'Tasks', 'Placement Memory']);
     expect(byGroup.Insights).toEqual(['Analytics']);
     expect(NAV_FOOTER.map((item) => item.label)).toEqual(['Settings', 'Integrations', 'Help']);

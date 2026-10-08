@@ -5,7 +5,7 @@ import type { ProviderName } from '@coldprep/integrations';
 import { CurrentUserId } from '../common/decorators/current-user';
 import { ValidationError } from '../common/errors';
 import { env } from '../config/config.module';
-import { IntegrationsService } from './integrations.service';
+import { IntegrationsService, toCapability } from './integrations.service';
 
 const providerParam = z
   .string()
@@ -38,8 +38,11 @@ export class IntegrationsController {
     @Param('provider') provider: string,
     @Body() body: { capability?: string } = {},
   ) {
-    const capability = body?.capability === 'MAIL_SEND' ? 'MAIL_SEND' : 'CALENDAR';
-    return this.integrations.startConnect(u, parseProvider(provider), capability);
+    return this.integrations.startConnect(
+      u,
+      parseProvider(provider),
+      toCapability(body?.capability),
+    );
   }
 
   /**
@@ -59,7 +62,7 @@ export class IntegrationsController {
     const result = await this.integrations.completeConnect(u, name, query);
     const base = `${env().WEB_ORIGIN[0] ?? 'http://localhost:3000'}/settings`;
     // Back to the part of Settings the student came from.
-    const section = result.capability === 'MAIL_SEND' ? 'email' : 'calendar';
+    const section = result.capability && result.capability !== 'CALENDAR' ? 'email' : 'calendar';
     const target = result.ok
       ? `${base}?section=${section}&connected=${name.toLowerCase()}`
       : `${base}?section=${section}&connect_error=${result.reason ?? 'failed'}&provider=${name.toLowerCase()}`;

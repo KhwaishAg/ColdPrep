@@ -27,6 +27,7 @@ import { SkeletonRows } from '@/components/shared/skeleton';
 import { EmptyState } from '@/components/shared/empty-state';
 import { toast } from '@/components/shared/toaster';
 import { FitBadge } from '@/components/fit/fit-badge';
+import { ApplicationEmails } from '@/components/inbox/application-emails';
 import { toneClasses } from '@/lib/tones';
 import type { ApplicationDetail as Detail, ApplicationEventRow } from './types';
 
@@ -34,8 +35,8 @@ const TABS = ['overview', 'timeline', 'emails', 'preparation', 'notes'] as const
 
 /**
  * Application detail (UI §21): header, stage control, and the tabs Overview,
- * Timeline, Emails, Preparation and Notes. Emails and Preparation say which
- * step fills them in rather than showing a tab that does nothing.
+ * Timeline, Emails, Preparation and Notes. Preparation says which step fills it in
+ * rather than showing a tab that does nothing.
  */
 export function ApplicationDetail({ id }: { id: string }): React.ReactElement {
   const detail = useApiResource<Detail>(`/applications/${id}`);
@@ -120,13 +121,7 @@ function Body({ app, reload }: { app: Detail; reload: () => void }): React.React
           <Timeline events={app.events} />
         </Tabs.Content>
         <Tabs.Content value="emails">
-          <Section title="Emails" iconName="Mail">
-            <EmptyState
-              iconName="Mail"
-              title="No emails yet."
-              description="Messages you send and the replies to them will be listed here once your mailbox is connected (step 4.2)."
-            />
-          </Section>
+          <ApplicationEmails applicationId={app.id} />
         </Tabs.Content>
         <Tabs.Content value="preparation">
           <Section title="Preparation" iconName="BookOpen">

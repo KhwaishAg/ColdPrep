@@ -24,6 +24,7 @@ import { PrismaClient } from '../generated/prisma';
 import { DEFAULT_REMINDER_OFFSETS, describeRule, planReminders } from '@coldprep/shared';
 import { createPgAdapter } from '../src/index';
 import { seedFit, seedIntelligence, seedOutreach } from './seed-intelligence';
+import { seedInbox } from './seed-inbox';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: path.resolve(here, '../../../.env'), quiet: true });
@@ -1618,6 +1619,9 @@ async function main(): Promise<void> {
     }
   }
   console.log(`  ${seededTasks23} demo tasks on the board`);
+
+  // --- step 4.2: replies waiting in the Placement Inbox ---------------------
+  await seedInbox(prisma, user.id);
 
   console.log('Done. Everything above is marked isDemo, so a real import replaces it cleanly.');
 }

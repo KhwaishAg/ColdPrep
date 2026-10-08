@@ -3,6 +3,10 @@ import { GoogleCalendar } from './calendar/google-calendar';
 import { GmailMail } from './mail/gmail';
 import { GraphMail } from './mail/graph-mail';
 import { FakeMail } from './mail/fake';
+import { FakeReader } from './mail/fake-reader';
+import { GmailReader } from './mail/gmail-reader';
+import { GraphReader } from './mail/graph-reader';
+import type { ReaderRegistry } from './mail-sync';
 import type { MailRegistry } from './mail-send';
 import { MicrosoftCalendar } from './calendar/microsoft-calendar';
 import type { CalendarRegistry } from './calendar-sync';
@@ -28,6 +32,11 @@ export * from './mail/mime';
 export * from './mail/gmail';
 export * from './mail/graph-mail';
 export * from './mail/fake';
+export * from './mail/reader';
+export * from './mail/gmail-reader';
+export * from './mail/graph-reader';
+export * from './mail/fake-reader';
+export * from './mail-sync';
 export * from './mail-send';
 export * from './storage';
 export * from './reminders';
@@ -74,11 +83,22 @@ export function createMailRegistry(
   };
 }
 
+export function createReaderRegistry(
+  credentials: ProviderCredentials,
+  http: HttpOptions = {},
+): ReaderRegistry {
+  return {
+    ...(credentials.google ? { GOOGLE: new GmailReader(http) } : {}),
+    ...(credentials.microsoft ? { MICROSOFT: new GraphReader(http) } : {}),
+  };
+}
+
 /** Test doubles for the registries, wired to the same fake providers. */
 export function createFakeRegistries(): {
   oauth: OAuthRegistry & Record<'GOOGLE' | 'MICROSOFT', FakeOAuth>;
   calendars: CalendarRegistry & Record<'GOOGLE' | 'MICROSOFT', FakeCalendar>;
   mail: MailRegistry & Record<'GOOGLE' | 'MICROSOFT', FakeMail>;
+  readers: ReaderRegistry & Record<'GOOGLE' | 'MICROSOFT', FakeReader>;
 } {
   return {
     oauth: {
@@ -91,5 +111,6 @@ export function createFakeRegistries(): {
     },
     calendars: { GOOGLE: new FakeCalendar('GOOGLE'), MICROSOFT: new FakeCalendar('MICROSOFT') },
     mail: { GOOGLE: new FakeMail('GOOGLE'), MICROSOFT: new FakeMail('MICROSOFT') },
+    readers: { GOOGLE: new FakeReader('GOOGLE'), MICROSOFT: new FakeReader('MICROSOFT') },
   };
 }

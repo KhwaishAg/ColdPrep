@@ -29,6 +29,9 @@ const IDENTITY = ['openid', 'email', 'profile'] as const;
 const CAPABILITY_SCOPES: Record<OAuthCapability, string> = {
   CALENDAR: 'https://www.googleapis.com/auth/calendar.events',
   MAIL_SEND: 'https://www.googleapis.com/auth/gmail.send',
+  // Read-only: it can read mail and cannot send, change or delete any. Asked for separately,
+  // and only when the student chooses to have replies tracked.
+  MAIL_READ: 'https://www.googleapis.com/auth/gmail.readonly',
 };
 
 const SCOPES = [...IDENTITY, CAPABILITY_SCOPES.CALENDAR] as const;

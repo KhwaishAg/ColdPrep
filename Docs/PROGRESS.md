@@ -18,7 +18,7 @@ What is built, step by step. Updated at the end of every step in
 | 3 | 3.2 Fit engine | **Done** | 2026-10-07 |
 | 3 | 3.3 Outreach drafts and composer | **Done** | 2026-10-07 |
 | 4 | 4.1 Email connection and sending | **Done** (live Gmail/Outlook check pending the console setup) | 2026-10-07 |
-| 4 | 4.2 Inbox intelligence | Not started | — |
+| 4 | 4.2 Inbox intelligence | **Done** (live Gmail reading pending the permission and a reconnect) | 2026-10-08 |
 | 4 | 4.3 Follow-ups | Not started | — |
 | 5 | 5.1 Preparation hub | Not started | — |
 | 5 | 5.2 Placement Memory | Not started | — |
@@ -421,7 +421,7 @@ SRS Phase 1: *the student can track a complete manual placement pipeline.* Met.
 | **Preparation progress** and **Analytics** sections on the dashboard (UI §41 items 5 and 6) | UI §9 | 5.1, 2.4 |
 | **Placement Readiness** counts application activity only; preparation, upcoming assessments and history are named in the UI as not counted yet | UI §10 | 5.3 |
 | "Overdue follow-ups" is wired but always 0 until follow-ups exist | FR-043 | 4.3 |
-| "Companies replied today" (UI §13 example) needs mail sync | FR-043 | 4.2 |
+| "Companies replied today" (UI §13 example): the replies are now stored, the dashboard tile is not wired to them | FR-043 | 4.3 |
 | Tasks added by quick add are findable by search but have no screen yet | FR-051 | 2.3 |
 | Events added by quick add have no calendar screen, and are not mirrored to Google or Microsoft | FR-044 | 2.2 |
 | The funnel's "Shortlisted" step is the ACKNOWLEDGED stage; campus drives that skip it count as having passed it | UI §14 | revisit in 2.4 |
@@ -1141,7 +1141,6 @@ needs the console setup below and the student's own confirmation to send a real 
 | Verification and password-reset emails are still logged, not sent. They come from the system, not from a student's mailbox, so they need a sender of their own. Decided 8 October: revisit when the app is complete (D-072) | FR-001 | when the app is complete |
 | Reminders by email are not sent. Decided 8 October: reminders stay in the app only for now (D-072); the channel stays in the schema | FR-045 | on request |
 | An email the provider accepted but whose answer was lost cannot be detected without reading the Sent folder, which this step deliberately cannot do; the student is asked to check | FR-029 | 4.2 (read permission, if chosen) |
-| Reading replies needs a separate read permission, asked for only then | FR-031 | 4.2 |
 | Follow-ups are a separate step | FR-028 | 4.3 |
 | Send limits are fixed numbers, not a setting | SRS 8.2 | on request |
 
@@ -1221,3 +1220,125 @@ come back. And "Write again" regenerated with no way to say what to change.
 - **Tests** — API integration (the note reaches the model, is kept, replaced, cleared and used
   by the pre-send check), shared (the note is a fact, allows what it states and nothing else),
   and four browser tests.
+
+---
+
+## Step 4.2 — Inbox intelligence
+
+Completed 8 October 2026.
+
+### Built
+
+**A separate, read-only permission (FR-030, FR-031)** — reading replies is its own permission,
+asked for only when the student chooses it: `gmail.readonly` for Google, `Mail.Read` for
+Microsoft. It cannot send, change or delete anything. It is asked for beside the permissions
+already held, so connecting it keeps sending and the calendar; a connection missing it after the
+consent screen (the box unticked) is refused with a sentence saying so. The Placement Inbox and
+Settings → Email Accounts both offer it, with what it does and does not allow.
+
+**What is read, and only that (FR-031, NFR-008)** — two places: the conversations ColdPrep
+started (looked at by their thread, for 90 days), and mail from the domains of companies the
+student has written to or is applying to. Nothing else in the mailbox is asked for: no listing,
+no labels, no folders, and a file attached to a message is never read. The first look goes back
+30 days; later ones overlap the last by a day. A message not from a tracked company and not in
+one of ColdPrep's conversations is never kept.
+
+**Matching (FR-032)** — a message in a conversation ColdPrep started is tied to that outreach,
+its application and company by the thread (`THREAD`). Mail from a tracked company in a new
+conversation is tied to the company by the sender's domain (`DOMAIN`), and to its application
+only when the company has exactly one open application; with several it is left unmatched, and
+the student chooses. The student's own replies sent from their mail program appear in the same
+thread, in order.
+
+**Reading a reply (FR-033, FR-034, NFR-016)** — plain rules read every reply first (pure, tested,
+and not movable by what the email says): a rejection, an invitation to talk or to be assessed
+(with the assessment, technical or HR stage it points to), a plain reply, an automatic reply or a
+delivery failure. What the sender quoted of ColdPrep's own email is not counted as theirs. When
+a rejection and an invitation are both in it, or there is too little to go on, it is marked
+*Needs your decision* with nothing pre-chosen. When a model is on, it gives a second opinion on a
+reply from a person and is believed only if it quotes words that are really in the email. Where it
+and the rules agree the confidence rises a little; where they disagree the result says so, in a
+sentence, and asks the student. A model's confidence is capped, and it is told the email is data.
+Every reading is a suggestion with its words, its confidence (High, Medium or Low) and whether
+a model helped; nothing is changed by it.
+
+**Confirm or Ignore (FR-034)** — the only place an email changes an application, and only on
+Confirm. It writes a `REPLY_RECEIVED` event to the application's timeline (source `EMAIL_SYNC`,
+with a label and ids, never the text), marks the email it answered as replied, moves the stage
+through the application's own rules as a separate event, and writes an audit entry. A move that
+would go backwards, or out of a finished stage, is not made: it is left to the student, with a
+sentence saying why. An unclear reply cannot be confirmed until the student picks what it is, or
+records it as a reply only. A newer reply in the same conversation replaces an earlier question
+about it.
+
+**The Placement Inbox (UI 22)** — a new page: All, Replies, Interviews and Follow-ups tabs with
+counts, conversations newest first, and for each its company, application, sender, a preview and a
+status badge (icon and word, never colour alone). Opening one shows the whole conversation as
+plain text on the left (never as markup) and, on the right, the application and the suggestion
+with Confirm and Ignore. "Check now" runs a look and follows it; ColdPrep also looks every ten
+minutes. Follow-ups stays empty until step 4.3.
+
+**Emails tab (FR-035)** — the application's Emails tab lists what was sent and what came back,
+oldest first, each reply linking to its conversation.
+
+**Failures (FR-036)** — a failed look is written to the account in a sentence, on Settings and on
+the inbox. A rate limit, an outage or a lost connection is retried with backoff; the last attempt
+gives up and tells the student once. A revoked permission is not retried: the account is marked
+as needing a reconnect and the inbox says so. A message is stored once whatever happens to the
+job, so a retry cannot duplicate anything.
+
+**Privacy (NFR-008)** — "Delete synced email" in Settings deletes every reply ColdPrep has stored
+and the suggestions made from them (after saying what that means). Disconnecting a provider
+deletes them too. Emails ColdPrep sent stay, and so do confirmed events on an application's
+timeline. Both are audited (`EMAIL_DATA_DELETED`).
+
+**API** — `GET /inbox/status`, `GET /inbox?tab=`, `GET /inbox/messages/:id`,
+`GET /inbox/applications/:id/emails`, `POST /inbox/sync` (a job id back),
+`POST /inbox/suggestions/:id/confirm`, `POST /inbox/suggestions/:id/ignore`,
+`DELETE /inbox/synced`; `POST /integrations/:provider/connect` now accepts `MAIL_READ`.
+
+**Data** — one migration: which application and company a message belongs to and how it was
+matched, a suggestion's `ambiguous` flag and its evidence, and two audit actions. Demo data:
+three replies in three states on three demo applications, each marked demo.
+
+### Exit condition (SRS §12.4)
+
+| Criterion | Result |
+| --- | --- |
+| A relevant reply can be associated with its existing thread and application after a sync | Pass. A reply in a conversation ColdPrep started is stored against its outreach, application and company; mail from a tracked company in a new conversation is matched by domain, and left unmatched when there are several applications (API integration, 36 tests, against fake mailboxes) |
+| High-confidence suggestions are shown; ambiguous messages are not silently converted | Pass. A clear reply is shown with its confidence, words and stage; a reply that says two things is marked *Needs your decision*, cannot be confirmed without a choice, and changes nothing until then. A model's disagreement, a made-up quotation and an instruction hidden in an email are each covered |
+| Confirmed status changes appear in the application timeline | Pass. Confirming writes the reply event and the stage move as separate timeline events with source `EMAIL_SYNC`, marks the outreach replied and audits it; a move that would rewrite history is not made |
+| Repeated synchronisation does not duplicate the same email event | Pass. Three looks in a row store one copy; a transient failure followed by a retry stores each message once and clears the error |
+
+Checks run on 8 October: lint, typecheck and format clean; unit and integration tests pass
+(shared 218, ai 19, integrations 66, ingestion 21, web 40, API 309, including 36 for the inbox);
+the whole Playwright suite passes on desktop, tablet and mobile (567 passed, 3 skipped as
+before, including 78 for the inbox, and one against the real API for an application's Emails
+tab). The Gmail and Outlook readers are tested against recorded-shape responses, not a real
+mailbox.
+
+Not verified: reading a real Gmail inbox. It needs the `gmail.readonly` scope added in Google
+Cloud and the student to reconnect Gmail and approve it. Until then every path is proven against
+a fake mailbox that answers as the providers document.
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| Reading a real Gmail inbox has not been run; needs the `gmail.readonly` scope added in Google Cloud (Data Access), then Settings → Email Accounts → Allow reading replies | FR-031 | when tried live |
+| Outlook reading has not been run live (Microsoft is not configured) | FR-031 | when configured |
+| Mail from a company on an address at a different domain (a job-board portal, a recruiting agency) is not found unless it is in a thread ColdPrep started. A way to add a domain to watch was not built | FR-031 | on request |
+| The dashboard's "Companies replied today" tile is not wired to the stored replies | FR-043 | 4.3 |
+| The Follow-ups tab is empty, and a reply does not yet cancel a scheduled follow-up | FR-028, FR-040 | 4.3 |
+| A delivery failure is shown and closed, but does not mark the outreach as bounced | FR-036 | on request |
+| An offer is read as "other", with the rationale saying so; the spec's four classes have no offer. The student moves the stage themselves | FR-033 | by design |
+| Conversations older than 90 days are not looked at again; the inbox lists the newest 300 | FR-031 | by design |
+| Outlook mail from named domains is read from the newest five pages of recent mail and filtered here, because Graph cannot filter on the end of an address | FR-031 | on request |
+| The reply rules are English-only | FR-033 | on request |
+
+### Notes
+
+- A test of the rules found that a reply containing the word "interview" is read as an
+  invitation whatever the rest says, including one that was planted. That is why the model's
+  opinion and the student's confirmation both stand between a reading and any change.
+- Before this step the application's Emails tab said "arrives in step 4.2". It now lists emails.

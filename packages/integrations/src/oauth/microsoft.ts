@@ -25,6 +25,7 @@ const BASE = [
 const CAPABILITY_SCOPES: Record<OAuthCapability, string> = {
   CALENDAR: 'https://graph.microsoft.com/Calendars.ReadWrite',
   MAIL_SEND: 'https://graph.microsoft.com/Mail.Send',
+  MAIL_READ: 'https://graph.microsoft.com/Mail.Read',
 };
 
 const SCOPES = [...BASE, CAPABILITY_SCOPES.CALENDAR] as const;

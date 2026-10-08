@@ -79,6 +79,9 @@ function MailRow({
   const canSend = Boolean(account?.capabilities.includes('MAIL_SEND'));
   const connected = account?.status === 'CONNECTED' && canSend;
   const alsoCalendar = Boolean(account?.capabilities.includes('CALENDAR'));
+  const hasRead = Boolean(account?.capabilities.includes('MAIL_READ'));
+  const reading = hasRead && account?.status === 'CONNECTED';
+  const [confirmingDelete, setConfirmingDelete] = React.useState(false);
   const status = connected
     ? CONNECTION_STATUS_LABELS.CONNECTED
     : account && canSend
@@ -101,6 +104,43 @@ function MailRow({
         error instanceof ApiRequestError ? error.message : `Could not start connecting ${name}.`,
       );
       setBusy(false);
+    }
+  }
+
+  /** Asks for the separate, read-only permission to see replies. */
+  async function allowReading(): Promise<void> {
+    setBusy(true);
+    try {
+      const { authUrl } = await apiSend<{ authUrl: string }>(
+        'POST',
+        `/integrations/${slug}/connect`,
+        { capability: 'MAIL_READ' },
+      );
+      window.location.assign(authUrl);
+    } catch (error) {
+      toast.error(
+        error instanceof ApiRequestError ? error.message : `Could not start connecting ${name}.`,
+      );
+      setBusy(false);
+    }
+  }
+
+  /** Deletes the replies ColdPrep has stored (NFR-008). */
+  async function deleteSynced(): Promise<void> {
+    setBusy(true);
+    try {
+      const { deleted } = await apiSend<{ deleted: number }>('DELETE', '/inbox/synced');
+      toast.success(
+        deleted === 0
+          ? 'There was no synced email to delete.'
+          : `Deleted ${deleted} synced message${deleted === 1 ? '' : 's'}.`,
+      );
+      announceChange();
+    } catch (error) {
+      toast.error(error instanceof ApiRequestError ? error.message : 'Could not delete that.');
+    } finally {
+      setBusy(false);
+      setConfirmingDelete(false);
     }
   }
 
@@ -160,7 +200,7 @@ function MailRow({
             {account && canSend ? 'Reconnect' : `Connect ${name}`}
           </Button>
         ) : null}
-        {account && canSend && account.status !== 'DISCONNECTED' ? (
+        {account && (canSend || hasRead) && account.status !== 'DISCONNECTED' ? (
           confirming ? (
             <>
               <Button size="sm" variant="danger" disabled={busy} onClick={() => void disconnect()}>
@@ -183,6 +223,58 @@ function MailRow({
         ) : null}
       </div>
 
+      {connection.configured ? (
+        <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border-subtle pt-2">
+          <p className="min-w-0 flex-1 text-xs leading-relaxed text-text-secondary">
+            {reading
+              ? 'Replies: ColdPrep checks for replies to your emails and for mail from the companies you track, read-only, and shows them in the Placement Inbox.'
+              : 'Replies: not read. Allow it to see replies in the Placement Inbox. This is a separate, read-only permission: ColdPrep cannot send, change or delete anything in your mailbox with it.'}
+          </p>
+          {reading ? (
+            confirmingDelete ? (
+              <>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() => void deleteSynced()}
+                >
+                  Confirm delete
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setConfirmingDelete(false)}>
+                  Cancel
+                </Button>
+              </>
+            ) : (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => setConfirmingDelete(true)}
+              >
+                Delete synced email
+              </Button>
+            )
+          ) : (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => void allowReading()}
+            >
+              {hasRead ? 'Reconnect to read replies' : 'Allow reading replies'}
+            </Button>
+          )}
+          {confirmingDelete ? (
+            <p className="basis-full text-xs leading-relaxed text-text-muted">
+              This deletes every reply ColdPrep has stored, and the suggestions made from them.
+              Emails you sent from ColdPrep stay. Replies you have already confirmed stay on your
+              applications' timelines.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       {confirming ? (
         <p className="basis-full rounded-control bg-surface-2 px-3 py-2 text-xs leading-relaxed text-text-secondary">
           ColdPrep will delete the stored tokens
@@ -192,6 +284,7 @@ function MailRow({
           {alsoCalendar
             ? `This also disconnects your ${connection.name} calendar, because it is the same connection. Emails already sent stay sent.`
             : 'Emails already sent stay sent.'}
+          {hasRead ? ' Replies ColdPrep read from your inbox are deleted too.' : ''}
         </p>
       ) : null}
     </SectionRow>

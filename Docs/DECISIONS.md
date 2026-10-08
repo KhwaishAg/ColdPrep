@@ -1114,3 +1114,67 @@ is limited to 3 MB from ColdPrep and a larger email says so and suggests Gmail, 
 failing at the provider. Gmail is sent through its documented upload route for messages with
 files rather than the plain JSON route.
 
+---
+
+## D-077 — The Placement Inbox is in the sidebar
+
+**Step 4.2** · UI 7, UI 22.
+
+UI §22 specifies the Placement Inbox but UI §7's navigation does not list it or say where it is
+reached from. It is a top-level item in the Placement group beside Off-Campus: replies belong to
+on-campus and off-campus applications alike, so it does not sit under either. The navigation test
+that checks UI 7's list was updated to include it.
+
+---
+
+## D-078 — Read-only access, and what ColdPrep looks at with it
+
+**Step 4.2** · FR-031, NFR-008, SRS 6.2.
+
+Reading the text of a reply needs a read scope. `gmail.readonly` and `Mail.Read` are the smallest
+that do, and they can read the whole mailbox, so the limit is in what ColdPrep asks for: the
+conversations it started, and mail from the domains of companies the student is tracking. That
+catches an invitation that arrives as a new message from a recruiter at the same company, which
+conversations alone would miss, without reading anything else. It is a separate permission, asked
+for only when the student chooses it, and nothing in the mailbox is changed by it. What is kept
+is the text of messages that matched, up to 20,000 characters each, because the thread view needs
+it; it can be deleted at any time and goes when the account is disconnected.
+
+---
+
+## D-079 — Rules first, a model second, and the student last
+
+**Step 4.2** · FR-033, FR-034, NFR-016, SRS 11.
+
+A reply is read by plain rules before anything else. They are explainable, cost nothing, and
+cannot be talked into a result by the email they read. A model is a second opinion, used only
+on mail from a person, and it counts only if it quotes words that really are in the email, so a
+made-up reason or an instruction hidden in the text has nothing to stand on. When the two agree
+the confidence rises a little; when they disagree the result says so and is left to the student
+rather than choosing a winner. Whatever the reading, it is only a suggestion.
+
+---
+
+## D-080 — Nothing changes without Confirm, and history is never rewritten
+
+**Step 4.2** · FR-034, NFR-015, NFR-016.
+
+Even a high-confidence reading changes nothing until the student confirms it, because the spec
+asks for suggestions and a wrong automatic rejection would cost more than a click. Confirming
+writes the reply as an event and moves the stage as its own event, through the application's
+existing rules. A move that would go backwards or out of a finished stage is not made, and the
+student is told: that is a correction, and corrections are the student's to make on the
+application. An unclear reading offers no default.
+
+---
+
+## D-081 — Disconnecting takes the replies with it
+
+**Step 4.2** · NFR-008.
+
+Disconnecting a provider deletes the replies read through it, as well as the tokens, because a
+student who withdraws access does not expect ColdPrep to keep what that access brought in.
+"Delete synced email" does the same without disconnecting. What the student confirmed stays: the
+reply event on the application's timeline is their record of what happened, and ColdPrep's own
+sent emails are theirs. Both deletions are audited.
+

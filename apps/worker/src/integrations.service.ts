@@ -2,12 +2,14 @@ import { Injectable } from '@nestjs/common';
 import {
   CalendarSyncRunner,
   MailSendRunner,
+  MailSyncRunner,
   S3AttachmentReader,
   TokenCipher,
   TokenManager,
   createCalendarRegistry,
   createMailRegistry,
   createOAuthRegistry,
+  createReaderRegistry,
   type ProviderCredentials,
 } from '@coldprep/integrations';
 import { workerEnv } from './config';
@@ -25,6 +27,7 @@ import { JobRecordService } from './job-record.service';
 export class WorkerIntegrations {
   private calendar: CalendarSyncRunner | undefined;
   private mail: MailSendRunner | undefined;
+  private sync: MailSyncRunner | undefined;
 
   constructor(private readonly jobRecords: JobRecordService) {}
 
@@ -87,6 +90,18 @@ export class WorkerIntegrations {
       );
     }
     return this.calendar;
+  }
+
+  get mailSync(): MailSyncRunner {
+    if (!this.sync) {
+      const credentials = this.credentials();
+      this.sync = new MailSyncRunner(
+        this.jobRecords.client,
+        this.tokens(credentials),
+        createReaderRegistry(credentials),
+      );
+    }
+    return this.sync;
   }
 
   get mailSend(): MailSendRunner {

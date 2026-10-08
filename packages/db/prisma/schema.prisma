@@ -559,6 +559,7 @@ model Company {
   tasks            Task[]
   preparationPlans PreparationPlan[]
   outreaches       Outreach[]
+  emailMessages    EmailMessage[]
 
   @@unique([userId, domain])
   @@index([userId, name])
@@ -705,6 +706,7 @@ model Application {
   events            ApplicationEvent[]
   applicationNotes  ApplicationNote[]
   outreaches        Outreach[]
+  emailMessages     EmailMessage[]
   campusStages      CampusProcessStage[]
   campusEvents      CampusEvent[]
   calendarEvents    CalendarEvent[]
@@ -1044,12 +1046,21 @@ model EmailMessage {
   outreach           Outreach?         @relation(fields: [outreachId], references: [id], onDelete: SetNull)
   connectedAccountId String?
   connectedAccount   ConnectedAccount? @relation(fields: [connectedAccountId], references: [id], onDelete: SetNull)
+  /// FR-032: the application and company a message was matched to, and how: THREAD (the
+  /// conversation ColdPrep started) or DOMAIN (the sender is at a company being tracked).
+  applicationId      String?
+  application        Application?      @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  companyId          String?
+  company            Company?          @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  matchedBy          String?
 
   replySuggestions ReplySuggestion[]
 
   @@unique([userId, provider, providerMessageId])
   @@index([userId, providerThreadId, sentAt])
   @@index([outreachId, sentAt])
+  @@index([userId, applicationId, sentAt])
+  @@index([userId, direction, sentAt])
 }
 
 /// FR-033, FR-034. A suggestion, never an applied change: low confidence or an
@@ -1061,6 +1072,10 @@ model ReplySuggestion {
   /// Why the classifier thinks so, shown in the suggestion panel (UI 22).
   rationale      String?
   suggestedStage ApplicationStage?
+  /// The signals disagreed or were too few: the student picks, nothing is pre-chosen (FR-034).
+  ambiguous      Boolean             @default(false)
+  /// The words in the email the reading rests on, so it can be checked.
+  evidence       String?
   status         SuggestionStatus    @default(PENDING)
   modelVersion   String?
   promptVersion  String?
@@ -2107,6 +2122,8 @@ enum AuditAction {
   DATA_EXPORTED
   ACCOUNT_DELETION_REQUESTED
   STOP_CONTACT_SET
+  REPLY_SUGGESTION_RESOLVED
+  EMAIL_DATA_DELETED
 }
 
 enum ReminderChannel {

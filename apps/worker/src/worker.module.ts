@@ -4,7 +4,7 @@ import { ALL_QUEUE_NAMES } from '@coldprep/shared';
 import { workerEnv } from './config';
 import { JobRecordService } from './job-record.service';
 
-import { MailSyncProcessor } from './processors/mail-sync.processor';
+import { MailSyncProcessor, MailSyncScheduler } from './processors/mail-sync.processor';
 import { MailSendProcessor } from './processors/mail-send.processor';
 import { ReminderScheduler, RemindersProcessor } from './processors/reminders.processor';
 import { WorkerIntegrations } from './integrations.service';
@@ -36,6 +36,7 @@ import { CalendarSyncProcessor } from './processors/calendar-sync.processor';
     JobRecordService,
     WorkerIntegrations,
     ReminderScheduler,
+    MailSyncScheduler,
     MailSyncProcessor,
     MailSendProcessor,
     RemindersProcessor,

@@ -329,6 +329,8 @@ export const AUDIT_ACTIONS = [
   'DATA_EXPORTED',
   'ACCOUNT_DELETION_REQUESTED',
   'STOP_CONTACT_SET',
+  'REPLY_SUGGESTION_RESOLVED',
+  'EMAIL_DATA_DELETED',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

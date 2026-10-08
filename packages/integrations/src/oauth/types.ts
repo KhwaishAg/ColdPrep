@@ -4,7 +4,7 @@ import type { ProviderName } from '../errors';
  * What a connection may be used for. Each is a separate permission the student is shown
  * and can decline, and ColdPrep asks for the smallest one that does the job (SRS 6.2).
  */
-export type OAuthCapability = 'CALENDAR' | 'MAIL_SEND';
+export type OAuthCapability = 'CALENDAR' | 'MAIL_SEND' | 'MAIL_READ';
 
 /** What a token endpoint gives back, with the expiry as a point in time. */
 export interface TokenSet {

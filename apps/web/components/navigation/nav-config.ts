@@ -74,6 +74,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         description: 'Your outreach pipeline, companies and contacts',
       },
       {
+        label: 'Inbox',
+        href: '/inbox',
+        iconName: 'Inbox',
+        showIcon: true,
+        title: 'Placement Inbox',
+        description: 'Replies to your emails, and what each one means',
+      },
+      {
         label: 'Applications',
         href: '/applications',
         iconName: 'Briefcase',

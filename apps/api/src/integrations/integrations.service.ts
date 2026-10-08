@@ -10,13 +10,21 @@ export type RevocationResult = 'REVOKED' | 'UNSUPPORTED' | 'FAILED';
 
 const PROVIDERS: ProviderName[] = ['GOOGLE', 'MICROSOFT'];
 
+/** What a request says it wants to connect; anything unrecognised is the calendar. */
+export function toCapability(value: unknown): OAuthCapability {
+  return value === 'MAIL_SEND' || value === 'MAIL_READ' ? value : 'CALENDAR';
+}
+
+const GRANT_PATTERNS: Record<OAuthCapability, RegExp> = {
+  MAIL_SEND: /(gmail\.send|Mail\.Send)$/i,
+  // Read-only, and not the broader scopes that would also read: `Mail.Read` must end the scope.
+  MAIL_READ: /(gmail\.readonly|Mail\.Read)$/i,
+  CALENDAR: /(calendar\.events|Calendars\.ReadWrite|fake\.calendar)$/i,
+};
+
 /** Whether the scopes a provider reports granted include what a capability needs. */
 function grants(capability: OAuthCapability, scopes: readonly string[]): boolean {
-  const wanted =
-    capability === 'MAIL_SEND'
-      ? /(gmail\.send|Mail\.Send)$/i
-      : /(calendar\.events|Calendars\.ReadWrite|fake\.calendar)$/i;
-  return scopes.some((s) => wanted.test(s));
+  return scopes.some((s) => GRANT_PATTERNS[capability].test(s));
 }
 
 /** Where a student removes an app's permission when ColdPrep cannot do it for them. */
@@ -97,7 +105,9 @@ export class IntegrationsService {
     });
     const have = existing
       .flatMap((a) => a.capabilities)
-      .filter((c): c is OAuthCapability => c === 'CALENDAR' || c === 'MAIL_SEND');
+      .filter(
+        (c): c is OAuthCapability => c === 'CALENDAR' || c === 'MAIL_SEND' || c === 'MAIL_READ',
+      );
     const state = this.kit.signer.sign({ uid: userId, provider, capability });
     return { authUrl: oauth.authorizationUrl(state, [...new Set([...have, capability])]) };
   }
@@ -121,7 +131,7 @@ export class IntegrationsService {
       return {
         ok: false,
         reason: 'denied',
-        capability: asked?.capability === 'MAIL_SEND' ? 'MAIL_SEND' : 'CALENDAR',
+        capability: toCapability(asked?.capability),
       };
     }
 
@@ -133,7 +143,7 @@ export class IntegrationsService {
 
     const oauth = this.kit.oauth[provider];
     if (!oauth) return { ok: false, reason: 'failed' };
-    const capability: OAuthCapability = state.capability === 'MAIL_SEND' ? 'MAIL_SEND' : 'CALENDAR';
+    const capability: OAuthCapability = toCapability(state.capability);
 
     try {
       const tokens = await oauth.exchangeCode(query.code);
@@ -264,7 +274,9 @@ export class IntegrationsService {
         revocation = 'FAILED';
       }
 
-      await this.prisma.$transaction([
+      // What was read from the inbox goes with the connection (NFR-008): the student asked
+      // ColdPrep to stop having access, so it does not keep what that access brought in.
+      const [, , , removed] = await this.prisma.$transaction([
         this.prisma.connectedAccount.update({
           where: { id: account.id },
           data: {
@@ -291,7 +303,19 @@ export class IntegrationsService {
           where: { userId, calendarAccountId: account.id },
           data: { calendarAccountId: null },
         }),
+        this.prisma.emailMessage.deleteMany({
+          where: { userId, connectedAccountId: account.id, direction: 'INBOUND' },
+        }),
       ]);
+      if (removed.count > 0) {
+        await this.audit.record({
+          userId,
+          action: 'EMAIL_DATA_DELETED',
+          entityType: 'ConnectedAccount',
+          entityId: account.id,
+          metadata: { messages: removed.count, reason: 'disconnected' },
+        });
+      }
 
       await this.audit.record({
         userId,

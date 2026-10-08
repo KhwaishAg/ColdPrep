@@ -29,6 +29,7 @@ import { MemoryModule } from './memory/memory.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { SearchModule } from './search/search.module';
 import { IntegrationsModule } from './integrations/integrations.module';
+import { InboxModule } from './inbox/inbox.module';
 import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
@@ -67,6 +68,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     AnalyticsModule,
     SearchModule,
     IntegrationsModule,
+    InboxModule,
     NotificationsModule,
   ],
   providers: [

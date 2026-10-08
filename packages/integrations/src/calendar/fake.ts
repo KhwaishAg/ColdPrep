@@ -97,6 +97,9 @@ export class FakeOAuth implements OAuthProvider {
       ...(this.lastCapabilities.includes('MAIL_SEND') && this.grantMail
         ? ['https://www.googleapis.com/auth/gmail.send']
         : []),
+      ...(this.lastCapabilities.includes('MAIL_READ') && this.grantMail
+        ? ['https://www.googleapis.com/auth/gmail.readonly']
+        : []),
     ];
   }
 
