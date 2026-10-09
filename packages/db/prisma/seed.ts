@@ -25,6 +25,7 @@ import { DEFAULT_REMINDER_OFFSETS, describeRule, planReminders } from '@coldprep
 import { createPgAdapter } from '../src/index';
 import { seedFit, seedIntelligence, seedOutreach } from './seed-intelligence';
 import { seedInbox } from './seed-inbox';
+import { seedPreparation } from './seed-preparation';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: path.resolve(here, '../../../.env'), quiet: true });
@@ -1622,6 +1623,9 @@ async function main(): Promise<void> {
 
   // --- step 4.2: replies waiting in the Placement Inbox ---------------------
   await seedInbox(prisma, user.id);
+
+  // --- step 5.1: preparation plans with progress from study time -------------
+  await seedPreparation(prisma, user.id);
 
   console.log('Done. Everything above is marked isDemo, so a real import replaces it cleanly.');
 }

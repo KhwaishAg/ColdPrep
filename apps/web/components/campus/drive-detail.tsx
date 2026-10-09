@@ -34,6 +34,7 @@ import { SkeletonRows } from '@/components/shared/skeleton';
 import { StatusBadge, StatusInline } from '@/components/shared/status-badge';
 import { toast } from '@/components/shared/toaster';
 import { AddToCalendarButton } from '@/components/calendar/add-to-calendar';
+import { ChecklistSection, PlansSection, usePlansFor } from '@/components/preparation/plans-for';
 import { AddStageDialog } from './add-stage-dialog';
 import { EditDriveDialog } from './edit-drive-dialog';
 import { EventDialog, type EventDialogTarget } from './event-dialog';
@@ -56,8 +57,7 @@ const RULE_STATUS: Record<RuleResult['status'], StatusDescriptor> = {
 
 /**
  * On-campus company detail (UI §16): the process stepper, events, eligibility
- * and the preparation panels. Preparation shows what it will hold rather than
- * invented numbers; the bars and checklist are real in step 5.1.
+ * and the preparation panels: the bars and the checklist of this company's plan.
  */
 export function DriveDetailPage({ id }: { id: string }): React.ReactElement {
   const detail = useApiResource<DriveDetail>(`/campus/drives/${id}`);
@@ -84,6 +84,11 @@ function Body({ drive }: { drive: DriveDetail }): React.ReactElement {
   const [ruleTarget, setRuleTarget] = React.useState<RuleDialogTarget | null>(null);
   const [stage, setStage] = React.useState<ProcessStageRow | null>(null);
   const [addingStage, setAddingStage] = React.useState(false);
+  // The bars and the checklist are one plan's, so both read from the same request.
+  const planLink = drive.application
+    ? { applicationId: drive.application.id, stage: drive.application.stage }
+    : { companyId: drive.company.id };
+  const plans = usePlansFor(planLink);
 
   return (
     <>
@@ -119,14 +124,7 @@ function Body({ drive }: { drive: DriveDetail }): React.ReactElement {
             onEdit={(event) => setEventTarget({ driveId: drive.id, event })}
           />
 
-          <Section title="Preparation" iconName="BookOpen">
-            <EmptyState
-              iconName="BookOpen"
-              size="inline"
-              title="Preparation progress is not tracked yet."
-              description="Bars for DSA, SQL, OOP and projects, drawn from your real practice, arrive with the preparation hub (step 5.1)."
-            />
-          </Section>
+          <PlansSection link={planLink} plans={plans} />
 
           <History drive={drive} />
         </div>
@@ -139,14 +137,7 @@ function Body({ drive }: { drive: DriveDetail }): React.ReactElement {
           />
           <RegistrationSection drive={drive} />
           <DetailsSection drive={drive} />
-          <Section title="Preparation checklist" iconName="CheckSquare">
-            <EmptyState
-              iconName="CheckSquare"
-              size="inline"
-              title="No checklist yet."
-              description="A checklist for this company, built from its process, arrives with step 5.1."
-            />
-          </Section>
+          <ChecklistSection plans={plans} />
         </div>
       </div>
 

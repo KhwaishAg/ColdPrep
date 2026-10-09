@@ -119,6 +119,7 @@ export default tseslint.config(
       'packages/db/prisma/seed.ts',
       'packages/db/prisma/seed-intelligence.ts',
       'packages/db/prisma/seed-inbox.ts',
+      'packages/db/prisma/seed-preparation.ts',
       'scripts/**/*.mjs',
     ],
     rules: {

@@ -37,6 +37,7 @@ import { Skeleton, SkeletonMetrics, SkeletonRows } from '@/components/shared/ske
 import { AddApplicationDialog } from '@/components/applications/add-application-dialog';
 import type { CompanyListRow } from '@/components/applications/types';
 import { QuickEventDialog, QuickTaskDialog } from './quick-add-dialogs';
+import { PreparationSection } from './preparation-section';
 import { TodaySection } from './today-section';
 import { WelcomeGate } from './welcome-gate';
 
@@ -142,6 +143,7 @@ export function DashboardPage(): React.ReactElement {
         <div className="order-2 flex flex-col gap-4">
           <PulseSection state={dash} />
           <AttentionSection state={dash} />
+          <PreparationSection />
         </div>
       </div>
 

@@ -1250,3 +1250,97 @@ A stopped address cannot be sent to by hand, as a follow-up, or by a send that w
 it was stopped. It is by address, because that is what a person asking to be left alone is
 identified by, and it is reversible from Settings. It is audited by the address's domain only.
 
+
+---
+
+## D-088 — Progress is derived from study time, never typed in
+
+**Step 5.1** · FR-060, FR-061, FR-054.
+
+A topic's progress is the minutes of study logged on it since its plan began, out of a target, and
+nothing else. There is no percentage a student can drag, and no "mark as 80%". Finishing a
+preparation task already writes a study session (FR-054), and so does time logged on a plan or
+against a topic on the board, so all three move the same bar and none is counted twice. The
+alternative, an editable slider, would be quicker to fill and would make every bar a statement of
+how the student felt that day, which is the thing the hub exists not to be. Confidence is kept
+separately, as the student's own word ("shaky", "getting there", "confident"), and does not change
+a bar.
+
+---
+
+## D-089 — A session counts by when it ended, and only after the plan began
+
+**Step 5.1** · FR-060.
+
+Time studied before a plan was made does not count towards it: a plan started today for an
+interview next week starts at nothing, however much was done last month, so its bar says how far
+the preparation for *that* interview has got. A session is placed by the time it ended, not
+started, because a session logged now for forty minutes started forty minutes ago and would
+otherwise fall just before a plan made a moment earlier. (An early version compared start times
+and dropped exactly those sessions; the integration tests caught it.) The history stays: deleting
+a plan keeps every study session, because the time was still spent.
+
+---
+
+## D-090 — Targets by kind of topic, changeable per topic
+
+**Step 5.1** · FR-061.
+
+"Ready" has to mean some amount of time. The defaults are 90 to 150 minutes a topic, set per
+category in one place (`DEFAULT_TARGET_MINUTES`): more for DSA and system design, less for OS,
+DBMS and networks, which are read more than practised. They are starting points, not claims about
+what an interview needs, and each can be changed per topic (15 to 3000 minutes). The bar for a
+group of topics is minutes done over minutes asked, so a topic with a larger target counts for
+more and nothing counts for more than its target: extra time on one topic does not hide a gap in
+another.
+
+---
+
+## D-091 — A plan starts from its kind of round
+
+**Step 5.1** · FR-060, UI §16.
+
+A new plan is for an online assessment, a technical interview, an HR interview or the whole
+process, and starts with the topics that round usually covers and a checklist for it, all of which
+can be edited. The kind comes from the calendar event or the application's stage where there is
+one. This keeps "start a plan" to one choice, and the alternative of an empty plan to fill in by
+hand would have made a student do the planning the hub is meant to save. The topics and the
+checklist are templates, not advice: nothing about a company is claimed in them beyond its name.
+
+---
+
+## D-092 — The hub counts a topic once, and only for plans being worked on
+
+**Step 5.1** · UI §26.
+
+Two plans can cover the same topic (two companies, both wanting DSA). The overall figure and the
+category bars merge them, taking the larger target and the larger amount studied, so preparing for
+two companies neither counts DSA twice nor hides it. Only active plans count: a paused, finished
+or archived plan is history, so pausing a plan after an interview takes its topics out of the
+figure instead of leaving a permanently half-full bar.
+
+---
+
+## D-093 — What to prepare first is weighted by the round
+
+**Step 5.1** · UI §26.
+
+For each interview or assessment in the next 30 days the hub names up to three categories to work
+on first: the minutes still to do in each, multiplied by how much that kind of round leans on it
+(DSA 3 for an assessment, behavioural 3 for an HR round, and so on), with ties broken by name. A
+category with nothing left is not listed. With a plan, it uses the plan's topics; without one, it
+uses the round's template topics and the study of the last 30 days, and says there is no plan yet.
+The weights are rules in `packages/shared`, written down and tested, not a model's opinion, which
+is also why they can be explained.
+
+---
+
+## D-094 — The stored progress columns are a cache
+
+**Step 5.1** · FR-054.
+
+`TopicProgress` already has columns for progress and logged minutes. They are refreshed whenever a
+plan is read, and nothing reads them: every screen is drawn from the figure worked out from study
+sessions on that request. A stored percentage that something else could read would be the second
+source of truth the derived design avoids, and would go stale as soon as a task was finished on
+the board. They stay so a report or query can use them later without recomputing.

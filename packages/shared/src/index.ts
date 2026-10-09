@@ -30,3 +30,5 @@ export * from './replies';
 export * from './schemas/replies';
 export * from './follow-ups';
 export * from './schemas/follow-ups';
+export * from './preparation';
+export * from './schemas/preparation';

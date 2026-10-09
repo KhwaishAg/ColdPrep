@@ -28,6 +28,7 @@ import { EmptyState } from '@/components/shared/empty-state';
 import { toast } from '@/components/shared/toaster';
 import { FitBadge } from '@/components/fit/fit-badge';
 import { ApplicationEmails } from '@/components/inbox/application-emails';
+import { PlansSection, usePlansFor } from '@/components/preparation/plans-for';
 import { toneClasses } from '@/lib/tones';
 import type { ApplicationDetail as Detail, ApplicationEventRow } from './types';
 
@@ -35,8 +36,7 @@ const TABS = ['overview', 'timeline', 'emails', 'preparation', 'notes'] as const
 
 /**
  * Application detail (UI §21): header, stage control, and the tabs Overview,
- * Timeline, Emails, Preparation and Notes. Preparation says which step fills it in
- * rather than showing a tab that does nothing.
+ * Timeline, Emails, Preparation and Notes.
  */
 export function ApplicationDetail({ id }: { id: string }): React.ReactElement {
   const detail = useApiResource<Detail>(`/applications/${id}`);
@@ -124,13 +124,7 @@ function Body({ app, reload }: { app: Detail; reload: () => void }): React.React
           <ApplicationEmails applicationId={app.id} />
         </Tabs.Content>
         <Tabs.Content value="preparation">
-          <Section title="Preparation" iconName="BookOpen">
-            <EmptyState
-              iconName="BookOpen"
-              title="No preparation plan yet."
-              description="A plan for this role, with topic progress, arrives with the preparation hub (step 5.1)."
-            />
-          </Section>
+          <ApplicationPreparation applicationId={app.id} stage={app.stage} />
         </Tabs.Content>
         <Tabs.Content value="notes">
           <Notes app={app} onAdded={reload} />
@@ -336,4 +330,17 @@ function Notes({ app, onAdded }: { app: Detail; onAdded: () => void }): React.Re
       )}
     </Section>
   );
+}
+
+/** The Preparation tab (UI 21): the plans for this application, with a bar per kind of topic. */
+function ApplicationPreparation({
+  applicationId,
+  stage,
+}: {
+  applicationId: string;
+  stage: ApplicationStage;
+}): React.ReactElement {
+  const link = { applicationId, stage };
+  const plans = usePlansFor(link);
+  return <PlansSection link={link} plans={plans} />;
 }

@@ -20,7 +20,7 @@ What is built, step by step. Updated at the end of every step in
 | 4 | 4.1 Email connection and sending | **Done** (live Gmail/Outlook check pending the console setup) | 2026-10-07 |
 | 4 | 4.2 Inbox intelligence | **Done** (live Gmail reading pending the permission and a reconnect) | 2026-10-08 |
 | 4 | 4.3 Follow-ups | **Done** (live sending and reading pending the console steps) | 2026-10-09 |
-| 5 | 5.1 Preparation hub | Not started | — |
+| 5 | 5.1 Preparation hub | **Done** | 2026-10-09 |
 | 5 | 5.2 Placement Memory | Not started | — |
 | 5 | 5.3 Adaptive plans | Not started | — |
 | 6 | 6.1 Security and privacy | Not started | — |
@@ -330,7 +330,7 @@ each with a real event per step.
 | Company Detail has no sourced About, links or requirements | UI §19, FR-021 | done in 3.1 |
 | Company Detail has no Why You Fit / Gaps / Match | FR-023 | 3.2 |
 | Fit is not shown on pipeline cards | UI §18 | 3.2 |
-| Application Detail Emails and Preparation tabs are placeholders | UI §21 | 4.2, 5.1 |
+| Application Detail Emails and Preparation tabs are placeholders | UI §21 | done in 4.2 and 5.1 |
 
 ### Notes
 
@@ -418,7 +418,7 @@ SRS Phase 1: *the student can track a complete manual placement pipeline.* Met.
 | Item | Requirement | Lands in |
 | --- | --- | --- |
 | The **Today** section on the dashboard (UI §12) | FR-041 | 2.3 |
-| **Preparation progress** and **Analytics** sections on the dashboard (UI §41 items 5 and 6) | UI §9 | 5.1, 2.4 |
+| **Preparation progress** and **Analytics** sections on the dashboard (UI §41 items 5 and 6) | UI §9 | done in 2.4 and 5.1 |
 | **Placement Readiness** counts application activity only; preparation, upcoming assessments and history are named in the UI as not counted yet | UI §10 | 5.3 |
 | Tasks added by quick add are findable by search but have no screen yet | FR-051 | 2.3 |
 | Events added by quick add have no calendar screen, and are not mirrored to Google or Microsoft | FR-044 | 2.2 |
@@ -507,7 +507,7 @@ Infosys and Accenture, whose drives really are at those rounds.
 | Item | Requirement | Lands in |
 | --- | --- | --- |
 | **Add to calendar** is disabled: events are in ColdPrep's own calendar and on the dashboard, but are not yet mirrored to Google or Outlook | FR-044 | 2.2 |
-| The **preparation bars** and **checklist** on drive detail say what they will hold; nothing real feeds them yet | UI §16 | 5.1 |
+| The **preparation bars** and **checklist** on drive detail say what they will hold; nothing real feeds them yet | UI §16 | done in 5.1 |
 | Stage **rename** has an endpoint but no UI | FR-010 | with 2.2 polish or on request |
 | Drive-level attendance and per-event attendance are separate fields; the drive-level one is only a record | FR-013 | revisit in 2.4 |
 | No import of a placement notice into rules (it is stored as text; the student enters the rules) | FR-010 | later, if wanted: it would be an AI extraction behind the existing guardrails |
@@ -1450,3 +1450,78 @@ carries its own `Message-ID`, are as Google documents them and have not been exe
   plain subject, and the checks no longer count a leading "Re:" as the first word of a line.
 - The sweep used by the tests is limited to one student, after a test run picked up another
   student's follow-ups in the shared test database.
+
+---
+
+## Step 5.1 — Preparation hub
+
+Completed 9 October 2026.
+
+### Built
+
+**Rules (`packages/shared/src/preparation.ts`)** — everything about how progress is worked out,
+with no database in it, so the API and the screens cannot disagree: a topic's progress, a group's
+(minutes done over minutes asked), one bar per category, merging topics across plans, the weighted
+"prepare first" list, the topics and checklist a plan starts with for each kind of round
+(assessment, technical, HR, whole process), the kind of round an event or stage is about, and how
+far off an interview is. Request shapes are in `schemas/preparation.ts`.
+
+**API (`apps/api/src/preparation`)** — plans for a company, an application or just a kind of
+round (FR-060), with topics from the seeded catalogue (FR-061: DSA, SQL, OOP, OS, DBMS, networks,
+system design, aptitude, projects, behavioural, domain). Create, read, rename, set status and
+date, delete (the study history is kept), add and remove topics, change a topic's target and the
+student's confidence, log study time, and a checklist. `GET /preparation` is the hub: overall,
+a bar per category, minutes this week, plans, and upcoming interviews with what to prepare first.
+`GET /preparation/for` returns the plans for an application or a company, for their own pages.
+Every id is checked for ownership; another student gets the same 404 as a missing id.
+
+**Progress is derived** (D-088, D-089): study minutes logged on a topic since its plan began, out
+of its target. Logging time on a plan, finishing a preparation task on the board, and logging time
+against a topic on the board all count, once each.
+
+**Screens** — the Preparation hub (UI §26): overall figure, a bar per category with the minutes
+behind it, Upcoming interviews with a numbered priority list and "Start Preparation" (which opens
+the plan, or makes one for that round first), and a list of plans. A plan page: topics grouped by
+category with a bar, "Log time" and "Adjust" (target and confidence) on each, add a topic, a
+checklist that can be ticked, added to and removed, recent study, and settings (rename, status,
+date, notes, delete). The same plans appear on the **Application Detail Preparation tab** (UI §21)
+and, as bars and the checklist, on the **on-campus company page** (UI §16), and a **Preparation**
+panel on the dashboard (UI §41 item 5) shows the categories that need the most work. All have
+loading, empty, error and offline states.
+
+**Demo data** — `seed-preparation.ts` adds three plans (technical, assessment, HR) in different
+states with study sessions after each began, so the bars are neither empty nor full. Marked demo.
+
+### Exit condition (SRS §12.5)
+
+| Criterion | Result |
+| --- | --- |
+| A plan can be linked to a company or application | Pass. Made from the application's Preparation tab, from the hub (choosing an application or a company, or neither), or from an upcoming interview; it carries the company and role, and shows on the application's tab and on the company's drive page |
+| It shows topic progress | Pass. Starts at 0 whatever was studied before; 75 minutes on a 150-minute topic reads 50%; finishing a preparation task on the board moves it and reopening the task takes it back; target and confidence changes are reflected at once |
+| The hub adds up and says what is next | Pass. Overall counts only active plans and counts a shared topic once; an interview in three days shows with its three priorities, from the plan or, with none, from the round's template |
+| A second student cannot see or change a plan | Pass. Every plan, topic, checklist and session route returns the same 404 for another student's id, and linking a plan to another student's application or company is refused |
+
+Checks run on 9 October: lint, typecheck and format clean; unit and integration tests pass
+(shared 253, ai 19, integrations 74, ingestion 21, web 40, API 366, including 28 for preparation
+and 16 for the rules); the whole Playwright suite passes on desktop, tablet and mobile
+(663 passed, 3 skipped as before, including 31 for preparation).
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| **Placement Readiness** on the dashboard still counts application activity only; preparation is not yet one of its inputs | UI §10 | 5.3 |
+| Plans suggested from recorded weaknesses, and overriding them | FR-064, FR-065 | 5.3 |
+| Weaknesses and assessment records feeding a plan | FR-062, FR-063 | 5.2 |
+| The default targets and the "prepare first" weights are judgements, not measurements; they are set in one file and every target can be changed per topic | FR-061 | revisit with real use |
+| Study logged on a topic counts for every plan that has the topic, not only the plan it was logged from | FR-054 | by design (D-092) |
+| A topic can be added to a plan from the catalogue only; there are no custom topics | FR-061 | on request |
+| Only calendar events marked assessment or interview appear as upcoming | UI §26 | by design |
+
+### Notes
+
+- A first version of the integration tests found that logging time on a plan did not move its bar:
+  the session was placed by its start, which is forty minutes before the plan existed. Sessions
+  are now placed by when they ended (D-089).
+- The earlier open items for "Application Detail Preparation tab", "preparation bars and checklist
+  on drive detail" and "Preparation progress on the dashboard" are closed by this step.
