@@ -707,6 +707,7 @@ function Editor({
         open={askAgain}
         onOpenChange={setAskAgain}
         initialNote={d.guidance ?? ''}
+        memoryKey={`write-again:${d.id}`}
         onSubmit={(note) => void rewrite(true, note)}
       />
     </>

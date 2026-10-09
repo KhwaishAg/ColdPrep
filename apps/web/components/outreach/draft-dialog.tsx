@@ -25,6 +25,12 @@ const NEW_PERSON = '__new__';
 const selectClass =
   'h-11 w-full rounded-control border border-border bg-surface px-3 text-sm text-text focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-ring';
 
+/**
+ * One half-written email per company, wherever on the company's page it was started from, so
+ * coming back and starting it from another button does not lose what was typed.
+ */
+export const draftDialogKey = (companyId: string): string => `draft-dialog:${companyId}`;
+
 /** What the dialog keeps between visits. */
 interface DialogMemory {
   contactId: string;
@@ -76,7 +82,7 @@ export function DraftDialog({
 
   // What was typed last time is still here when it opens again, unless a draft is being
   // written. Leaving the page, or closing the dialog by accident, no longer costs it.
-  const memoryKey = `draft-dialog:${companyId}:${opportunityId ?? ''}`;
+  const memoryKey = draftDialogKey(companyId);
   const [wasOpen, setWasOpen] = React.useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);

@@ -60,6 +60,16 @@ test.describe('the outreach composer', () => {
 
   const open = (page: Page) => page.goto('/off-campus/outreach/draft-1');
 
+  /** Moves to another section the way a student does, through the menu where there is one. */
+  async function goToSection(page: Page, name: string): Promise<void> {
+    if ((page.viewportSize()?.width ?? 1440) < 1024) {
+      await page.getByRole('button', { name: 'Open navigation' }).click();
+      await page.getByRole('dialog').getByRole('link', { name }).click();
+    } else {
+      await page.getByRole('link', { name }).first().click();
+    }
+  }
+
   test('is an email editor with the recipient, the email and what it draws on', async ({
     page,
   }) => {
@@ -480,6 +490,111 @@ test.describe('the outreach composer', () => {
     await page.goto(`/companies/${company.id}`);
     await page.getByRole('button', { name: 'Draft an email' }).first().click();
     await expect(page.getByRole('dialog').getByLabel('Their name')).toHaveValue('Priya Nair');
+  });
+
+  test('a half-written email survives going to another section and back, and says so', async ({
+    page,
+  }) => {
+    const company = await call<{ id: string }>(page, 'post', '/companies', { name: 'Acme' });
+    await page.goto(`/companies/${company.id}`);
+    await page.getByRole('button', { name: 'Draft an email' }).first().click();
+    await page
+      .getByRole('dialog')
+      .getByLabel('What should it focus on? (optional)')
+      .fill('I want a 6 month internship from January.');
+    await page.keyboard.press('Escape');
+
+    // Moving between sections of the app, without reloading it.
+    await goToSection(page, 'On-Campus');
+    await expect(page).toHaveURL(/\/on-campus/);
+    await goToSection(page, 'Companies');
+    await page.getByRole('link', { name: 'Acme' }).first().click();
+
+    await expect(
+      page.getByText('You started an email here and have not written it yet'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Continue it' }).click();
+    await expect(
+      page.getByRole('dialog').getByLabel('What should it focus on? (optional)'),
+    ).toHaveValue('I want a 6 month internship from January.');
+  });
+
+  test('what was typed is kept whichever button on the company opened the dialog', async ({
+    page,
+  }) => {
+    const company = await call<{ id: string }>(page, 'post', '/companies', { name: 'Acme' });
+    await call(page, 'post', '/opportunities', {
+      companyId: company.id,
+      title: 'Backend intern',
+      type: 'INTERNSHIP',
+    });
+    await page.goto(`/companies/${company.id}`);
+    await page.getByRole('button', { name: 'Draft an email' }).first().click();
+    await page
+      .getByRole('dialog')
+      .getByLabel('What should it focus on? (optional)')
+      .fill('Mention my resume.');
+    await page.keyboard.press('Escape');
+
+    // The same company, opened from the button on the role instead of the one at the top.
+    await page
+      .getByRole('button', { name: /Draft an email/ })
+      .last()
+      .click();
+    await expect(
+      page.getByRole('dialog').getByLabel('What should it focus on? (optional)'),
+    ).toHaveValue('Mention my resume.');
+  });
+
+  test('the company page lists the emails written to it', async ({ page }) => {
+    const company = await call<{ id: string }>(page, 'post', '/companies', { name: 'Acme' });
+    const apiOrigin = new URL(API).origin;
+    const row = (id: string, subject: string, companyId: string) => ({
+      id,
+      status: 'DRAFT',
+      subject,
+      updatedAt: new Date().toISOString(),
+      sentAt: null,
+      isDemo: false,
+      company: { id: companyId, name: 'Acme', logoUrl: null },
+      contact: null,
+      opportunity: null,
+      draft: { version: 1, isAiGenerated: true, editedByUserAt: null },
+    });
+    await page.route(
+      (url) => url.origin === apiOrigin && url.pathname === '/outreach',
+      (route) =>
+        route.fulfill({
+          json: [
+            row('draft-1', 'Interested in Acme', company.id),
+            row('draft-2', 'Somebody else', 'other-company'),
+          ],
+        }),
+    );
+    await page.goto(`/companies/${company.id}`);
+    const emails = page.getByRole('region', { name: 'Emails' });
+    await expect(emails.getByRole('link', { name: 'Interested in Acme' })).toBeVisible();
+    await expect(emails.getByText('Somebody else')).toHaveCount(0);
+  });
+
+  test('a note typed for a new version is kept when the dialog is closed or the page left', async ({
+    page,
+  }) => {
+    await serve(page);
+    await open(page);
+    await page.getByRole('button', { name: 'Write again' }).first().click();
+    await page
+      .getByRole('dialog')
+      .getByLabel('What should it focus on? (optional)')
+      .fill('I want 6 month internship from jan to june.');
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('link', { name: 'Off-Campus' }).first().click();
+    await open(page);
+    await page.getByRole('button', { name: 'Write again' }).first().click();
+    await expect(
+      page.getByRole('dialog').getByLabel('What should it focus on? (optional)'),
+    ).toHaveValue('I want 6 month internship from jan to june.');
   });
 
   test('the dialog starts clean when nothing was typed', async ({ page }) => {

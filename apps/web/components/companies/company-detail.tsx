@@ -20,6 +20,7 @@ import { IngestDialog } from '@/components/ingestion/ingest-dialog';
 import { ContactDialog, EditCompanyDialog, type ContactEditable } from './company-dialogs';
 import { CompanyAbout, CompanySources, type IntelligenceData } from './company-intelligence';
 import { RoleFit } from '@/components/fit/role-fit';
+import { CompanyEmails } from '@/components/outreach/company-emails';
 import { DraftDialog } from '@/components/outreach/draft-dialog';
 import { RoleRequirements, type RequirementRow } from './role-requirements';
 
@@ -384,6 +385,12 @@ function Body({
             ))
           )}
         </Section>
+
+        <CompanyEmails
+          companyId={c.id}
+          dialogOpen={drafting !== null}
+          onContinue={() => setDrafting({})}
+        />
 
         <Section
           title="Why you fit"

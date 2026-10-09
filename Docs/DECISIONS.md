@@ -1409,3 +1409,17 @@ dashboard, and not on Today, which stays for tasks.
 Placement Memory has four actions in its header, which on a phone crushed the title to a word per
 line. The shared page header now lets its actions wrap under the title when there is no room, for
 every page, rather than the memory page hiding actions the spec asks for.
+
+---
+
+## D-100 — A half-written email belongs to the company, not to the button
+
+**Bug fix B-2** · NFR-011.
+
+What is typed into "Draft an email" is kept once per company and given back whichever button on
+that company opens the dialog (the header, a role, a contact), because the student does not
+remember which button they used. The company page also lists the emails written to it, and says so
+when one was started and not written, with a way back in, so a draft is found where it was started
+and not only under Off-Campus. The note for "Write a new version" is kept the same way, per email.
+All of it stays in the student's own browser, expires after 14 days, and does nothing if storage is
+blocked, as before.
