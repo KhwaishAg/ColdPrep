@@ -37,3 +37,4 @@ export * from './schemas/memory';
 export * from './adaptive';
 export * from './passwords';
 export * from './privacy';
+export * from './eval/ai-cases';

@@ -16,6 +16,7 @@
     "test": "turbo run test",
     "test:e2e": "pnpm --filter @coldprep/web test:e2e",
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,css,yml,yaml}\"",
+    "load": "node scripts/load/run.mjs",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md,css,yml,yaml}\"",
     "db:generate": "pnpm --filter @coldprep/db generate",
     "db:migrate": "pnpm --filter @coldprep/db migrate",

@@ -15,6 +15,7 @@
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
+    "eval:live": "node dist/eval-live.js",
     "clean": "rimraf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {

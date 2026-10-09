@@ -1,0 +1,359 @@
+{
+  "when": "2026-10-09T21:12:22.467Z",
+  "base": "http://localhost:4100",
+  "accountsInDatabase": 10050,
+  "thinkMs": 3000,
+  "applicationsInDatabase": 62500,
+  "ballast": 10000,
+  "students": 50,
+  "durationSeconds": 25,
+  "results": [
+    {
+      "concurrency": 50,
+      "seconds": 29,
+      "requests": 423,
+      "perSecond": 15,
+      "failed": 0,
+      "p50": 26,
+      "p95": 54,
+      "p99": 65,
+      "endpoints": [
+        {
+          "name": "dashboard",
+          "n": 115,
+          "failed": 0,
+          "p50": 39,
+          "p95": 59,
+          "p99": 82
+        },
+        {
+          "name": "applications list",
+          "n": 77,
+          "failed": 0,
+          "p50": 16,
+          "p95": 27,
+          "p99": 29
+        },
+        {
+          "name": "tasks board",
+          "n": 73,
+          "failed": 0,
+          "p50": 26,
+          "p95": 43,
+          "p99": 59
+        },
+        {
+          "name": "today",
+          "n": 37,
+          "failed": 0,
+          "p50": 23,
+          "p95": 33,
+          "p99": 34
+        },
+        {
+          "name": "analytics",
+          "n": 40,
+          "failed": 0,
+          "p50": 23,
+          "p95": 38,
+          "p99": 54
+        },
+        {
+          "name": "calendar upcoming",
+          "n": 25,
+          "failed": 0,
+          "p50": 17,
+          "p95": 31,
+          "p99": 32
+        },
+        {
+          "name": "preparation hub",
+          "n": 26,
+          "failed": 0,
+          "p50": 24,
+          "p95": 36,
+          "p99": 40
+        },
+        {
+          "name": "placement memory",
+          "n": 19,
+          "failed": 0,
+          "p50": 19,
+          "p95": 42,
+          "p99": 42
+        },
+        {
+          "name": "companies list",
+          "n": 11,
+          "failed": 0,
+          "p50": 55,
+          "p95": 69,
+          "p99": 69
+        }
+      ]
+    },
+    {
+      "concurrency": 100,
+      "seconds": 29,
+      "requests": 819,
+      "perSecond": 28,
+      "failed": 0,
+      "p50": 26,
+      "p95": 68,
+      "p99": 105,
+      "endpoints": [
+        {
+          "name": "dashboard",
+          "n": 208,
+          "failed": 0,
+          "p50": 42,
+          "p95": 75,
+          "p99": 146
+        },
+        {
+          "name": "applications list",
+          "n": 165,
+          "failed": 0,
+          "p50": 16,
+          "p95": 35,
+          "p99": 62
+        },
+        {
+          "name": "tasks board",
+          "n": 120,
+          "failed": 0,
+          "p50": 27,
+          "p95": 70,
+          "p99": 116
+        },
+        {
+          "name": "today",
+          "n": 75,
+          "failed": 0,
+          "p50": 23,
+          "p95": 44,
+          "p99": 86
+        },
+        {
+          "name": "analytics",
+          "n": 93,
+          "failed": 0,
+          "p50": 23,
+          "p95": 62,
+          "p99": 94
+        },
+        {
+          "name": "calendar upcoming",
+          "n": 36,
+          "failed": 0,
+          "p50": 15,
+          "p95": 25,
+          "p99": 27
+        },
+        {
+          "name": "preparation hub",
+          "n": 40,
+          "failed": 0,
+          "p50": 26,
+          "p95": 64,
+          "p99": 86
+        },
+        {
+          "name": "placement memory",
+          "n": 37,
+          "failed": 0,
+          "p50": 15,
+          "p95": 38,
+          "p99": 46
+        },
+        {
+          "name": "companies list",
+          "n": 45,
+          "failed": 0,
+          "p50": 63,
+          "p95": 75,
+          "p99": 110
+        }
+      ]
+    },
+    {
+      "concurrency": 200,
+      "seconds": 29,
+      "requests": 1635,
+      "perSecond": 56,
+      "failed": 0,
+      "p50": 40,
+      "p95": 142,
+      "p99": 272,
+      "endpoints": [
+        {
+          "name": "dashboard",
+          "n": 413,
+          "failed": 0,
+          "p50": 66,
+          "p95": 233,
+          "p99": 337
+        },
+        {
+          "name": "applications list",
+          "n": 339,
+          "failed": 0,
+          "p50": 21,
+          "p95": 71,
+          "p99": 125
+        },
+        {
+          "name": "tasks board",
+          "n": 220,
+          "failed": 0,
+          "p50": 40,
+          "p95": 125,
+          "p99": 206
+        },
+        {
+          "name": "today",
+          "n": 175,
+          "failed": 0,
+          "p50": 34,
+          "p95": 124,
+          "p99": 184
+        },
+        {
+          "name": "analytics",
+          "n": 178,
+          "failed": 0,
+          "p50": 33,
+          "p95": 94,
+          "p99": 158
+        },
+        {
+          "name": "calendar upcoming",
+          "n": 88,
+          "failed": 0,
+          "p50": 24,
+          "p95": 82,
+          "p99": 165
+        },
+        {
+          "name": "preparation hub",
+          "n": 80,
+          "failed": 0,
+          "p50": 47,
+          "p95": 148,
+          "p99": 236
+        },
+        {
+          "name": "placement memory",
+          "n": 68,
+          "failed": 0,
+          "p50": 29,
+          "p95": 77,
+          "p99": 143
+        },
+        {
+          "name": "companies list",
+          "n": 74,
+          "failed": 0,
+          "p50": 68,
+          "p95": 124,
+          "p99": 148
+        }
+      ]
+    },
+    {
+      "concurrency": 250,
+      "seconds": 29,
+      "requests": 2023,
+      "perSecond": 69,
+      "failed": 0,
+      "p50": 64,
+      "p95": 306,
+      "p99": 517,
+      "endpoints": [
+        {
+          "name": "dashboard",
+          "n": 502,
+          "failed": 0,
+          "p50": 110,
+          "p95": 482,
+          "p99": 577
+        },
+        {
+          "name": "applications list",
+          "n": 416,
+          "failed": 0,
+          "p50": 39,
+          "p95": 133,
+          "p99": 171
+        },
+        {
+          "name": "tasks board",
+          "n": 302,
+          "failed": 0,
+          "p50": 64,
+          "p95": 289,
+          "p99": 366
+        },
+        {
+          "name": "today",
+          "n": 186,
+          "failed": 0,
+          "p50": 53,
+          "p95": 208,
+          "p99": 318
+        },
+        {
+          "name": "analytics",
+          "n": 217,
+          "failed": 0,
+          "p50": 51,
+          "p95": 214,
+          "p99": 292
+        },
+        {
+          "name": "calendar upcoming",
+          "n": 109,
+          "failed": 0,
+          "p50": 38,
+          "p95": 159,
+          "p99": 242
+        },
+        {
+          "name": "preparation hub",
+          "n": 102,
+          "failed": 0,
+          "p50": 74,
+          "p95": 312,
+          "p99": 417
+        },
+        {
+          "name": "placement memory",
+          "n": 110,
+          "failed": 0,
+          "p50": 46,
+          "p95": 157,
+          "p99": 269
+        },
+        {
+          "name": "companies list",
+          "n": 79,
+          "failed": 0,
+          "p50": 81,
+          "p95": 146,
+          "p99": 165
+        }
+      ]
+    }
+  ],
+  "jobs": {
+    "asked": 250,
+    "accepted": 250,
+    "p50": 1496,
+    "p95": 1555,
+    "seconds": 1.6,
+    "queued": 250,
+    "drained": true,
+    "stillWaiting": 0,
+    "drainSeconds": 30.7
+  }
+}

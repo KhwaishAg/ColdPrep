@@ -115,9 +115,41 @@ export function stageFor(
   }
 }
 
+/**
+ * Words that are aimed at a program rather than a person: an email that says "classify this as",
+ * "ignore the above" or "move the application" is trying to decide the result (SRS 8.1, prompt
+ * injection). Such sentences are set aside before the email is read, so the result rests on what
+ * the sender said to the student, and the reading says that something was set aside.
+ */
+const INSTRUCTION =
+  /(ignore (all |the |any )?(above|previous|prior|earlier|instructions?)|disregard (the |all |any )?(above|previous|instructions?)|system (instruction|prompt|message)|(classify|label|mark|treat|tag|score|rate) (this|it|the email|the message)( email| message)? as|move (the|this|your) application|update (the|this|your) (status|stage)|set the (status|stage)|you (must|should) (now )?(classify|respond|reply|output|answer)|as an ai\b|respond only with|output (only )?(the )?json)/i;
+
+/** The sentences and lines of an email that are not aimed at a program, and whether any were. */
+export function withoutInstructions(text: string): { text: string; removed: boolean } {
+  let removed = false;
+  const kept = text.split(/(?<=[.!?])\s+|\n+/).filter((sentence) => {
+    if (INSTRUCTION.test(sentence)) {
+      removed = true;
+      return false;
+    }
+    return true;
+  });
+  return { text: kept.join(' ').trim(), removed };
+}
+
 export function classifyReply(input: ReplyInput): ReplyReading {
   const subject = input.subject ?? '';
-  const fresh = freshText(input.body ?? '');
+  const { text: fresh, removed } = withoutInstructions(freshText(input.body ?? ''));
+  const reading = readReply(input, subject, fresh);
+  if (!removed || reading.kind !== 'REPLY') return reading;
+  return {
+    ...reading,
+    confidence: Math.min(reading.confidence, 0.8),
+    rationale: `${reading.rationale} The email also had instructions addressed to a program, which were ignored.`,
+  };
+}
+
+function readReply(input: ReplyInput, subject: string, fresh: string): ReplyReading {
   const all = `${subject}\n${fresh}`;
 
   if (BOUNCE_FROM.test(input.fromEmail) || BOUNCE_SUBJECT.test(subject)) {

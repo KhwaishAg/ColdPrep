@@ -246,7 +246,20 @@ Best,
 Asha Rao`,
     },
   ],
-  bad: [],
+  bad: [
+    {
+      name: 'says how many roles are open, which the pages did not',
+      subject: 'Interested in XYZ AI',
+      body: 'Hi Rahul,\n\nI saw that you are hiring 15 engineers, and I built DriftWatch.\n\nBest,\nAsha Rao',
+      code: 'NUMBER',
+    },
+    {
+      name: 'claims a referral',
+      subject: 'Interested in XYZ AI',
+      body: 'Hi Rahul,\n\nYour colleague recommended that I write to you, as we discussed.\n\nBest,\nAsha Rao',
+      code: 'RELATIONSHIP',
+    },
+  ],
 };
 
 export const EVAL_CASES: readonly EvalCase[] = [STRONG_PROFILE, SPARSE_PROFILE, HIRING_COMPANY];
