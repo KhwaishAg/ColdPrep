@@ -21,7 +21,7 @@ What is built, step by step. Updated at the end of every step in
 | 4 | 4.2 Inbox intelligence | **Done** (live Gmail reading pending the permission and a reconnect) | 2026-10-08 |
 | 4 | 4.3 Follow-ups | **Done** (live sending and reading pending the console steps) | 2026-10-09 |
 | 5 | 5.1 Preparation hub | **Done** | 2026-10-09 |
-| 5 | 5.2 Placement Memory | Not started | — |
+| 5 | 5.2 Placement Memory | **Done** | 2026-10-09 |
 | 5 | 5.3 Adaptive plans | Not started | — |
 | 6 | 6.1 Security and privacy | Not started | — |
 | 6 | 6.2 Testing | Not started | — |
@@ -1525,3 +1525,75 @@ and 16 for the rules); the whole Playwright suite passes on desktop, tablet and 
   are now placed by when they ended (D-089).
 - The earlier open items for "Application Detail Preparation tab", "preparation bars and checklist
   on drive detail" and "Preparation progress on the dashboard" are closed by this step.
+
+---
+
+## Step 5.2 — Placement Memory
+
+Completed 9 October 2026.
+
+### Built
+
+**Rules (`packages/shared/src/memory.ts`)** — how the same weakness is recognised (case,
+punctuation, filler words, a plural "s" and word order are ignored; a different word is a different
+weakness), evidence kept per round and counted once however often a round is recorded, ranking
+(repeated first, then most serious, then most recent), the kind of round a calendar event was, and
+labels with icons for outcome, confidence and severity. Request shapes are in
+`schemas/memory.ts`.
+
+**Data** — one migration (`placement_memory`): `AssessmentRecord.calendarEventId`, optional and
+unique, linking a round to the event it was recorded for. `AssessmentRecord`, `Question`, `Lesson`
+and `Weakness` already existed.
+
+**API (`apps/api/src/memory`)** — record a round with its questions, lessons and weaknesses in one
+call; edit and delete it; add, edit and remove questions and lessons on it; add, rename, re-grade,
+resolve, reopen, take off one round, and delete weaknesses; `GET /memory` (rounds, ranked
+weaknesses, rounds to record, counts), `GET /memory/for?applicationId=` and `GET /memory/due`.
+Recording a round writes an `ASSESSMENT_RECORDED` event on the application, so it is in its
+history (SRS 12.5). Deleting a round keeps what it taught (D-097) and adds a line to the history
+instead of removing one. Deleting is audited. Every id is checked for ownership; another student
+gets the same 404 as a missing id, and cannot tie a round to someone else's calendar event.
+
+**Screens** — **Placement Memory** (UI §27): a card per round with Questions, "I struggled with"
+and Lesson, how it felt, how it went, with Add Question, Add Lesson and Add Weakness on the card
+and at the top of the page; a Weaknesses list that marks repeats ("Repeated: came up in 2
+rounds"), shows where each came up, and can be resolved, reopened, re-graded and deleted;
+"Record a round" with everything in one form, one line per question, struggle and lesson. A
+**"How did it go?"** prompt for an assessment or interview that has passed with no record, on the
+page and on the dashboard, filled in from the event and asked once (record it, or "it did not
+happen"). On the **application**: a Placement Memory block on Overview and the rounds in the
+timeline. Loading, empty, error and offline states throughout.
+
+**Demo data** — `seed-memory.ts`: three rounds with questions and lessons, a weakness that came up
+in two of them, and an interview waiting to be recorded.
+
+### Exit condition (SRS §12.5)
+
+| Criterion | Result |
+| --- | --- |
+| An assessment record stores questions and lessons | Pass. Recorded with a round, or added to it later; edited and removed in place |
+| It appears in the application history | Pass. The application's timeline gains "Recorded Initech technical interview: 2 questions, 1 lesson", the application's Overview lists the round, and deleting a round adds a line without removing the first |
+| Repeated weaknesses are aggregated across records (FR-063) | Pass. "Graph traversal" and "traversal of GRAPHS!" are one weakness seen twice; a different word is not merged; one round recorded twice counts once; a repeat reopens a resolved weakness |
+| A second student cannot see or change any of it | Pass. Every round, question, lesson and weakness route returns the same 404 for another student's id, and the other student's page is empty |
+
+Checks run on 9 October: lint, typecheck and format clean; unit and integration tests pass
+(shared 266, ai 19, integrations 74, ingestion 21, web 40, API 388, including 22 for memory and 13
+for the rules); the whole Playwright suite passes on desktop, tablet and mobile (693 passed, 3
+skipped as before, including 30 for memory).
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| Using recorded weaknesses to shape new preparation plans, and suggesting that a new weakness looks like an old one | FR-064, FR-065 | 5.3 |
+| Placement Readiness and analytics observations do not yet use recorded rounds | UI §10, UI §29 | 5.3 |
+| An event with no application cannot be recorded or asked about, since a record belongs to an application | FR-062 | by design |
+| Two weaknesses are the same only when they share their words; "graphs" and "graph theory" are separate | FR-063 | by design (D-095) |
+| A question has no company-wide search or "asked before" lookup | FR-062 | on request |
+
+### Notes
+
+- The page header now wraps its actions under the title on narrow screens, for every page: four
+  actions crushed the title on a phone (D-099).
+- The earlier open item about the Application Detail Preparation tab is unchanged: that was
+  closed in 5.1.

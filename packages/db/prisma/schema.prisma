@@ -1425,7 +1425,8 @@ model CalendarEvent {
   connectedAccountId String?
   connectedAccount   ConnectedAccount? @relation(fields: [connectedAccountId], references: [id], onDelete: SetNull)
 
-  reminders Reminder[]
+  reminders  Reminder[]
+  assessment AssessmentRecord?
 
   @@unique([connectedAccountId, providerEventId])
   @@index([userId, startsAt])
@@ -1616,10 +1617,14 @@ model AssessmentRecord {
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
-  userId        String
-  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  applicationId String
-  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applicationId   String
+  application     Application    @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  /// The calendar event this round was recorded for, so a passed event with no record can be
+  /// offered for recording and one with a record cannot be offered twice.
+  calendarEventId String?        @unique
+  calendarEvent   CalendarEvent? @relation(fields: [calendarEventId], references: [id], onDelete: SetNull)
 
   questions  Question[]
   lessons    Lesson[]

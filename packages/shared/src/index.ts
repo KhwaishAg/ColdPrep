@@ -32,3 +32,5 @@ export * from './follow-ups';
 export * from './schemas/follow-ups';
 export * from './preparation';
 export * from './schemas/preparation';
+export * from './memory';
+export * from './schemas/memory';

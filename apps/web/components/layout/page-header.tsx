@@ -28,15 +28,15 @@ export function PageHeader({
   className,
 }: PageHeaderProps): React.ReactElement {
   return (
-    <div className={cn('mb-5 flex items-start gap-4', className)}>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+    <div className={cn('mb-5 flex flex-wrap items-start gap-x-4 gap-y-3', className)}>
+      <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
         <h1>{title}</h1>
         {subtitle ? (
           <p className="text-[13px] leading-relaxed text-text-secondary">{subtitle}</p>
         ) : null}
       </div>
 
-      {actions ? <div className="flex shrink-0 items-center gap-2 pt-0.5">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap items-center gap-2 pt-0.5">{actions}</div> : null}
     </div>
   );
 }

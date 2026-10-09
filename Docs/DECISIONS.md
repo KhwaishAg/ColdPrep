@@ -1344,3 +1344,68 @@ plan is read, and nothing reads them: every screen is drawn from the figure work
 sessions on that request. A stored percentage that something else could read would be the second
 source of truth the derived design avoids, and would go stale as soon as a task was finished on
 the board. They stay so a report or query can use them later without recomputing.
+
+---
+
+## D-095 — Weaknesses are written down by the student, and only counted by the system
+
+**Step 5.2** · FR-062, FR-063.
+
+A weakness is whatever the student writes under "I struggled with". Nothing is inferred from their
+notes by a model: the record is their own account, and a guess dressed as their own words would
+make the pattern list unreliable at exactly the moment it is meant to be trusted. What the system
+does is count. Two labels are the same weakness when they have the same words once case,
+punctuation, filler words, a plural "s" and word order are set aside ("System design explanation"
+and "Explanation of system design"); a different word is a different weakness. That is deliberately
+plain: a wrong merge hides a pattern, while a missed merge only shows it twice, and a label can
+always be edited. Suggesting that a new weakness looks like an old one belongs with the adaptive
+plans in 5.3.
+
+---
+
+## D-096 — A repeat is a round, not a click
+
+**Step 5.2** · FR-063.
+
+Each weakness keeps its evidence: one entry per round it came up in, with the round's name and
+date. "Occurrences" is the number of those rounds, so recording the same round twice, or adding the
+same weakness to a round that already has it, does not make it look worse. A weakness written down
+with no round counts as one occurrence each time. A weakness marked resolved is reopened when it
+comes up again. The severity can only go up by being repeated; lowering it is the student's call.
+
+---
+
+## D-097 — Deleting a round keeps what it taught
+
+**Step 5.2** · FR-062, NFR-015.
+
+Deleting a round deletes its questions and lessons, which are part of that record, but not the
+weaknesses: they stay with that round kept in their evidence as text and no longer counted. Losing
+one record should not erase a pattern, and a weakness that was only ever on that round stays
+listed at no occurrences, marked as from a deleted round, until the student deletes it too. The
+application's history is append-only, so the original "recorded" line stays and a "removed the
+record" line is added after it. Deleting is audited.
+
+---
+
+## D-098 — A round can come from a calendar event, once
+
+**Step 5.2** · FR-062.
+
+`AssessmentRecord` gains an optional, unique link to the calendar event it was recorded for
+(migration `placement_memory`). That is what makes "How did it go?" possible: an assessment or
+interview that has passed in the last two weeks, is on an application and has no record is asked
+about, and is never asked about again once recorded or marked "it did not happen" (stored as a
+round with the outcome Skipped, so the history says so). Events with no application are not asked
+about, since a record belongs to an application. The prompt is on the Placement Memory page and the
+dashboard, and not on Today, which stays for tasks.
+
+---
+
+## D-099 — Page headers wrap their actions
+
+**Step 5.2** · UI §34.
+
+Placement Memory has four actions in its header, which on a phone crushed the title to a word per
+line. The shared page header now lets its actions wrap under the title when there is no room, for
+every page, rather than the memory page hiding actions the spec asks for.

@@ -28,6 +28,7 @@ import { EmptyState } from '@/components/shared/empty-state';
 import { toast } from '@/components/shared/toaster';
 import { FitBadge } from '@/components/fit/fit-badge';
 import { ApplicationEmails } from '@/components/inbox/application-emails';
+import { ApplicationMemory } from '@/components/memory/application-memory';
 import { PlansSection, usePlansFor } from '@/components/preparation/plans-for';
 import { toneClasses } from '@/lib/tones';
 import type { ApplicationDetail as Detail, ApplicationEventRow } from './types';
@@ -115,7 +116,7 @@ function Body({ app, reload }: { app: Detail; reload: () => void }): React.React
         </Tabs.List>
 
         <Tabs.Content value="overview">
-          <Overview app={app} />
+          <Overview app={app} onRecorded={reload} />
         </Tabs.Content>
         <Tabs.Content value="timeline">
           <Timeline events={app.events} />
@@ -193,7 +194,13 @@ function StageControl({ app, onMoved }: { app: Detail; onMoved: () => void }): R
   );
 }
 
-function Overview({ app }: { app: Detail }): React.ReactElement {
+function Overview({
+  app,
+  onRecorded,
+}: {
+  app: Detail;
+  onRecorded: () => void;
+}): React.ReactElement {
   const rows: [string, string][] = [
     ['Role type', app.opportunity.type.toLowerCase().replace(/_/g, ' ')],
     ['Channel', CHANNEL_LABELS[app.channel].label],
@@ -201,14 +208,17 @@ function Overview({ app }: { app: Detail }): React.ReactElement {
     ['Last activity', formatDateTime(new Date(app.lastActivityAt))],
   ];
   return (
-    <Section title="Overview" iconName="Info">
-      {rows.map(([k, v]) => (
-        <SectionRow key={k}>
-          <span className="w-32 text-xs text-text-muted">{k}</span>
-          <span className="text-[13px] text-text capitalize">{v}</span>
-        </SectionRow>
-      ))}
-    </Section>
+    <div className="flex flex-col gap-4">
+      <Section title="Overview" iconName="Info">
+        {rows.map(([k, v]) => (
+          <SectionRow key={k}>
+            <span className="w-32 text-xs text-text-muted">{k}</span>
+            <span className="text-[13px] text-text capitalize">{v}</span>
+          </SectionRow>
+        ))}
+      </Section>
+      <ApplicationMemory applicationId={app.id} onRecorded={onRecorded} />
+    </div>
   );
 }
 
@@ -245,7 +255,14 @@ function Timeline({ events }: { events: ApplicationEventRow[] }): React.ReactEle
                 {isCorrection ? (
                   <Undo2 className="size-3.5" aria-hidden />
                 ) : (
-                  <Icon name={stage?.icon ?? 'Circle'} className="size-3.5" />
+                  <Icon
+                    name={
+                      event.type === 'ASSESSMENT_RECORDED'
+                        ? 'ClipboardList'
+                        : (stage?.icon ?? 'Circle')
+                    }
+                    className="size-3.5"
+                  />
                 )}
               </span>
               <div className="min-w-0 flex-1">
