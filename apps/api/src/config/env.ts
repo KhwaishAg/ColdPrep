@@ -58,6 +58,14 @@ export const envSchema = z.object({
 
   /** NFR-006: the key OAuth tokens are encrypted with at rest. */
   ENCRYPTION_KEY: base64Key(32),
+  /** Rotation (SRS 8.2): which version `ENCRYPTION_KEY` is, and the keys that came before it. */
+  ENCRYPTION_KEY_VERSION: z.coerce.number().int().min(1).default(1),
+  ENCRYPTION_KEYS_PREVIOUS: z.string().default(''),
+
+  /** SRS 7: malware scanning of uploads. ClamAV (free, `--profile scan`), when its address is set. */
+  CLAMAV_HOST: z.string().default(''),
+  CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+  UPLOAD_SCAN: z.enum(['off', 'optional', 'required']).default('optional'),
 
   S3_ENDPOINT: z.string().url(),
   S3_REGION: z.string().min(1).default('us-east-1'),

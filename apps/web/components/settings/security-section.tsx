@@ -1,11 +1,12 @@
 'use client';
 
 import * as React from 'react';
+import { passwordProblem } from '@coldprep/shared';
 import { authClient, authErrorMessage, useSession } from '@/lib/auth-client';
 import { Section, SectionRow } from '@/components/layout/section';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
+import { TwoFactorSetup } from './two-factor-setup';
 import { toast } from '@/components/shared/toaster';
 
 /**
@@ -19,6 +20,15 @@ export function SecuritySection(): React.ReactElement {
   const [open, setOpen] = React.useState(false);
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [revoking, setRevoking] = React.useState(false);
+
+  async function revokeOthers(): Promise<void> {
+    setRevoking(true);
+    const result = await authClient.revokeOtherSessions();
+    setRevoking(false);
+    if (result.error) toast.error('That did not work. Try again.');
+    else toast.success('Every other browser and device is signed out.');
+  }
 
   async function changePassword(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -28,8 +38,9 @@ export function SecuritySection(): React.ReactElement {
     const current = String(form.get('current') ?? '');
     const next = String(form.get('next') ?? '');
 
-    if (next.length < 8) {
-      setError('Use at least 8 characters.');
+    const problem = passwordProblem(next, { email: session?.user.email, name: session?.user.name });
+    if (problem) {
+      setError(problem);
       return;
     }
 
@@ -52,10 +63,6 @@ export function SecuritySection(): React.ReactElement {
     toast.success('Password changed. Other sessions signed out.');
     await refetch();
   }
-
-  const twoFactorOn = Boolean(
-    (session?.user as { twoFactorEnabled?: boolean } | undefined)?.twoFactorEnabled,
-  );
 
   return (
     <Section title="Security" iconName="ShieldCheck">
@@ -103,15 +110,24 @@ export function SecuritySection(): React.ReactElement {
         ) : null}
       </SectionRow>
 
+      <TwoFactorSetup />
+
       <SectionRow className="items-start">
         <div className="flex flex-1 flex-col gap-0.5">
-          <span className="text-[13px] font-medium text-text">Two-factor authentication</span>
+          <span className="text-[13px] font-medium text-text">Signed in elsewhere</span>
           <span className="text-xs leading-relaxed text-text-secondary">
-            A code from your phone on top of your password. Worth turning on if you use shared
-            computers.
+            Sign out every other browser and device, keeping this one. Do it after using a shared
+            computer, or if you think someone else has your password.
           </span>
         </div>
-        {twoFactorOn ? <Badge tone="success">On</Badge> : <Badge>Off</Badge>}
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={revoking}
+          onClick={() => void revokeOthers()}
+        >
+          {revoking ? 'Signing out…' : 'Sign out others'}
+        </Button>
       </SectionRow>
     </Section>
   );

@@ -35,3 +35,5 @@ export * from './schemas/preparation';
 export * from './memory';
 export * from './schemas/memory';
 export * from './adaptive';
+export * from './passwords';
+export * from './privacy';

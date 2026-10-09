@@ -76,8 +76,41 @@ export class OpportunityService {
     return this.prisma.company.update({ where: { id }, data: input });
   }
 
-  async deleteCompany(userId: string, id: string) {
+  /**
+   * Deleting a company deletes the roles under it, and with them the applications and their whole
+   * timelines, and the emails written to it (a cascade, by design, so nothing is left pointing at
+   * nothing). That is history, so it is never a side effect (SRS 12.6, NFR-015): when there is
+   * any, the request is refused with what it would take, and goes ahead only when asked again
+   * with `withHistory`, which the screen does after showing the student the same words.
+   */
+  async deleteCompany(userId: string, id: string, withHistory = false) {
     await this.ownership.assertOwned('company', id, userId, 'That company');
+    if (!withHistory) {
+      const [applications, emails] = await Promise.all([
+        this.prisma.application.count({ where: { userId, opportunity: { companyId: id } } }),
+        this.prisma.outreach.count({
+          where: {
+            userId,
+            companyId: id,
+            status: { in: ['QUEUED', 'SENT', 'REPLIED', 'BOUNCED'] },
+          },
+        }),
+      ]);
+      if (applications > 0 || emails > 0) {
+        const parts = [
+          applications > 0
+            ? `${applications} application${applications === 1 ? '' : 's'} and their history`
+            : null,
+          emails > 0 ? `${emails} sent email${emails === 1 ? '' : 's'}` : null,
+        ].filter(Boolean);
+        throw new DomainError(
+          'HAS_HISTORY',
+          `Deleting this company also deletes ${parts.join(' and ')}. That cannot be undone, and it changes your analytics.`,
+          409,
+          { applications: [String(applications)], emails: [String(emails)] },
+        );
+      }
+    }
     await this.prisma.company.delete({ where: { id } });
     await this.audit.record({
       userId,

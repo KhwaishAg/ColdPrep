@@ -73,3 +73,13 @@ export class NotConfiguredError extends DomainError {
     );
   }
 }
+
+/** SRS 8.2: asked for too much too fast. Says which limit and when it frees up. */
+export class RateLimitedError extends DomainError {
+  constructor(
+    message: string,
+    readonly retryAfterSeconds: number,
+  ) {
+    super('RATE_LIMITED', message, HttpStatus.TOO_MANY_REQUESTS);
+  }
+}

@@ -438,7 +438,11 @@ describe('placement analytics (step 2.4)', () => {
 
     it('deleting a company removes its applications from the figures and nothing else', async () => {
       const before = await overview('?period=30d');
-      await send('delete', `/companies/${companyIds.get('Globex')}`, a).expect(204);
+      const refused = await send('delete', `/companies/${companyIds.get('Globex')}`, a).expect(409);
+      expect(refused.body.message).toMatch(/also deletes 2 applications and their history/);
+      await send('delete', `/companies/${companyIds.get('Globex')}?withHistory=true`, a).expect(
+        204,
+      );
       const after = await overview('?period=30d');
       expect(after.metrics.applied).toBe(before.metrics.applied - 2); // A3 and A4
       expect(after.metrics.interviews).toBe(before.metrics.interviews);

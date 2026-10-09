@@ -74,7 +74,29 @@ services:
       retries: 12
       start_period: 20s
 
+  # Malware scanning of uploads (SRS 7, SRS 8.1). Free, and off unless asked for, because it
+  # needs about a gigabyte of memory and downloads its signatures on first start:
+  #   docker compose --profile scan up -d clamav
+  # then set CLAMAV_HOST=localhost in .env (and UPLOAD_SCAN=required to refuse files that cannot
+  # be checked).
+  clamav:
+    image: clamav/clamav:stable
+    container_name: coldprep-clamav
+    profiles: ['scan']
+    restart: unless-stopped
+    ports:
+      - '3310:3310'
+    volumes:
+      - clamav-data:/var/lib/clamav
+    healthcheck:
+      test: ['CMD-SHELL', 'clamdcheck.sh || exit 1']
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+
 volumes:
   postgres-data:
   redis-data:
   s3-data:
+  clamav-data:

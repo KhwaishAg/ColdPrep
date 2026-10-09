@@ -13,6 +13,7 @@ import { AiProcessor } from './processors/ai.processor';
 import { CompanyIngestionProcessor } from './processors/company-ingestion.processor';
 import { AnalyticsProcessor, AnalyticsScheduler } from './processors/analytics.processor';
 import { CalendarSyncProcessor } from './processors/calendar-sync.processor';
+import { PrivacyProcessor } from './processors/privacy.processor';
 
 /**
  * The worker process (SRS 3.3, 3.8).
@@ -47,6 +48,7 @@ import { CalendarSyncProcessor } from './processors/calendar-sync.processor';
     AnalyticsProcessor,
     AnalyticsScheduler,
     CalendarSyncProcessor,
+    PrivacyProcessor,
   ],
 })
 export class WorkerModule {}

@@ -71,7 +71,7 @@ export abstract class BaseProcessor<T = unknown> extends WorkerHost {
     await job.updateProgress(percent);
   }
 
-  private log(level: 'info' | 'warn' | 'error', correlationId: string, message: string): void {
+  protected log(level: 'info' | 'warn' | 'error', correlationId: string, message: string): void {
     const line = JSON.stringify({
       level,
       correlationId,

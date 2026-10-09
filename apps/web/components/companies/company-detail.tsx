@@ -116,6 +116,11 @@ function Body({
   const [editing, setEditing] = React.useState(false);
   const [contact, setContact] = React.useState<{ row: ContactEditable | null } | null>(null);
   const [confirming, setConfirming] = React.useState<string | null>(null);
+  const [history, setHistory] = React.useState<{
+    message: string;
+    path: string;
+    after: () => void;
+  } | null>(null);
   const [reading, setReading] = React.useState<'COMPANY' | 'POSTING' | null>(null);
   const [drafting, setDrafting] = React.useState<{
     opportunityId?: string;
@@ -137,9 +142,16 @@ function Body({
   async function remove(path: string, noun: string, after: () => void): Promise<void> {
     try {
       await apiSend('DELETE', path);
+      setHistory(null);
       toast.success(`${noun} removed`);
       after();
     } catch (error) {
+      // A company with history is not deleted by a stray click: it says what it would take, and
+      // goes ahead only when asked again (SRS 12.6).
+      if (error instanceof ApiRequestError && error.body?.code === 'HAS_HISTORY') {
+        setHistory({ message: error.message, path: `${path}?withHistory=true`, after });
+        return;
+      }
       toast.error(
         error instanceof ApiRequestError
           ? error.message
@@ -180,6 +192,25 @@ function Body({
 
   return (
     <>
+      {history ? (
+        <div
+          role="alert"
+          className="mb-4 flex flex-wrap items-center gap-3 rounded-card border border-tone-danger/25 bg-tone-danger-surface px-4 py-3 text-[13px] text-text"
+        >
+          <p className="min-w-0 flex-1 basis-64">{history.message}</p>
+          <Button
+            size="sm"
+            variant="danger"
+            onClick={() => void remove(history.path, 'Company', history.after)}
+          >
+            Delete the company and its history
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => setHistory(null)}>
+            Keep it
+          </Button>
+        </div>
+      ) : null}
+
       <div className="mb-5 flex flex-wrap items-start gap-4">
         <CompanyAvatar name={c.name} logoUrl={c.logoUrl} size="lg" />
         <div className="min-w-0 flex-1">

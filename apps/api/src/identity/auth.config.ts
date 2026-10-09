@@ -1,6 +1,13 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from '@better-auth/prisma-adapter';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { twoFactor } from 'better-auth/plugins';
+import {
+  SIGN_IN_FAILURE_WINDOW_MS,
+  passwordProblem,
+  signInPause,
+  type AuditAction,
+} from '@coldprep/shared';
 import type { PrismaClient } from '@coldprep/db';
 import { env } from '../config/config.module';
 
@@ -160,6 +167,117 @@ export function createAuth(prisma: PrismaClient) {
     },
 
     /*
+     * SRS 8.1 (account takeover). Two controls that sit in front of the credentials.
+     *
+     * 1. A password a guesser would try first is refused at sign-up, reset and change, whatever
+     *    the form said. Breached-password databases are not consulted: that would send every new
+     *    password's hash prefix to a third party, and a short list of the most common ones
+     *    stops the same people for free (see `passwordProblem`).
+     * 2. Ten failed sign-ins for one email in fifteen minutes pause sign-in for that email. It is
+     *    per account and not per address because a campus shares one address (see the note on
+     *    the address limits below), and it applies to an email with no account the same as to
+     *    one with, so it cannot be used to find out who is registered.
+     */
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        const body = (ctx.body ?? {}) as Record<string, unknown>;
+
+        if (ctx.path === '/sign-in/email') {
+          const email = emailOf(body.email);
+          if (!email) return;
+          const failures = await prisma.authFailure.findMany({
+            where: { email, createdAt: { gte: new Date(Date.now() - SIGN_IN_FAILURE_WINDOW_MS) } },
+            select: { createdAt: true },
+          });
+          const pause = signInPause(
+            failures.map((f) => f.createdAt),
+            new Date(),
+          );
+          if (pause.paused) {
+            const minutes = Math.max(1, Math.ceil(pause.retryAfterSeconds / 60));
+            await pauseAudit(prisma, email);
+            throw new APIError('TOO_MANY_REQUESTS', {
+              message: `Too many sign-in attempts for this account. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`,
+            });
+          }
+          return;
+        }
+
+        if (
+          ['/sign-up/email', '/reset-password', '/change-password', '/set-password'].includes(
+            ctx.path,
+          )
+        ) {
+          const password = typeof body.password === 'string' ? body.password : body.newPassword;
+          if (typeof password !== 'string') return;
+          const problem = passwordProblem(password, {
+            email: typeof body.email === 'string' ? body.email : null,
+            name: typeof body.name === 'string' ? body.name : null,
+          });
+          if (problem) throw new APIError('BAD_REQUEST', { message: problem });
+        }
+      }),
+
+      after: createAuthMiddleware(async (ctx) => {
+        const body = (ctx.body ?? {}) as Record<string, unknown>;
+
+        if (ctx.path === '/sign-in/email') {
+          const email = emailOf(body.email);
+          if (!email) return;
+          const returned = ctx.context.returned;
+          if (returned instanceof APIError) {
+            // A refusal for being paused is not another guess, or the pause would never end.
+            if (returned.status === 'TOO_MANY_REQUESTS') return;
+            await recordFailure(prisma, email, ctx.request?.headers.get('x-forwarded-for') ?? null);
+          } else {
+            await prisma.authFailure.deleteMany({ where: { email } });
+          }
+          return;
+        }
+
+        if (
+          [
+            '/two-factor/enable',
+            '/two-factor/disable',
+            '/revoke-other-sessions',
+            '/revoke-sessions',
+          ].includes(ctx.path) &&
+          !(ctx.context.returned instanceof APIError)
+        ) {
+          const userId = ctx.context.session?.user.id ?? ctx.context.newSession?.user.id;
+          if (userId) {
+            await recordAudit(prisma, {
+              userId,
+              action: ctx.path.startsWith('/two-factor') ? 'AUTH_MFA_CHANGED' : 'SESSIONS_REVOKED',
+              entityType: 'User',
+              entityId: userId,
+              metadata: ctx.path.startsWith('/two-factor')
+                ? { enabled: ctx.path.endsWith('/enable') }
+                : {},
+            });
+          }
+          return;
+        }
+
+        if (
+          ['/change-password', '/reset-password'].includes(ctx.path) &&
+          !(ctx.context.returned instanceof APIError)
+        ) {
+          const userId = ctx.context.session?.user.id ?? ctx.context.newSession?.user.id;
+          if (userId) {
+            await recordAudit(prisma, {
+              userId,
+              action:
+                ctx.path === '/reset-password' ? 'AUTH_PASSWORD_RESET' : 'AUTH_PASSWORD_CHANGED',
+              entityType: 'User',
+              entityId: userId,
+            });
+          }
+        }
+      }),
+    },
+
+    /*
      * SRS §8.2 requires an audit entry for sensitive operations, and signing in
      * is the first one. Hooking the session row rather than the route means a
      * session created by any future method — a social provider, a magic link —
@@ -211,7 +329,7 @@ async function recordAudit(
   prisma: PrismaClient,
   entry: {
     userId: string;
-    action: 'AUTH_SIGN_IN' | 'AUTH_SIGN_OUT' | 'AUTH_PASSWORD_RESET' | 'AUTH_MFA_CHANGED';
+    action: AuditAction;
     entityType: string;
     entityId?: string;
     metadata?: Record<string, unknown>;
@@ -233,5 +351,63 @@ async function recordAudit(
     });
   } catch {
     // An unaudited sign-in is better than a failed one.
+  }
+}
+
+const emailOf = (value: unknown): string | null =>
+  typeof value === 'string' && value.includes('@')
+    ? value.trim().toLowerCase().slice(0, 320)
+    : null;
+
+/** One failed sign-in, kept for the window, and audited when the email belongs to an account. */
+async function recordFailure(
+  prisma: PrismaClient,
+  email: string,
+  ipAddress: string | null,
+): Promise<void> {
+  try {
+    await prisma.authFailure.create({
+      data: { email, ipAddress: ipAddress?.split(',')[0]?.trim().slice(0, 64) ?? null },
+    });
+    // Old rows have no use once the window has passed.
+    await prisma.authFailure.deleteMany({
+      where: { createdAt: { lt: new Date(Date.now() - 24 * 60 * 60_000) } },
+    });
+    const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+    if (user) {
+      await recordAudit(prisma, {
+        userId: user.id,
+        action: 'AUTH_SIGN_IN_FAILED',
+        entityType: 'User',
+        entityId: user.id,
+      });
+    }
+  } catch {
+    // Not being able to count a failure must not turn into a different error for the student.
+  }
+}
+
+/** Says in the account's own history that sign-in was paused, once per window. */
+async function pauseAudit(prisma: PrismaClient, email: string): Promise<void> {
+  try {
+    const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+    if (!user) return;
+    const recent = await prisma.auditEvent.findFirst({
+      where: {
+        userId: user.id,
+        action: 'AUTH_SIGN_IN_PAUSED',
+        createdAt: { gte: new Date(Date.now() - SIGN_IN_FAILURE_WINDOW_MS) },
+      },
+      select: { id: true },
+    });
+    if (recent) return;
+    await recordAudit(prisma, {
+      userId: user.id,
+      action: 'AUTH_SIGN_IN_PAUSED',
+      entityType: 'User',
+      entityId: user.id,
+    });
+  } catch {
+    // As above.
   }
 }

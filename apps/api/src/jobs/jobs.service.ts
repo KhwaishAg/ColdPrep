@@ -3,6 +3,9 @@ import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import { createId } from '@paralleldrive/cuid2';
 import {
+  SYSTEM_JOB_PREFIX,
+  USER_JOB_LIMITS,
+  jobQuota,
   type JobPayload,
   type JobResult,
   QUEUE_NAMES,
@@ -11,7 +14,7 @@ import {
 } from '@coldprep/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { currentCorrelationId, newCorrelationId } from '../common/logging/correlation';
-import { NotFoundError } from '../common/errors';
+import { NotFoundError, RateLimitedError } from '../common/errors';
 
 /**
  * How work leaves the request cycle.
@@ -36,6 +39,7 @@ export class JobsService {
     @InjectQueue(QUEUE_NAMES.companyIngestion) companyIngestion: Queue,
     @InjectQueue(QUEUE_NAMES.analytics) analytics: Queue,
     @InjectQueue(QUEUE_NAMES.calendarSync) calendarSync: Queue,
+    @InjectQueue(QUEUE_NAMES.privacy) privacy: Queue,
   ) {
     this.queues = {
       [QUEUE_NAMES.mailSync]: mailSync,
@@ -46,7 +50,36 @@ export class JobsService {
       [QUEUE_NAMES.companyIngestion]: companyIngestion,
       [QUEUE_NAMES.analytics]: analytics,
       [QUEUE_NAMES.calendarSync]: calendarSync,
+      [QUEUE_NAMES.privacy]: privacy,
     };
+  }
+
+  /** SRS 8.2: one student cannot spend the expensive queues without limit. */
+  private async assertWithinLimits(
+    userId: string,
+    queue: QueueName,
+    idempotencyKey?: string,
+  ): Promise<void> {
+    if (!USER_JOB_LIMITS[queue] || idempotencyKey?.startsWith(SYSTEM_JOB_PREFIX)) return;
+    const rows = await this.prisma.jobRecord.findMany({
+      where: {
+        userId,
+        queue,
+        createdAt: { gte: new Date(Date.now() - 24 * 3_600_000) },
+        // A job with no key at all is the student's own: `NOT LIKE` on a missing value is not true.
+        OR: [
+          { idempotencyKey: null },
+          { NOT: { idempotencyKey: { startsWith: SYSTEM_JOB_PREFIX } } },
+        ],
+      },
+      select: { createdAt: true },
+    });
+    const quota = jobQuota(
+      queue,
+      rows.map((r) => r.createdAt),
+    );
+    if (!quota.allowed)
+      throw new RateLimitedError(quota.message as string, quota.retryAfterSeconds);
   }
 
   /**
@@ -69,6 +102,7 @@ export class JobsService {
     progressMessage?: string;
   }): Promise<JobResult> {
     const policy = QUEUE_POLICIES[args.queue];
+    await this.assertWithinLimits(args.userId, args.queue, args.idempotencyKey);
     const correlationId = currentCorrelationId() ?? newCorrelationId();
     const idempotencyKey = args.idempotencyKey ?? createId();
 

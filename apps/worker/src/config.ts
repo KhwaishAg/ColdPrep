@@ -13,6 +13,9 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1).startsWith('postgres'),
   REDIS_URL: z.string().min(1).startsWith('redis'),
   ENCRYPTION_KEY: z.string().min(1),
+  // Key rotation (SRS 8.2): which version the key is, and the keys that came before it.
+  ENCRYPTION_KEY_VERSION: z.coerce.number().int().min(1).default(1),
+  ENCRYPTION_KEYS_PREVIOUS: z.string().default(''),
   LLM_PROVIDER: z.string().default('anthropic'),
   LLM_API_KEY: z.string().default(''),
   LLM_MODEL: z.string().default(''),
@@ -21,7 +24,7 @@ const schema = z.object({
   // Company ingestion (step 3.1). The browser fallback is used when installed and
   // can be switched off; private-network reads are for tests only and are ignored
   // unless NODE_ENV is also `test`.
-  INGESTION_BROWSER: z.enum(['true', 'false']).default('true'),
+  INGESTION_BROWSER: z.enum(['true', 'false']).default('false'),
   INGESTION_ALLOW_PRIVATE_HOSTS: z.enum(['true', 'false']).default('false'),
 
   // Where attachments are read from when an email is sent (step 4.1). Optional: with no

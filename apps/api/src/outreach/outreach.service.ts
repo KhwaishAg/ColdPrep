@@ -14,6 +14,7 @@ import {
   attachmentSignature,
   blocking,
   detectAttachmentKind,
+  fileRisk,
   buildDraftContext,
   checkDraft,
   personalization,
@@ -27,6 +28,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { JobsService } from '../jobs/jobs.service';
 import { OwnershipService } from '../common/ownership.service';
+import { ScanService } from '../common/scan.service';
 import { ConflictError, NotFoundError, ValidationError } from '../common/errors';
 import { env } from '../config/config.module';
 import {
@@ -54,6 +56,7 @@ export class OutreachService {
     private readonly prisma: PrismaService,
     private readonly jobs: JobsService,
     private readonly ownership: OwnershipService,
+    private readonly scan: ScanService,
     @Inject(OBJECT_STORAGE_PORT) private readonly storage: ObjectStoragePort,
   ) {}
 
@@ -604,12 +607,15 @@ export class OutreachService {
         `That kind of file cannot be attached. Use ${ATTACHMENT_TYPES_SENTENCE}.`,
       );
     }
+    const risk = fileRisk(file.buffer, kind);
+    if (risk) throw new ValidationError(risk);
     const fileName = attachmentFileName(file.originalname, kind);
     const problem = attachmentProblem(await this.attachmentRows(userId, id), {
       fileName,
       sizeBytes: file.buffer.length,
     });
     if (problem) throw new ValidationError(problem);
+    const scanStatus = await this.scan.check(file.buffer);
 
     const { mimeType, extension } = ATTACHMENT_KINDS[kind];
     // Prefixed with the owner id, so keys are unguessable and a listing cannot cross accounts.
@@ -626,6 +632,7 @@ export class OutreachService {
           sizeBytes: file.buffer.length,
           storageKey: key,
           ownsFile: true,
+          scanStatus,
         },
       });
     } catch (error) {

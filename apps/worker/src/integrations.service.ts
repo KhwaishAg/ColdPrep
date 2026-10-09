@@ -4,7 +4,8 @@ import {
   MailSendRunner,
   MailSyncRunner,
   S3AttachmentReader,
-  TokenCipher,
+  S3ObjectStore,
+  cipherFromEnv,
   TokenManager,
   createCalendarRegistry,
   createMailRegistry,
@@ -59,9 +60,55 @@ export class WorkerIntegrations {
   private tokens(credentials: ProviderCredentials): TokenManager {
     return new TokenManager(
       this.jobRecords.client,
-      TokenCipher.fromBase64(workerEnv().ENCRYPTION_KEY),
+      cipherFromEnv(workerEnv()),
       createOAuthRegistry(credentials),
     );
+  }
+
+  /**
+   * Withdraws ColdPrep's access at the provider for every account a student connected, before
+   * their data goes (NFR-008). Best effort and never fatal: a provider that is down, or one that
+   * cannot revoke (Microsoft has no such call), must not keep an account from being deleted, so
+   * the count of those that could not is returned and the student is told where to remove access.
+   */
+  async revokeAll(userId: string): Promise<{ revoked: number; notRevoked: number }> {
+    const prisma = this.jobRecords.client;
+    const accounts = await prisma.connectedAccount.findMany({
+      where: { userId, status: { not: 'DISCONNECTED' } },
+    });
+    const credentials = this.credentials();
+    const tokens = this.tokens(credentials);
+    const oauth = createOAuthRegistry(credentials);
+    let revoked = 0;
+    let notRevoked = 0;
+    for (const account of accounts) {
+      try {
+        const token = tokens.decryptRefresh(account) ?? tokens.decryptAccess(account);
+        const provider = oauth[account.provider];
+        if (!token || !provider) throw new Error('nothing to revoke');
+        if ((await provider.revoke(token)) === 'REVOKED') revoked += 1;
+        else notRevoked += 1;
+      } catch {
+        notRevoked += 1;
+      }
+    }
+    return { revoked, notRevoked };
+  }
+
+  /** The store the worker may write to, or nothing when storage is not set up. */
+  objectStore(): S3ObjectStore | null {
+    const env = workerEnv();
+    if (!env.S3_ENDPOINT || !env.S3_BUCKET || !env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY) {
+      return null;
+    }
+    return new S3ObjectStore({
+      endpoint: env.S3_ENDPOINT,
+      region: env.S3_REGION,
+      bucket: env.S3_BUCKET,
+      accessKeyId: env.S3_ACCESS_KEY_ID,
+      secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+      forcePathStyle: env.S3_FORCE_PATH_STYLE === 'true',
+    });
   }
 
   /** Reads attachments from storage, or nothing when storage is not set up. */

@@ -114,3 +114,6 @@ export function createFakeRegistries(): {
     readers: { GOOGLE: new FakeReader('GOOGLE'), MICROSOFT: new FakeReader('MICROSOFT') },
   };
 }
+export * from './rotation';
+export * from './scan';
+export * from './erase';

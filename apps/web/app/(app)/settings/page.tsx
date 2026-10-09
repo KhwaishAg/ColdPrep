@@ -7,7 +7,8 @@ import { SectionStack } from '@/components/layout/section';
 import { AccountSection } from '@/components/settings/account-section';
 import { SecuritySection } from '@/components/settings/security-section';
 import { PrivacySection } from '@/components/settings/privacy-section';
-import { PendingSection } from '@/components/settings/pending-section';
+import { DataExportSection } from '@/components/settings/data-export-section';
+import { DeleteAccountSection } from '@/components/settings/delete-account-section';
 import { CalendarSection } from '@/components/settings/calendar-section';
 import { EmailSection } from '@/components/settings/email-section';
 import { FollowUpsSection } from '@/components/settings/follow-ups-section';
@@ -23,7 +24,7 @@ import { AiPreferencesSection } from '@/components/settings/ai-preferences-secti
  * showing a control that does nothing.
  *
  * Working now: Profile (the account itself), Security, Email Accounts, Calendar, Notifications,
- * AI Preferences and Privacy. Data Export and Delete Account arrive in 6.1.
+ * AI Preferences, Privacy, Data Export and Delete Account.
  */
 export default function SettingsPage(): React.ReactElement {
   return (
@@ -49,22 +50,9 @@ export default function SettingsPage(): React.ReactElement {
 
         <PrivacySection />
 
-        <PendingSection
-          title="Data Export"
-          iconName="FileText"
-          step="6.1"
-          description="Download everything ColdPrep holds about you, in a readable format."
-          detail="Applications, companies, emails, preparation and your placement memory."
-        />
+        <DataExportSection />
 
-        <PendingSection
-          title="Delete Account"
-          iconName="XCircle"
-          step="6.1"
-          tone="danger"
-          description="Delete your account and everything in it."
-          detail="This disconnects every integration, revokes stored tokens and removes your data. It cannot be undone."
-        />
+        <DeleteAccountSection />
       </SectionStack>
 
       <p className="mt-6 text-xs leading-relaxed text-text-muted">

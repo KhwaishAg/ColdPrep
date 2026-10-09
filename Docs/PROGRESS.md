@@ -23,7 +23,7 @@ What is built, step by step. Updated at the end of every step in
 | 5 | 5.1 Preparation hub | **Done** | 2026-10-09 |
 | 5 | 5.2 Placement Memory | **Done** | 2026-10-09 |
 | 5 | 5.3 Adaptive plans | **Done** | 2026-10-09 |
-| 6 | 6.1 Security and privacy | Not started | — |
+| 6 | 6.1 Security and privacy | **Done** | 2026-10-10 |
 | 6 | 6.2 Testing | Not started | — |
 | 6 | 6.3 Observability, performance and deployment | Not started | — |
 
@@ -212,8 +212,8 @@ authorisation decision is still made on the API against the database.
 | Item | Requirement | Lands in |
 | --- | --- | --- |
 | Verification and reset emails are logged, not sent | FR-001 | **4.1**, with the mail adapter |
-| Two-factor can be verified at sign-in but not yet enrolled from Settings | SRS §8.2 | **6.1**, with the security review |
-| Per-account lockout (the per-IP limits are deliberately loose — see D-013) | SRS §8.1 | **6.1** |
+| Two-factor can be verified at sign-in but not yet enrolled from Settings | SRS §8.2 | done in 6.1 (D-119) |
+| Per-account lockout (the per-IP limits are deliberately loose — see D-013) | SRS §8.1 | done in 6.1 (D-109) |
 | Sign-up goes straight to the dashboard | UI §44 | **1.2**, four-step onboarding |
 | Settings → Profile covers the account, not the placement profile | FR-002 | **1.2** |
 
@@ -270,7 +270,7 @@ as the student goes (UI §44); the first-dashboard summary built from real count
 | Item | Requirement | Lands in |
 | --- | --- | --- |
 | **Run a real resume through a real model.** Set `LLM_API_KEY` and `LLM_MODEL`, upload a resume, confirm the extraction is sensible. | FR-005 | next session, first thing |
-| Malware scanning is recorded as `not-scanned`; no scanner is wired | SRS §7 | 6.1 |
+| Malware scanning is recorded as `not-scanned`; no scanner is wired | SRS §7 | done in 6.1 (D-113) |
 | The AI evaluation set (known resumes and expected output) is not started | SRS §14 | 3.3 |
 | Skill proficiency is chosen from a list, not a slider with evidence thresholds | FR-003 | 6.2 usability pass |
 | ~~Onboarding step 4 buttons are disabled placeholders~~ Wired in 2.2 (calendar) and 4.1 (mail) | UI §44 | done |
@@ -600,7 +600,7 @@ The top bar's calendar indicator shows the real next event.
 | **Live verification with a real Google and Microsoft account.** Everything is built and tested against fakes and canned provider responses; the first real connection needs the OAuth client credentials in `.env` (see `.env.example`) | FR-044 | when credentials are added |
 | Reminders are in-app only; the email channel exists in the schema but needs the mailbox | FR-045 | 4.1 |
 | All-day events: the API and both adapters support them, the event form does not offer it | FR-012 | on request |
-| Key rotation: ciphertext carries a key version so rotation is possible, but there is no re-encryption job or documented procedure yet | NFR-006 | 6.1 |
+| Key rotation: ciphertext carries a key version so rotation is possible, but there is no re-encryption job or documented procedure yet | NFR-006 | done in 6.1 (D-112) |
 | Calendar sync is push only (SRS §6.3: the calendar is a copy); changes made in Google or Outlook are not read back | FR-044 | by design |
 | The dashboard's Upcoming list does not show an event's sync status | UI §11 | 2.3 polish |
 | Microsoft's calendar time zone is reported as UTC, because times are sent in UTC | FR-044 | with live verification |
@@ -865,7 +865,7 @@ role with mapped requirements) and a Zomato posting with requirements, all demo-
 | No search for companies: ColdPrep adds companies from links and pasted text, because discovery needs a paid search service or scraping, and the SRS rules out scraping (D-052) | FR-020, UI §17 | by design |
 | A careers page that lists roles creates no roles; the titles are shown as a hiring signal on the company, and a role is added from its own posting | FR-020 | on request |
 | A live read of a job posting was not run against a real site (the structured-data and requirement paths are covered by fixtures and tests) | FR-022 | next live use |
-| The headless browser needs `playwright-core` and a browser build installed; without them a page that needs scripting is read as far as it goes, and says so. Its sub-requests are checked, but a DNS answer that changes between the check and the request is a residual gap there (the plain fetcher pins the address) | SRS 6.5 | 6.1 |
+| The headless browser needs `playwright-core` and a browser build installed; without them a page that needs scripting is read as far as it goes, and says so. Its sub-requests are checked, but a DNS answer that changes between the check and the request is a residual gap there (the plain fetcher pins the address) | SRS 6.5 | accepted, off by default (D-120) |
 | A requirement that does not match the catalogue is kept as written, not added to the catalogue | FR-022 | 3.2 |
 | The role's summary is the model's, with no quote behind it; it is marked as AI and the posting's own text is kept beside it | SRS 11 | on request |
 | Rows from earlier reads are kept as history but only the latest snapshot is shown | SRS 3.5 | on request |
@@ -1679,3 +1679,70 @@ of D-108: a background job gives it only the facts each suggestion rests on, a s
 anything is dropped, and a reworded reason is marked as AI. One migration (`suggestion_wording`).
 Tests: 9 API and 11 rule tests, and one browser test through the real worker with the fixture model.
 No new open items; "A model does not write the reason on a suggestion" in the 5.3 table is closed.
+
+---
+
+## Step 6.1 — Security and privacy
+
+Completed 10 October 2026.
+
+### Built
+
+**The review (`Docs/SECURITY.md`)** — every threat in SRS §8.1 and every control in §8.2 with the
+control that answers it and the test that proves it, the retention rules of §12.6, and the risks
+that are accepted and why. A test opens every file the page names and fails if the title it cites
+is gone, so the page cannot drift from the code.
+
+**Gaps found and fixed** — sign-in was only limited by address, and a campus shares one address:
+ten wrong passwords now pause one account (D-109). Passwords people try first are refused
+(D-110). The expensive queues had no limit per student: now they do (D-111). Key rotation had a
+version column and no procedure: it has a command and a procedure (D-112). Uploads were checked
+by their first bytes only, and a Word file only had to be a zip: now both look inside, and a free
+scanner is supported (D-113). Two-factor could be asked for at sign-in but not turned on: it can be
+(D-119). Only some deletes were audited: all are, in one place (D-116). Deleting a company deleted
+its applications and their history on one click: it now says what it takes first (D-117). A
+cross-site request that changes something is refused outright (D-118). The headless browser is off
+by default (D-120). A test found that a job with no key at all was never counted by the limit.
+
+**Data export and account deletion (UI §30)** — Settings → Data Export prepares everything held
+about the student as one JSON file in the background, says what is in it, and keeps it a day;
+Settings → Delete Account says what happens, needs the password again and the typed words, signs
+the student out everywhere at once and removes the account, its files and every record in the
+background, after withdrawing access at the providers (D-114, D-115). A `privacy` queue and worker
+processor, a `DataExport` table, and one migration each for the new tables and audit actions.
+
+**Settings → Security** — turn two-factor on (QR code, key, backup codes, confirmed with a code) and
+off, and sign out every other device.
+
+### Exit condition
+
+| Criterion | Result |
+| --- | --- |
+| Each §8.1 threat has a named control and a test or a documented check | Pass. Eight threats and ten controls, each with evidence; `security-docs.spec` fails if a cited test is gone |
+| Data export and account deletion (UI §30) | Pass. Browser tests make an export and download it, check it holds the student's data and no password or token, and delete an account behind the password and the words, which then cannot sign in |
+| Key rotation | Pass. Values on the old key are re-encrypted to the new one, run twice, and an unreadable one is left alone and counted |
+| Rate limits on expensive AI operations | Pass. A student at the hourly limit is turned away with the limit named and when it frees up; system work and other students are unaffected |
+| Retention rules so deletions never corrupt history | Pass. Written down and tested per rule in `SECURITY.md` |
+| File-upload validation rechecked | Pass. Scripted PDFs, macro Word files, non-Word zips and a scanner's flag are refused; a fake scanner's answers and a fake clamd's protocol are covered |
+
+Checks run on 10 October: lint, typecheck and format clean; unit and integration tests pass
+(shared 316, ai 19, integrations 87, ingestion 21, web 40, API 445, including 32 for security and
+privacy); the whole Playwright suite passes on desktop, tablet and mobile (759 passed, 3 skipped as
+before, including 7 for security and privacy).
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| Password reset and email verification by email are not built; an account that forgets its password cannot be recovered | SRS 8.2 | future scope, by decision (D-072) |
+| Microsoft cannot be told to withdraw a grant by an API call | NFR-008 | by design; the student is told where |
+| ClamAV runs only where it is set up; otherwise an upload is recorded as not scanned | SRS 7 | by design; `UPLOAD_SCAN=required` for a deployment that has it |
+| Scheduled follow-ups and reminders already queued for a deleted account fire as no-ops | NFR-004 | by design |
+| An export is JSON only, and holds the list of resume and attachment files but not their bytes | NFR-008 | on request |
+
+### Notes
+
+- A student who is in the middle of a long sign-in pause can still use a session that is already
+  open. The pause is for new sign-ins.
+- After an account is deleted the browser still held the old session cookie and was sent back into
+  the app; the page now clears it first.

@@ -208,3 +208,44 @@ export class SendConfirmationSigner {
     return createHmac('sha256', this.key).update(payload).digest('base64url');
   }
 }
+
+// ---- key rotation (SRS 8.2) ----------------------------------------------------------------
+
+export interface CipherEnv {
+  /** The key new values are encrypted with: 32 bytes, base64. */
+  ENCRYPTION_KEY: string;
+  /** Which version the current key is. Raised by one each time the key is replaced. */
+  ENCRYPTION_KEY_VERSION?: number | string | undefined;
+  /**
+   * Keys that were current before, so values encrypted with them still read until they are
+   * re-encrypted: a JSON object of version to base64 key, e.g. `{"1":"..."}`.
+   */
+  ENCRYPTION_KEYS_PREVIOUS?: string | undefined;
+}
+
+/**
+ * Builds the cipher from the environment. Replacing a key is: set the new one as
+ * `ENCRYPTION_KEY` with `ENCRYPTION_KEY_VERSION` one higher, move the old one into
+ * `ENCRYPTION_KEYS_PREVIOUS`, restart, run the rotation, and once nothing is left on the old
+ * version, remove it. Nobody is signed out of a connected account and nobody reconnects.
+ */
+export function cipherFromEnv(env: CipherEnv): TokenCipher {
+  const version = Number(env.ENCRYPTION_KEY_VERSION ?? 1);
+  if (!Number.isInteger(version) || version < 1) {
+    throw new Error('ENCRYPTION_KEY_VERSION must be a whole number from 1.');
+  }
+  const keys: Record<number, Buffer> = { [version]: Buffer.from(env.ENCRYPTION_KEY, 'base64') };
+  if (env.ENCRYPTION_KEYS_PREVIOUS) {
+    let previous: Record<string, string>;
+    try {
+      previous = JSON.parse(env.ENCRYPTION_KEYS_PREVIOUS) as Record<string, string>;
+    } catch {
+      throw new Error('ENCRYPTION_KEYS_PREVIOUS must be a JSON object of version to key.');
+    }
+    for (const [v, key] of Object.entries(previous)) {
+      const n = Number(v);
+      if (n !== version) keys[n] = Buffer.from(key, 'base64');
+    }
+  }
+  return new TokenCipher(keys, version);
+}

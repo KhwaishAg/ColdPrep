@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   QUEUE_NAMES,
+  SYSTEM_JOB_PREFIX,
   suggestTasks,
   wordingHash,
   type CatalogueEntry,
@@ -114,7 +115,7 @@ export class SuggestionsService {
       title: s.title,
       facts: s.facts,
     }));
-    const key = `suggestion-wording:${Math.floor(now.getTime() / 600_000)}:${items.map((i) => `${i.key}=${wordingHash(i)}`).join(',')}`;
+    const key = `${SYSTEM_JOB_PREFIX}suggestion-wording:${Math.floor(now.getTime() / 600_000)}:${items.map((i) => `${i.key}=${wordingHash(i)}`).join(',')}`;
     const already = await this.prisma.jobRecord.findFirst({
       where: { userId, queue: QUEUE_NAMES.ai, idempotencyKey: key },
       select: { id: true },

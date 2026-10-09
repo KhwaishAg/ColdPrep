@@ -1532,3 +1532,159 @@ first look shows the rules' sentence at once, and the page looks again a few tim
 a reworded reason is marked "Reworded by AI" (UI §39). Nothing is sent when AI is turned off in
 Settings. Only the weakness or interview wording, never email text or profile details, reaches the
 model.
+
+---
+
+## D-109 — Guessing is paused per account, not per address
+
+**Step 6.1** · SRS 8.1 (account takeover).
+
+The address limits on sign-in stay loose, because a campus sits behind one address and a tight
+limit would lock out a whole college in placement season (D-013). The control for guessing is on
+the account: ten failed sign-ins for one email in fifteen minutes pause sign-in for that email,
+even for the right password, and say for how long. It applies to an email with no account in
+exactly the same way, so it cannot be used to learn who is registered, and a good sign-in clears
+the count. The cost is that someone can pause another person's sign-in for fifteen minutes by
+guessing at it; that is a nuisance, not a takeover, and the failures are in the student's own
+activity log. Failed attempts are kept a day, and only counted.
+
+---
+
+## D-110 — Passwords: a short list of the commonest, not a breach database
+
+**Step 6.1** · SRS 8.2.
+
+Length beats composition rules (D-007), so the only extra rules refuse a password that is on a list
+of the guesses tried first, a single repeated character, or one containing the person's name or
+email. A breached-password service would be stronger, but checking a new password against one sends
+a hash prefix of every password to a third party, which is the wrong trade for a tool that holds
+someone's email access. Nothing is sent anywhere. The rule is shared, so the form says what the
+server will refuse.
+
+---
+
+## D-111 — Limits on expensive work, per student and per queue
+
+**Step 6.1** · SRS 8.2.
+
+AI requests are limited to 30 an hour and 150 a day, reading company pages to 20 an hour and 80 a
+day, and data requests to 3 an hour. They are counted from the durable job records, so they hold
+across API instances and restarts. They are set to be out of the way of a person and in the way of
+a script. A refusal is a 429 with `Retry-After` and says which limit and when it frees up. Work
+the system starts on its own (keys beginning `system:`) is not counted against the student, and
+neither is a retry of a job already queued.
+
+---
+
+## D-112 — Key rotation is a procedure with a command
+
+**Step 6.1** · NFR-006.
+
+Tokens carry the version of the key that encrypted them. Replacing a key is: set the new one with
+the next version number, keep the old one in `ENCRYPTION_KEYS_PREVIOUS`, restart, run
+`pnpm --filter @coldprep/worker rotate-keys`, and drop the old key once it reports nothing left on
+it. Each account is re-encrypted on its own, in one update, so stopping half way leaves everything
+readable, and an account that no held key can read is left untouched and counted. Nobody
+reconnects. Short-lived signed values (OAuth state, send confirmations) are derived from the same
+key and simply stop being valid across a rotation, which only affects something started in the last
+few minutes.
+
+---
+
+## D-113 — Uploads: look inside, scan where possible, say what was not scanned
+
+**Step 6.1** · SRS 7, SRS 8.1.
+
+A file's type is decided by its leading bytes, as before; a Word file must also contain a Word
+document and not just be a zip. New: a PDF that runs scripts, launches programs, submits forms or
+carries other files, and a Word file with macros or ActiveX controls, are refused, since an honest
+resume has none and a recruiter's mail system would quarantine them. A free malware scanner
+(ClamAV, over its own socket protocol, behind a port) runs where it is set up. `UPLOAD_SCAN`
+decides what a missing scanner means: `optional` accepts and records the file as not scanned,
+`required` refuses it, `off` skips it. The flagged signature is never shown to the student.
+
+---
+
+## D-114 — The data export is built from the data model
+
+**Step 6.1** · SRS 8.2, NFR-008.
+
+The download is every table that carries a `userId`, found from the data model rather than from a
+list somebody keeps, minus a named exclusion list (password hashes, sessions, two-factor secrets,
+job bookkeeping, and the OAuth tokens in the connection rows). A test fails if the exclusion list
+names something that is not a table, and checks that the important tables are covered, so a new
+table is in the download the day it exists. It is made in the background, kept for 24 hours, and
+served only to its owner, never cached.
+
+---
+
+## D-115 — Deleting an account is immediate after re-authentication
+
+**Step 6.1** · SRS 8.2, NFR-008.
+
+It asks for the password again and the words "delete my account", signs the student out everywhere
+at once, and then runs in the background in an order that fails safe: provider access is
+withdrawn, stored files are removed, and the account row last, which removes every record under it
+because every table points at the account with a cascading delete (checked against the database). A
+grace period was considered and left out: a student who wants an account gone, on a shared
+computer, wants it gone, and the export is offered first. What remains is a log line with a
+one-way reference and no name. Microsoft cannot be told to withdraw access by an API call, so the
+student is told where to remove it.
+
+---
+
+## D-116 — Every delete is audited, once, in one place
+
+**Step 6.1** · SRS 8.2.
+
+A global interceptor records a `RESOURCE_DELETED` event for every successful `DELETE`, with the kind
+of thing and its id and never its contents, unless the service has already recorded one with more
+detail in the same request. A new delete endpoint is covered the day it exists, in the same way every
+route is protected by default.
+
+---
+
+## D-117 — A company with history is not deleted by a stray click
+
+**Step 6.1** · SRS 12.6, NFR-015.
+
+Deleting a company deletes its roles, applications and their timelines, and the emails written to
+it (a cascade, so nothing is left pointing at nothing). That is history, so when there is any the
+request is refused with what it would take, and goes ahead only when asked again for exactly that;
+the screen shows the same words and a button for it. A role with an application is still refused
+outright, as before. The analytics figures change to match and nothing else.
+
+---
+
+## D-118 — A request that changes something must come from ColdPrep
+
+**Step 6.1** · SRS 8.2.
+
+The cookie is `SameSite=lax`, CORS allows only the web app's origins and the API reads JSON only. As
+a fourth layer that does not depend on the others being configured right, a `POST`, `PUT`, `PATCH` or
+`DELETE` is refused when the browser says it came from another site, by `Origin` or
+`Sec-Fetch-Site`. A request with neither header is not from a browser page and is left to the
+session check.
+
+---
+
+## D-119 — Two-factor can be turned on from Settings
+
+**Step 6.1** · SRS 8.2.
+
+Sign-in already asked for a code; Settings could only show the state. It now enrols: password, a QR
+code and a typed key, backup codes shown once, and it is not on until a code from the app has been
+entered, so a code scanned wrongly cannot lock anyone out. "Sign out others" ends every other
+session. Both are in the activity log.
+
+---
+
+## D-120 — The headless browser is off by default
+
+**Step 6.1** · SRS 6.5, SRS 8.1.
+
+The page fetcher pins the address it checked. The optional headless browser checks every address
+but resolves names again to connect, so a DNS answer that changes between the two is a gap there.
+It is therefore off unless asked for (`INGESTION_BROWSER=true`), and the setting is documented as
+for a worker whose outbound network cannot reach private addresses. Pages that need scripting are
+read as far as they go and say so, as before.

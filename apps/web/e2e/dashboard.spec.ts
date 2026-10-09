@@ -52,8 +52,13 @@ test.describe('dashboard and search', () => {
     // Scrolled into view first: Radix closes a tooltip when the page scrolls, and focusing
     // a control below the fold would scroll it.
     await info.scrollIntoViewIfNeeded();
-    await info.focus();
     const tip = page.getByRole('tooltip');
+    // A tap opens it as well as hover and focus (a phone has neither), retried until the page has
+    // hydrated enough to answer.
+    await expect(async () => {
+      if (!(await tip.isVisible())) await info.click();
+      await expect(tip).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     await expect(tip).toContainText('Calculated from application activity, preparation progress');
     // UI 10: not a fake scientific measurement, so what is missing is stated.
     await expect(tip).toContainText(/not counted yet/i);

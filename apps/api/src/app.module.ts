@@ -1,6 +1,6 @@
-import { Module } from '@nestjs/common';
+import { Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 
 import { AppConfigModule } from './config/config.module';
@@ -11,6 +11,8 @@ import { JobsModule } from './jobs/jobs.module';
 import { HealthModule } from './health/health.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { AuthenticatedGuard } from './common/decorators/current-user';
+import { OriginGuardMiddleware } from './common/origin.middleware';
+import { AuditDeletesInterceptor } from './common/interceptors/audit-deletes.interceptor';
 
 // One module per domain (SRS 3.4). They are empty until the step that builds
 // them, but they are wired now so a step adds a service rather than restructures
@@ -32,6 +34,7 @@ import { IntegrationsModule } from './integrations/integrations.module';
 import { InboxModule } from './inbox/inbox.module';
 import { FollowUpsModule } from './follow-ups/follow-ups.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { PrivacyModule } from './privacy/privacy.module';
 
 @Module({
   imports: [
@@ -72,6 +75,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     InboxModule,
     FollowUpsModule,
     NotificationsModule,
+    PrivacyModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
@@ -85,6 +89,12 @@ import { NotificationsModule } from './notifications/notifications.module';
      * is rate-limited before it reaches session resolution.
      */
     { provide: APP_GUARD, useClass: AuthenticatedGuard },
+    // SRS 8.2: every delete is audited, whichever service does it.
+    { provide: APP_INTERCEPTOR, useClass: AuditDeletesInterceptor },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(OriginGuardMiddleware).forRoutes('*splat');
+  }
+}

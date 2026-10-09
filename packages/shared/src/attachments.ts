@@ -119,3 +119,29 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
+
+// ---- what is inside a file (SRS 7, SRS 8.1: malicious file uploads) -----------------------------------
+
+/**
+ * Whether a file of a known kind carries something active, which a recruiter's mail system will
+ * quarantine and which has no place in a resume or an attachment: a PDF that runs scripts, opens
+ * programs or hides other files in itself, or a Word document with macros or ActiveX controls.
+ * The file's leading bytes already say what it is; this looks inside. It is a check for what an
+ * honest file never needs, not a scanner, and a scanner (`scan.ts`) still runs where one is
+ * installed. Returns the sentence to show, or null.
+ */
+export function fileRisk(buffer: Buffer, kind: AttachmentKind): string | null {
+  if (kind === 'pdf') {
+    // Names in a PDF are written `/Name`, followed by a delimiter or a space.
+    const text = buffer.toString('latin1');
+    if (/\/(JavaScript|JS|Launch|EmbeddedFile|RichMedia|SubmitForm)(?![A-Za-z0-9])/.test(text)) {
+      return 'That PDF contains scripts or embedded files. Export it again as a plain PDF from your editor.';
+    }
+  }
+  if (kind === 'docx') {
+    if (buffer.includes('vbaProject.bin') || buffer.includes('word/activeX/')) {
+      return 'That Word document contains macros or controls. Save a copy without them, or export it as a PDF.';
+    }
+  }
+  return null;
+}

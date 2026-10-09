@@ -31,7 +31,9 @@ export function authErrorMessage(code: string | undefined, fallback?: string): s
     USER_ALREADY_EXISTS: 'There is already an account with that email. Try signing in.',
     PASSWORD_TOO_SHORT: 'Use at least 8 characters.',
     INVALID_TOKEN: 'That link has expired. Ask for a new one.',
-    TOO_MANY_REQUESTS: 'Too many attempts. Wait a minute and try again.',
   };
+  // A pause on one account says how long it will last; the address limits say nothing more than this.
+  if (code === 'TOO_MANY_REQUESTS')
+    return fallback || 'Too many attempts. Wait a minute and try again.';
   return (code && messages[code]) || fallback || 'That did not work. Try again.';
 }

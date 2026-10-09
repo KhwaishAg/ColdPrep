@@ -42,8 +42,12 @@ export class OpportunityController {
 
   @Delete('companies/:id')
   @HttpCode(204)
-  deleteCompany(@CurrentUserId() u: string, @Param('id') id: string) {
-    return this.service.deleteCompany(u, id);
+  deleteCompany(
+    @CurrentUserId() u: string,
+    @Param('id') id: string,
+    @Query('withHistory') withHistory?: string,
+  ) {
+    return this.service.deleteCompany(u, id, withHistory === 'true');
   }
 
   @Get('contacts')

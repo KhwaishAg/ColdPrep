@@ -39,3 +39,4 @@ export * from './analytics';
 export * from './fit';
 export * from './outreach';
 export * from './follow-ups';
+export * from './privacy';

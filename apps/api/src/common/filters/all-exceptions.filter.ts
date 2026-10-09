@@ -12,7 +12,7 @@ import { ZodError } from 'zod';
 import type { ApiError } from '@coldprep/shared';
 import { CORRELATION_HEADER, currentCorrelationId } from '../logging/correlation';
 import { redactDeep } from '../logging/redact';
-import { DomainError } from '../errors';
+import { DomainError, RateLimitedError } from '../errors';
 
 /**
  * The single exit for every unhandled error.
@@ -62,6 +62,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       this.logger.warn(context, message);
     }
 
+    if (exception instanceof RateLimitedError) {
+      response.setHeader('Retry-After', String(exception.retryAfterSeconds));
+    }
     response.status(status).header(CORRELATION_HEADER, correlationId).json(body);
   }
 }

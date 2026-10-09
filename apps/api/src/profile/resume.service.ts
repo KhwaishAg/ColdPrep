@@ -5,12 +5,15 @@ import mammoth from 'mammoth';
 import {
   RESUME_ALLOWED_TYPES,
   RESUME_MAX_BYTES,
+  detectAttachmentKind,
+  fileRisk,
   skillSlug,
   type ConfirmResumeInput,
 } from '@coldprep/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { JobsService } from '../jobs/jobs.service';
 import { AuditService } from '../audit/audit.service';
+import { ScanService } from '../common/scan.service';
 import { env } from '../config/config.module';
 import { isLlmConfigured } from '../config/env';
 import {
@@ -21,9 +24,6 @@ import {
 } from '../common/errors';
 import { OBJECT_STORAGE_PORT, type ObjectStoragePort } from './adapters/object-storage.port';
 import { ProfileService } from './profile.service';
-
-const PDF_MAGIC = Buffer.from('%PDF-');
-const ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
 
 /**
  * Resume upload, text extraction and the confirm-before-save import (FR-005).
@@ -39,6 +39,7 @@ export class ResumeService {
     private readonly jobs: JobsService,
     private readonly audit: AuditService,
     private readonly profile: ProfileService,
+    private readonly scan: ScanService,
     @Inject(OBJECT_STORAGE_PORT) private readonly storage: ObjectStoragePort,
   ) {}
 
@@ -92,10 +93,14 @@ export class ResumeService {
       );
     }
 
-    const kind = detectKind(file.buffer);
+    const detected = detectAttachmentKind(file.buffer);
+    const kind = detected === 'pdf' || detected === 'docx' ? detected : null;
     if (!kind) {
       throw new ValidationError('Upload a PDF or a Word (.docx) file.');
     }
+    const risk = fileRisk(file.buffer, kind);
+    if (risk) throw new ValidationError(risk);
+    const scanStatus = await this.scan.check(file.buffer);
 
     const text = await extractText(file.buffer, kind);
     if (text.trim().length < 40) {
@@ -118,7 +123,7 @@ export class ResumeService {
         mimeType: contentType,
         sizeBytes: file.size,
         storageKey: key,
-        scanStatus: 'not-scanned',
+        scanStatus,
         isPrimary: isFirst,
         textContent: text.slice(0, 60_000),
       },
@@ -246,12 +251,6 @@ export class ResumeService {
     if (!row) throw new NotFoundError('That resume');
     return { url: await this.storage.signedUrl(row.storageKey, 5 * 60) };
   }
-}
-
-function detectKind(buffer: Buffer): 'pdf' | 'docx' | null {
-  if (buffer.subarray(0, PDF_MAGIC.length).equals(PDF_MAGIC)) return 'pdf';
-  if (buffer.subarray(0, ZIP_MAGIC.length).equals(ZIP_MAGIC)) return 'docx';
-  return null;
 }
 
 async function extractText(buffer: Buffer, kind: 'pdf' | 'docx'): Promise<string> {

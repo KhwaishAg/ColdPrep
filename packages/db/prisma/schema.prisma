@@ -72,6 +72,7 @@ model User {
   stopContacts        StopContact[]
   suggestionResponses SuggestionResponse[]
   suggestionWordings  SuggestionWording[]
+  dataExports         DataExport[]
   replySuggestions    ReplySuggestion[]
 
   preparationPlans PreparationPlan[]
@@ -1153,6 +1154,39 @@ model StopContact {
   @@unique([userId, email])
 }
 
+/// SRS 8.2, NFR-008. A download of everything held about one student, made in the background and
+/// kept in object storage for a day. Not part of the download itself.
+model DataExport {
+  id            String    @id @default(cuid())
+  status        JobStatus @default(QUEUED)
+  storageKey    String?
+  sizeBytes     Int?
+  /// Rows per kind of record in the file, so the student can see what is in it.
+  counts        Json?
+  failureReason String?
+  expiresAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+}
+
+/// SRS 8.1 (account takeover). One failed sign-in for an email, kept for fifteen minutes so a run of
+/// guesses at one account can be paused. By email and not by user, so an email with no account is
+/// paused the same way and the pause cannot be used to find out who is registered.
+model AuthFailure {
+  id        String   @id @default(cuid())
+  email     String
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+  @@index([createdAt])
+}
+
 /// FR-065. What the student did with a suggestion: took it (a task was made) or said not now.
 /// A suggestion is hidden once answered, and a weakness-based one comes back only if that
 /// weakness has come up again since (`atOccurrences`), so a dismissal is respected and not nagged.
@@ -2183,6 +2217,11 @@ enum AuditAction {
   REPLY_SUGGESTION_RESOLVED
   EMAIL_DATA_DELETED
   STOP_CONTACT_CLEARED
+  AUTH_SIGN_IN_FAILED
+  AUTH_SIGN_IN_PAUSED
+  AUTH_PASSWORD_CHANGED
+  SESSIONS_REVOKED
+  DATA_EXPORT_REQUESTED
 }
 
 enum ReminderChannel {

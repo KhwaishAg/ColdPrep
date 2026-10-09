@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import {
   OAuthStateSigner,
-  TokenCipher,
+  cipherFromEnv,
+  type TokenCipher,
   TokenManager,
   createCalendarRegistry,
   createOAuthRegistry,
@@ -53,7 +54,7 @@ export class IntegrationKit {
         : {}),
     };
 
-    this.cipher = TokenCipher.fromBase64(e.ENCRYPTION_KEY);
+    this.cipher = cipherFromEnv(e);
     this.signer = new OAuthStateSigner(e.ENCRYPTION_KEY);
     this.oauth = createOAuthRegistry(credentials);
     this.calendars = createCalendarRegistry(credentials);
