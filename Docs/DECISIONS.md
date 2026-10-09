@@ -1513,3 +1513,22 @@ observations are not pushed out.
 
 The readiness note opened on hover and keyboard focus only, which a phone cannot do. It now opens
 on a tap too, and the tap no longer closes it again straight away.
+
+---
+
+## D-108 — A model may reword why a task is suggested, and may add nothing
+
+**Step 5.3 follow-up** · FR-064, SRS 11.
+
+D-101 left a model out of 5.3; this adds one in the only place it helps, which is saying the reason
+in plainer words. The rules still decide what is suggested and why, and each suggestion carries the
+lines its reason rests on. A background job (`AIJob`, prompt `suggestion-wording@1`) gives the model
+those lines and nothing about the student beyond them, and its sentence is kept only if it adds no
+number, no spelled-out number, no capitalised name, no quoted phrase, no link or address, and is a
+plain length (`wordingHolds`). A sentence that fails is dropped and the rules' sentence is shown, so
+a wrong reason is never shown and a model that is down changes nothing. A kept wording is tied to a
+fingerprint of its facts, so when the weakness comes up again the old wording stops being used. The
+first look shows the rules' sentence at once, and the page looks again a few times for the model's;
+a reworded reason is marked "Reworded by AI" (UI §39). Nothing is sent when AI is turned off in
+Settings. Only the weakness or interview wording, never email text or profile details, reaches the
+model.

@@ -82,3 +82,16 @@ export type AdoptTopicsInput = z.infer<typeof adoptTopicsSchema>;
 /** A suggested task being taken or declined. It is recomputed on the server from its key. */
 export const suggestionAnswerSchema = z.object({ key: z.string().trim().min(1).max(120) });
 export type SuggestionAnswerInput = z.infer<typeof suggestionAnswerSchema>;
+
+/** What a model returns when it rewords why tasks are suggested. Clipped, never trusted. */
+export const suggestionWordingSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        key: z.string().transform((s) => s.trim().slice(0, 120)),
+        text: z.string().transform((s) => s.trim().slice(0, 400)),
+      }),
+    )
+    .max(10),
+});
+export type SuggestionWordingOutput = z.infer<typeof suggestionWordingSchema>;

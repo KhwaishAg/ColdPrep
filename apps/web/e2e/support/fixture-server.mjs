@@ -193,6 +193,22 @@ function draftAnswer(user) {
   };
 }
 
+// Reasons for suggested tasks (step 5.3): a model that says the facts it is given in its own words
+// and adds nothing, as a careful one would.
+function wordingAnswer(user) {
+  const start = user.indexOf('[{"key"');
+  const end = user.lastIndexOf(']');
+  let items;
+  try {
+    items = JSON.parse(user.slice(start, end + 1));
+  } catch {
+    items = [];
+  }
+  return {
+    items: items.map((i) => ({ key: i.key, text: i.facts.slice(0, 2).join('. ') + '.' })),
+  };
+}
+
 const llm = http.createServer((req, res) => {
   if (req.method !== 'POST' || !req.url?.endsWith('/chat/completions')) {
     res.statusCode = 404;
@@ -204,15 +220,17 @@ const llm = http.createServer((req, res) => {
   req.on('end', () => {
     const body = JSON.parse(raw || '{}');
     const system = body.messages?.find((m) => m.role === 'system')?.content ?? '';
-    const answer = system.includes('first cold email from a student')
-      ? draftAnswer(body.messages?.find((m) => m.role === 'user')?.content ?? '')
-      : system.includes('profile is listed as approved facts')
-        ? FIT_MATCHING_ANSWER
-        : system.includes('fit between a student and a role')
-          ? FIT_SUMMARY_ANSWER
-          : system.includes('one job or internship posting')
-            ? POSTING_ANSWER
-            : COMPANY_ANSWER;
+    const answer = system.includes('placement tool has suggested some tasks')
+      ? wordingAnswer(body.messages?.find((m) => m.role === 'user')?.content ?? '')
+      : system.includes('first cold email from a student')
+        ? draftAnswer(body.messages?.find((m) => m.role === 'user')?.content ?? '')
+        : system.includes('profile is listed as approved facts')
+          ? FIT_MATCHING_ANSWER
+          : system.includes('fit between a student and a role')
+            ? FIT_SUMMARY_ANSWER
+            : system.includes('one job or internship posting')
+              ? POSTING_ANSWER
+              : COMPANY_ANSWER;
     res.setHeader('content-type', 'application/json');
     res.end(
       JSON.stringify({

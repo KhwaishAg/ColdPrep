@@ -1661,7 +1661,7 @@ step).
 | --- | --- | --- |
 | The weights, the 15% per unit of pull and the three-a-day limit are judgements, set in one file | FR-064 | revisit with real use |
 | A weakness is tied to a topic by plain word overlap; "graphs" and "network flow" are not connected | FR-064 | by design (D-101) |
-| A model does not write the reason on a suggestion | FR-064 | on request |
+| A model does not write the reason on a suggestion | FR-064 | done (D-108) |
 | Suggested tasks are for today only; there is no weekly suggestion | FR-064 | on request |
 | The plan does not record which round it is for, so topics offered for an existing plan are not limited by round | FR-064 | on request |
 
@@ -1671,3 +1671,11 @@ step).
   on hover and focus; it does now (D-107).
 - The earlier open items for readiness inputs on the dashboard, and for using memory in plans and
   observations, are closed by this step.
+
+### Follow-up to 5.3: a model rewords the reasons
+
+At the student's request the suggested tasks' reasons can be reworded by a model, within the rules
+of D-108: a background job gives it only the facts each suggestion rests on, a sentence that adds
+anything is dropped, and a reworded reason is marked as AI. One migration (`suggestion_wording`).
+Tests: 9 API and 11 rule tests, and one browser test through the real worker with the fixture model.
+No new open items; "A model does not write the reason on a suggestion" in the 5.3 table is closed.

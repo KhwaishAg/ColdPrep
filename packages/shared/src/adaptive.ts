@@ -290,6 +290,8 @@ export interface TaskSuggestion {
   minutes: number;
   /** Why it is suggested, in words that name the interview or the weakness. */
   reason: string;
+  /** What the reason rests on, line by line: the only things a model may put in its wording. */
+  facts: string[];
   priority: TaskPriority;
   topicId: string | null;
   /** For a weakness: how often it had come up when this was suggested. */
@@ -364,6 +366,10 @@ export function suggestTasks(args: {
       title,
       minutes: Math.min(60, Math.max(20, roundTo5(top.remainingMinutes / daysLeft))),
       reason: `${i.company ? `${i.company} ` : ''}${i.roundLabel.toLowerCase()} is ${i.away.toLowerCase()}, and ${top.label} has the most still to do for it (${minutesText(top.remainingMinutes)} left).`,
+      facts: [
+        `${i.company ? `${i.company} ` : ''}${i.roundLabel.toLowerCase()} is ${i.away.toLowerCase()}`,
+        `${top.label} has ${minutesText(top.remainingMinutes)} still to do for it`,
+      ],
       priority: daysLeft <= 2 ? 'MUST_DO' : 'SHOULD_DO',
       topicId: null,
       atOccurrences: 0,
@@ -392,10 +398,71 @@ export function suggestTasks(args: {
       title,
       minutes: SEVERITY_MINUTES[w.severity],
       reason: `You noted this in ${w.occurrences} round${w.occurrences === 1 ? '' : 's'}, most recently on ${new Date(w.lastSeenAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}.${related ? ` It is about ${related.name}.` : ''}`,
+      facts: [
+        `You noted "${w.label}" as a weakness`,
+        `It came up in ${w.occurrences} round${w.occurrences === 1 ? '' : 's'}`,
+        `Its severity is ${w.severity.toLowerCase()}`,
+        ...(related ? [`It is about ${related.name}`] : []),
+      ],
       priority: SEVERITY_PRIORITY[w.severity],
       topicId: related?.id ?? null,
       atOccurrences: w.occurrences,
     });
   }
   return out.slice(0, limit);
+}
+
+// ---- model wording (FR-064) --------------------------------------------------------------------
+
+/** What a model is asked to reword: a suggestion and the facts it rests on. */
+export interface WordingItem {
+  key: string;
+  title: string;
+  facts: string[];
+}
+
+const WORDING_MIN = 20;
+const WORDING_MAX = 260;
+/** Words that may begin a sentence or address the student without being in the facts. */
+const WORDING_OK = new Set(['You', 'Your', 'I']);
+const SPELLED_NUMBERS =
+  /\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|thirty|forty|fifty|hundred|dozen|twice|thrice)\b/g;
+
+/**
+ * Whether a model's sentence can be shown. It may say the facts differently, but it may not add
+ * to them: no number, no capitalised name and no quoted phrase that is not in the facts, no
+ * link or address, and a plain length. Anything that fails is dropped and the rules' own
+ * sentence is used, so a wrong reason is never shown.
+ */
+export function wordingHolds(text: string, facts: readonly string[]): boolean {
+  const t = text.trim();
+  if (t.length < WORDING_MIN || t.length > WORDING_MAX) return false;
+  if (/https?:|www\.|@/i.test(t)) return false;
+  const known = facts.join('\n');
+  for (const n of t.match(/\d+/g) ?? []) {
+    if (!new RegExp(`(^|\\D)${n}(\\D|$)`).test(known)) return false;
+  }
+  // A number spelled out is a number too.
+  const spelled = t.toLowerCase().match(SPELLED_NUMBERS) ?? [];
+  if (spelled.some((n) => !known.toLowerCase().includes(n))) return false;
+  for (const q of t.match(/[“"]([^”"]+)[”"]/g) ?? []) {
+    if (!known.includes(q.slice(1, -1))) return false;
+  }
+  // A capitalised word in the middle of a sentence is a name, and has to be one the facts used.
+  const words = t.split(/(?<=[.!?])\s+/).flatMap((sentence) => sentence.split(/\s+/).slice(1));
+  for (const raw of words) {
+    const word = raw.replace(/[^\p{L}\p{N}&+#.-]/gu, '');
+    if (/^\p{Lu}/u.test(word) && !WORDING_OK.has(word) && !known.includes(word)) return false;
+  }
+  return true;
+}
+
+/** A short fingerprint of what a suggestion rests on, so a wording is used only while it holds. */
+export function wordingHash(item: Pick<WordingItem, 'title' | 'facts'>): string {
+  let h = 0x811c9dc5;
+  for (const ch of JSON.stringify([item.title, item.facts])) {
+    h ^= ch.charCodeAt(0);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
 }

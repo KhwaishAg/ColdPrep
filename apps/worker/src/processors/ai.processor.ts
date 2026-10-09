@@ -8,8 +8,8 @@ import {
   groundExtraction,
   type LlmPort,
 } from '@coldprep/ai';
-import { DraftRunner, FitRunner } from '@coldprep/ingestion';
-import type { DraftRequest } from '@coldprep/shared';
+import { DraftRunner, FitRunner, SuggestionWordingRunner } from '@coldprep/ingestion';
+import type { DraftRequest, WordingItem } from '@coldprep/shared';
 import { BaseProcessor, type EnvelopedJob, type JobOutcome } from './base.processor';
 import { JobRecordService } from '../job-record.service';
 import { workerEnv } from '../config';
@@ -17,7 +17,8 @@ import { workerEnv } from '../config';
 type AiJobData =
   | { kind: 'RESUME_EXTRACTION'; resumeId: string }
   | { kind: 'FIT_ASSESSMENT'; opportunityId: string; useAi: boolean }
-  | { kind: 'EMAIL_DRAFT'; request: DraftRequest };
+  | { kind: 'EMAIL_DRAFT'; request: DraftRequest }
+  | { kind: 'SUGGESTION_WORDING'; items: WordingItem[] };
 
 /**
  * Every LLM call runs here (SRS §6.4, §11).
@@ -44,12 +45,27 @@ export class AiProcessor extends BaseProcessor<AiJobData> {
 
   protected startMessage(job: EnvelopedJob<AiJobData>): string {
     if (job.data.kind === 'EMAIL_DRAFT') return 'Gathering what you have to say...';
+    if (job.data.kind === 'SUGGESTION_WORDING') return 'Wording your suggestions...';
     return job.data.kind === 'FIT_ASSESSMENT'
       ? 'Comparing against your profile...'
       : 'Reading your resume...';
   }
 
   protected async handle(job: EnvelopedJob<AiJobData>): Promise<JobOutcome> {
+    if (job.data.kind === 'SUGGESTION_WORDING') {
+      // No model, no wording: the rules' own sentences stand, and nothing is an error.
+      const runner = new SuggestionWordingRunner({
+        db: this.jobRecords.client,
+        llm: this.llm,
+        modelName: workerEnv().LLM_MODEL,
+      });
+      const done = await runner.run({
+        userId: job.data.userId,
+        items: job.data.items,
+        queueJobId: job.id ?? null,
+      });
+      return { message: `${done.kept} reworded, ${done.dropped} left as written by the rules.` };
+    }
     if (job.data.kind === 'EMAIL_DRAFT') {
       return this.handleDraft(
         job as EnvelopedJob<AiJobData> & { data: { kind: 'EMAIL_DRAFT'; request: DraftRequest } },

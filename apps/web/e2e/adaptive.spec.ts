@@ -158,6 +158,22 @@ test.describe('adaptive plans and suggestions', () => {
     await expect(block.getByText(/You noted this in 2 rounds/)).toBeVisible();
   });
 
+  test('a model rewords why it is suggested, once its sentence checks out, and says so', async ({
+    page,
+  }) => {
+    await recordRounds(page);
+    await page.goto('/today');
+    const block = page.getByRole('region', { name: 'Suggested for today' });
+    // The rules' sentence is there at once; nothing waits on the model.
+    await expect(block.getByText(/You noted this in 2 rounds/)).toBeVisible();
+    // Then the model's, checked against the same facts, with its mark.
+    await expect(block.getByText('It came up in 2 rounds', { exact: false })).toBeVisible({
+      timeout: 45_000,
+    });
+    await expect(block.getByText('Reworded by AI')).toBeVisible();
+    await expect(block.getByText(/You noted this in 2 rounds/)).toHaveCount(0);
+  });
+
   test('a suggestion can be taken, and becomes a task marked as suggested', async ({ page }) => {
     await recordRounds(page);
     await page.goto('/today');

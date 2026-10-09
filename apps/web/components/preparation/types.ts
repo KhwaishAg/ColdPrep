@@ -75,6 +75,8 @@ export interface TaskSuggestionRow {
   minutes: number;
   reason: string;
   priority: 'MUST_DO' | 'SHOULD_DO' | 'IF_TIME';
+  /** Whether a model reworded the reason (and it passed its checks) or the rules wrote it. */
+  wording: 'AI' | 'RULES';
 }
 
 export interface PlanDetail extends Plan {

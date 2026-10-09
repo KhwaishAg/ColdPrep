@@ -5,7 +5,9 @@ import request from 'supertest';
 import { json } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
-import { DEFAULT_TARGET_MINUTES } from '@coldprep/shared';
+import { DEFAULT_TARGET_MINUTES, wordingHash, type WordingItem } from '@coldprep/shared';
+import { SuggestionWordingRunner } from '@coldprep/ingestion';
+import type { LlmPort } from '@coldprep/ai';
 import { AppModule } from '../src/app.module';
 import { JobsService } from '../src/jobs/jobs.service';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -61,13 +63,16 @@ describe('adaptive plans (step 5.3)', () => {
   let aliceId = '';
   let appId = '';
   let graphTopic = '';
+  const queued: { queue: string; data: { kind?: string; items?: WordingItem[] } }[] = [];
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(JobsService)
       .useValue({
-        enqueue: (args: { queue: string }) =>
-          Promise.resolve({ jobId: randomUUID(), queue: args.queue, status: 'QUEUED' }),
+        enqueue: (args: { queue: string; data: { kind?: string; items?: WordingItem[] } }) => {
+          queued.push({ queue: args.queue, data: args.data });
+          return Promise.resolve({ jobId: randomUUID(), queue: args.queue, status: 'QUEUED' });
+        },
         status: () => Promise.resolve({}),
         active: () => Promise.resolve([]),
         queueHealth: () => Promise.resolve({ reachable: true }),
@@ -529,6 +534,137 @@ describe('adaptive plans (step 5.3)', () => {
       ).map((i) => i.id);
       expect(ids).not.toContain('repeated-weakness');
       expect(ids).not.toContain('confidence-outcome');
+    });
+  });
+  // ---- a model rewords why a task is suggested (FR-064) --------------------------------------------------
+
+  describe('model wording', () => {
+    const fake = (
+      make: (suggestions: WordingItem[]) => { key: string; text: string }[],
+    ): LlmPort => ({
+      provider: 'fake',
+      isConfigured: () => true,
+      complete: (request) => {
+        const given = JSON.parse(
+          (request.untrustedContext?.[0]?.text.match(/\[\{"key".*\]/s) ?? ['[]'])[0],
+        ) as WordingItem[];
+        return Promise.resolve({
+          output: (
+            request.outputSchema.safeParse({ items: make(given) }) as { success: true; data: never }
+          ).data,
+          meta: { promptDigest: 'x', inputTokens: 1, outputTokens: 1, latencyMs: 1, attempts: 1 },
+        } as never);
+      },
+    });
+    let me = '';
+    let meId = '';
+    let items: WordingItem[] = [];
+    const meEmail = `ada-word-${run}@example.test`;
+    const sayFacts = (given: WordingItem[]) =>
+      given.map((g) => ({ key: g.key, text: `${g.facts[0]}. ${g.facts[1]}.` }));
+    const runner = (llm: LlmPort | null, modelName = 'fake-1') =>
+      new SuggestionWordingRunner({ db: prisma as never, llm, modelName });
+
+    beforeAll(async () => {
+      me = await signUp({ ...users.bob, email: meEmail, name: 'Word' });
+      meId = (await prisma.user.findUniqueOrThrow({ where: { email: meEmail } })).id;
+      const x = await makeApplication(me, 'Word Co', 'Intern');
+      await record(me, x.appId, {
+        weaknesses: [{ label: 'Graph traversal', severity: 'CRITICAL' }],
+      });
+    });
+
+    it('shows the rules sentence first, says it is theirs, and asks for a wording with the facts', async () => {
+      queued.length = 0;
+      const first = (await get('/preparation/suggestions', me).expect(200)).body;
+      expect(first.suggestions[0]).toMatchObject({ wording: 'RULES' });
+      expect(first.suggestions[0].reason).toBe(first.suggestions[0].ruleReason);
+      expect(first.wordingPending).toBe(true);
+      expect(queued).toHaveLength(1);
+      expect(queued[0]).toMatchObject({ queue: 'ai', data: { kind: 'SUGGESTION_WORDING' } });
+      items = queued[0]!.data.items!;
+      expect(items[0]!.facts.join(' ')).toMatch(/Graph traversal/);
+      // The facts are all it is given: nothing about the student beyond the weakness.
+      expect(JSON.stringify(items)).not.toMatch(/@|Word Co/);
+    });
+
+    it('uses a sentence that only says the facts, and marks it as the model’s', async () => {
+      const done = await runner(fake(sayFacts)).run({ userId: meId, items });
+      expect(done).toEqual({ kept: items.length, dropped: 0 });
+      const after = (await get('/preparation/suggestions', me).expect(200)).body;
+      expect(after.suggestions[0]).toMatchObject({ wording: 'AI' });
+      expect(after.suggestions[0].reason).toContain('It came up in 1 round');
+      expect(after.suggestions[0].reason).not.toBe(after.suggestions[0].ruleReason);
+      expect(after.wordingPending).toBe(false);
+      const job = await prisma.aIJob.findFirst({
+        where: { userId: meId, kind: 'PREPARATION_SUGGESTION' },
+      });
+      expect(job).toMatchObject({ status: 'SUCCEEDED', promptVersion: 'suggestion-wording@1' });
+    });
+
+    it('drops a sentence that adds a number, a name or a link, and keeps the rules own', async () => {
+      await prisma.suggestionWording.deleteMany({ where: { userId: meId } });
+      for (const text of [
+        'You noted Graph traversal and it came up in 7 rounds, so do it today.',
+        'You noted Graph traversal, and Google asks about it a lot in interviews.',
+        'See https://example.com for Graph traversal practice and more.',
+        'Too short.',
+      ]) {
+        const llm = fake((given) => given.map((g) => ({ key: g.key, text })));
+        const done = await runner(llm).run({ userId: meId, items });
+        expect(done.kept).toBe(0);
+      }
+      expect(await prisma.suggestionWording.count({ where: { userId: meId } })).toBe(0);
+      const body = (await get('/preparation/suggestions', me).expect(200)).body;
+      expect(body.suggestions[0].wording).toBe('RULES');
+    });
+
+    it('stops using a wording when the facts behind it have changed', async () => {
+      await runner(fake(sayFacts)).run({ userId: meId, items });
+      const before = (await get('/preparation/suggestions', me).expect(200)).body;
+      expect(before.suggestions[0].wording).toBe('AI');
+      // Another round: it has now come up twice, so what was written about it no longer fits.
+      const apps = (await get('/applications', me).expect(200)).body as { id: string }[];
+      await record(me, apps[0]!.id, {
+        occurredAt: daysAgo(0),
+        weaknesses: [{ label: 'Graph traversal' }],
+      });
+      const changed = (await get('/preparation/suggestions', me).expect(200)).body;
+      expect(changed.suggestions[0]).toMatchObject({ wording: 'RULES' });
+      expect(wordingHash(items[0]!)).not.toBe(
+        wordingHash({ title: items[0]!.title, facts: changed.suggestions[0].facts }),
+      );
+    });
+
+    it('does nothing without a model or with AI turned off', async () => {
+      expect(await runner(null).run({ userId: meId, items })).toEqual({ kept: 0, dropped: 0 });
+      await prisma.studentProfile.upsert({
+        where: { userId: meId },
+        create: { userId: meId, aiEnabled: false },
+        update: { aiEnabled: false },
+      });
+      queued.length = 0;
+      const off = (await get('/preparation/suggestions', me).expect(200)).body;
+      expect(off.wordingPending).toBe(false);
+      expect(queued).toHaveLength(0);
+      const llm = fake((given) => given.map((g) => ({ key: g.key, text: 'x'.repeat(40) })));
+      expect(await runner(llm).run({ userId: meId, items })).toEqual({ kept: 0, dropped: 0 });
+    });
+
+    it('keeps another student wording out of reach', async () => {
+      await prisma.suggestionWording.deleteMany({ where: { userId: meId } });
+      await prisma.suggestionWording.create({
+        data: {
+          userId: meId,
+          key: items[0]!.key,
+          factsHash: wordingHash(items[0]!),
+          text: 'A sentence for another student only, nothing more.',
+          modelVersion: 'm',
+          promptVersion: 'p',
+        },
+      });
+      const body = (await get('/preparation/suggestions', m).expect(200)).body;
+      expect(JSON.stringify(body)).not.toContain('another student only');
     });
   });
 });

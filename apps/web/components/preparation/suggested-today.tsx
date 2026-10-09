@@ -7,7 +7,7 @@ import { ApiRequestError, apiSend } from '@/lib/api';
 import { useApiResource } from '@/lib/use-api-resource';
 import { formatDuration } from '@/lib/format';
 import { Button } from '@/components/ui/button';
-import { AiSurface } from '@/components/ai/ai-mark';
+import { AiMark, AiSurface } from '@/components/ai/ai-mark';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { toast } from '@/components/shared/toaster';
 import type { TaskSuggestionRow } from './types';
@@ -19,10 +19,28 @@ import type { TaskSuggestionRow } from './types';
  * suggest, or if the suggestions cannot be loaded: they are never in the way of the day's tasks.
  */
 export function SuggestedToday(): React.ReactElement | null {
-  const suggestions = useApiResource<{ suggestions: TaskSuggestionRow[] }>(
+  const suggestions = useApiResource<{ suggestions: TaskSuggestionRow[]; wordingPending: boolean }>(
     '/preparation/suggestions',
   );
   const [busy, setBusy] = React.useState<string | null>(null);
+
+  // A model rewords the reasons in the background. Look again a few times for it, and then stop:
+  // the rules' sentences are already there, so nothing waits on it.
+  const pending = suggestions.data?.wordingPending ?? false;
+  const looked = React.useRef(0);
+  const reload = suggestions.reload;
+  React.useEffect(() => {
+    if (!pending) {
+      looked.current = 0;
+      return;
+    }
+    if (looked.current >= 3) return;
+    const timer = setTimeout(() => {
+      looked.current += 1;
+      reload();
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [pending, reload, suggestions.data]);
 
   const list = suggestions.data?.suggestions ?? [];
   if (suggestions.status !== 'success' || list.length === 0) return null;
@@ -52,7 +70,12 @@ export function SuggestedToday(): React.ReactElement | null {
             >
               <div className="min-w-0 flex-1 basis-56">
                 <p className="text-[13px] font-medium text-text">{s.title}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-text-secondary">{s.reason}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-text-secondary">
+                  {s.reason}
+                  {s.wording === 'AI' ? (
+                    <AiMark label="Reworded by AI" size="xs" className="ml-2" />
+                  ) : null}
+                </p>
                 <p className="tabular mt-1 flex items-center gap-2 text-xs text-text-muted">
                   {formatDuration(s.minutes)}
                   <StatusBadge status={TASK_PRIORITY_LABELS[s.priority]} />

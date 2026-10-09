@@ -71,6 +71,7 @@ model User {
   followUps           FollowUp[]
   stopContacts        StopContact[]
   suggestionResponses SuggestionResponse[]
+  suggestionWordings  SuggestionWording[]
   replySuggestions    ReplySuggestion[]
 
   preparationPlans PreparationPlan[]
@@ -1167,6 +1168,24 @@ model SuggestionResponse {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, key])
+}
+
+/// FR-064. A model's wording of why a task is suggested, kept against the facts it was given
+/// (`factsHash`), so it is used only while those facts still hold. The rules' own sentence is
+/// always there to fall back on.
+model SuggestionWording {
+  id            String   @id @default(cuid())
+  key           String
+  factsHash     String
+  text          String
+  modelVersion  String
+  promptVersion String
+  createdAt     DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key, factsHash])
 }
 
 // ===========================================================================
