@@ -2,7 +2,10 @@ import type { PrismaClient } from '../generated/prisma';
 import {
   DEFAULT_TARGET_MINUTES,
   defaultChecklist,
+  adaptTopics,
   templateTopics,
+  type AdaptiveWeakness,
+  type CatalogueEntry,
   type RoundKind,
   type TopicCategory,
 } from '@coldprep/shared';
@@ -38,7 +41,7 @@ export async function seedPreparation(prisma: PrismaClient, userId: string): Pro
   await prisma.studySession.deleteMany({ where: { userId, isDemo: true, notes: 'demo-plan' } });
 
   const catalogue = await prisma.topic.findMany({
-    select: { id: true, category: true },
+    select: { id: true, category: true, name: true, slug: true },
     orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }],
   });
   const applications = await prisma.application.findMany({
@@ -54,13 +57,33 @@ export async function seedPreparation(prisma: PrismaClient, userId: string): Pro
     },
   });
 
+  const weaknesses: AdaptiveWeakness[] = (
+    await prisma.weakness.findMany({ where: { userId } })
+  ).map((w) => ({
+    id: w.id,
+    label: w.label,
+    severity: w.severity,
+    occurrences: w.occurrences,
+    lastSeenAt: w.lastSeenAt,
+    topicId: w.topicId,
+    resolved: w.resolvedAt !== null,
+  }));
+
   let made = 0;
   for (const [index, spec] of PLANS.entries()) {
     const application = applications[index];
     const createdAt = new Date(Date.now() - spec.startedDaysAgo * DAY);
     const company = application?.opportunity.company ?? null;
     const round = spec.round;
-    const topics = templateTopics(catalogue, round);
+    // What the student has recorded shapes the plan, as it does for a real one (FR-064).
+    const shaped = adaptTopics({
+      template: templateTopics(catalogue, round) as CatalogueEntry[],
+      catalogue: catalogue as CatalogueEntry[],
+      weaknesses,
+      round,
+    });
+    const topics = shaped.topics.map((t) => catalogue.find((c) => c.id === t.topicId)!);
+    const targets = new Map(shaped.topics.map((t) => [t.topicId, t.targetMinutes]));
     const plan = await prisma.preparationPlan.create({
       data: {
         userId,
@@ -73,12 +96,13 @@ export async function seedPreparation(prisma: PrismaClient, userId: string): Pro
         applicationId: application?.id ?? null,
         companyId: company?.id ?? null,
         isDemo: true,
+        isAiSuggested: shaped.adapted,
         createdAt,
         topicProgress: {
           create: topics.map((t) => ({
             userId,
             topicId: t.id,
-            targetMinutes: DEFAULT_TARGET_MINUTES[t.category as TopicCategory],
+            targetMinutes: targets.get(t.id) ?? DEFAULT_TARGET_MINUTES[t.category as TopicCategory],
           })),
         },
         checklist: {

@@ -65,12 +65,13 @@ model User {
   campusDrives CampusDrive[]
   campusEvents CampusEvent[]
 
-  outreaches       Outreach[]
-  emailDrafts      EmailDraft[]
-  emailMessages    EmailMessage[]
-  followUps        FollowUp[]
-  stopContacts     StopContact[]
-  replySuggestions ReplySuggestion[]
+  outreaches          Outreach[]
+  emailDrafts         EmailDraft[]
+  emailMessages       EmailMessage[]
+  followUps           FollowUp[]
+  stopContacts        StopContact[]
+  suggestionResponses SuggestionResponse[]
+  replySuggestions    ReplySuggestion[]
 
   preparationPlans PreparationPlan[]
   topicProgress    TopicProgress[]
@@ -1149,6 +1150,23 @@ model StopContact {
   contact   Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
 
   @@unique([userId, email])
+}
+
+/// FR-065. What the student did with a suggestion: took it (a task was made) or said not now.
+/// A suggestion is hidden once answered, and a weakness-based one comes back only if that
+/// weakness has come up again since (`atOccurrences`), so a dismissal is respected and not nagged.
+model SuggestionResponse {
+  id            String   @id @default(cuid())
+  /// What was suggested, e.g. "weakness:<id>" or "event:<id>:DSA".
+  key           String
+  response      String
+  atOccurrences Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
 }
 
 // ===========================================================================

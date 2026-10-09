@@ -1,5 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import {
+  adoptTopicsSchema,
+  suggestionAnswerSchema,
   addPlanTopicSchema,
   checklistItemSchema,
   createPlanSchema,
@@ -9,6 +11,8 @@ import {
   updatePlanSchema,
   updateTopicProgressSchema,
   type AddPlanTopicInput,
+  type AdoptTopicsInput,
+  type SuggestionAnswerInput,
   type ChecklistItemInput,
   type CreatePlanInput,
   type LogStudyInput,
@@ -20,16 +24,43 @@ import {
 import { CurrentUserId } from '../common/decorators/current-user';
 import { ZodPipe } from '../common/zod-pipe';
 import { PreparationService } from './preparation.service';
+import { SuggestionsService } from './suggestions.service';
 
 /** Preparation (FR-060, FR-061). The user id always comes from the session (NFR-007). */
 @Controller('preparation')
 export class PreparationController {
-  constructor(private readonly service: PreparationService) {}
+  constructor(
+    private readonly service: PreparationService,
+    private readonly suggestions: SuggestionsService,
+  ) {}
 
   /** The hub: overall progress, a bar per category, plans and what is coming up (UI 26). */
   @Get()
   overview(@CurrentUserId() userId: string) {
     return this.service.overview(userId);
+  }
+
+  /** Up to three things worth doing today, each with its reason (FR-064). */
+  @Get('suggestions')
+  suggestionsFor(@CurrentUserId() userId: string) {
+    return this.suggestions.list(userId);
+  }
+
+  @Post('suggestions/accept')
+  acceptSuggestion(
+    @CurrentUserId() userId: string,
+    @Body(new ZodPipe(suggestionAnswerSchema)) body: SuggestionAnswerInput,
+  ) {
+    return this.suggestions.accept(userId, body.key);
+  }
+
+  @Post('suggestions/dismiss')
+  @HttpCode(200)
+  dismissSuggestion(
+    @CurrentUserId() userId: string,
+    @Body(new ZodPipe(suggestionAnswerSchema)) body: SuggestionAnswerInput,
+  ) {
+    return this.suggestions.dismiss(userId, body.key);
   }
 
   @Get('topics')
@@ -72,6 +103,16 @@ export class PreparationController {
   @HttpCode(204)
   remove(@CurrentUserId() userId: string, @Param('id') id: string) {
     return this.service.remove(userId, id);
+  }
+
+  /** Accepts topics suggested by the student's weaknesses (FR-064, FR-065). */
+  @Post('plans/:id/adopt')
+  adopt(
+    @CurrentUserId() userId: string,
+    @Param('id') id: string,
+    @Body(new ZodPipe(adoptTopicsSchema)) body: AdoptTopicsInput,
+  ) {
+    return this.service.adoptTopics(userId, id, body);
   }
 
   @Post('plans/:id/topics')

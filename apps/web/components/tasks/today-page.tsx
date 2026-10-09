@@ -10,6 +10,7 @@ import { Section } from '@/components/layout/section';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DataState } from '@/components/shared/data-state';
+import { SuggestedToday } from '@/components/preparation/suggested-today';
 import { ProgressBar } from '@/components/shared/metric';
 import { SkeletonRows } from '@/components/shared/skeleton';
 import { toast } from '@/components/shared/toaster';
@@ -105,6 +106,8 @@ export function TodayPage(): React.ReactElement {
                 <ProgressBar value={percent} label="Today's progress" />
               </div>
             </Section>
+
+            <SuggestedToday />
 
             <QuickAddToday
               inputRef={input}

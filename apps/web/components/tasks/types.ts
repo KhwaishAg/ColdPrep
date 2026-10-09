@@ -26,6 +26,8 @@ export interface TaskRow {
   } | null;
   topic: { id: string; name: string; category: string } | null;
   column: { id: string; name: string; isDoneColumn: boolean; isTodayColumn: boolean } | null;
+  /** Made from a suggestion the student took, not typed in (FR-064). */
+  isAiSuggested?: boolean;
   /** Today list only: open and due before today began. */
   overdue?: boolean;
 }

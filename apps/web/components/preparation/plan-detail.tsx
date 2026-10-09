@@ -8,6 +8,7 @@ import { ApiRequestError, apiSend } from '@/lib/api';
 import { useApiResource } from '@/lib/use-api-resource';
 import { formatDate, formatDuration } from '@/lib/format';
 import { Button } from '@/components/ui/button';
+import { AiMark, AiSurface } from '@/components/ai/ai-mark';
 import { Section, SectionRow } from '@/components/layout/section';
 import { DataState } from '@/components/shared/data-state';
 import { Metric } from '@/components/shared/metric';
@@ -21,6 +22,7 @@ import {
   CONFIDENCE_LABELS,
   STATUS_LABELS,
   type CatalogueTopic,
+  type PlanAdaptation,
   type PlanDetail as Detail,
   type PlanTopic,
 } from './types';
@@ -130,6 +132,16 @@ function Body({ plan, reload }: { plan: Detail; reload: () => void }): React.Rea
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-4">
+          {plan.isAiSuggested ? (
+            <AiSurface label="Shaped by what you recorded">
+              <p className="text-xs leading-relaxed text-text-secondary">
+                Topics your recorded weaknesses are about have more time asked of them, and say
+                which weakness it is. It is a starting point: change a target, remove a topic, or
+                delete the plan.
+              </p>
+            </AiSurface>
+          ) : null}
+
           <Section title="Topics" iconName="BookOpen" meta={String(plan.topics.length)}>
             {plan.topics.length === 0 ? (
               <SectionRow>
@@ -167,6 +179,8 @@ function Body({ plan, reload }: { plan: Detail; reload: () => void }): React.Rea
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
+          <FromWeaknesses planId={plan.id} items={plan.adaptation} onAdded={reload} />
+
           <Section title="Progress" iconName="Target">
             <div className="grid grid-cols-2 gap-4 p-4">
               <Metric label="Ready" value={plan.progress} unit="%" size="lg" />
@@ -252,6 +266,17 @@ function TopicRow({
             ) : null
           }
         />
+        {topic.because && topic.because.length > 0 ? (
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs leading-relaxed text-text-secondary">
+            <AiMark label="Because" size="xs" />
+            {topic.because
+              .map(
+                (b) =>
+                  `“${b.label}” came up in ${b.occurrences} round${b.occurrences === 1 ? '' : 's'}`,
+              )
+              .join('; ')}
+          </p>
+        ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         <Button
@@ -344,5 +369,74 @@ function AddTopic({
         Add
       </Button>
     </form>
+  );
+}
+
+/**
+ * What the student's weaknesses are about that this plan does not have (FR-064). Each can be
+ * added, with its raised target, or left: nothing is added without being taken (FR-065).
+ */
+function FromWeaknesses({
+  planId,
+  items,
+  onAdded,
+}: {
+  planId: string;
+  items: PlanAdaptation[];
+  onAdded: () => void;
+}): React.ReactElement | null {
+  const [busy, setBusy] = React.useState<string | null>(null);
+  if (items.length === 0) return null;
+
+  async function add(topicId: string): Promise<void> {
+    setBusy(topicId);
+    try {
+      await apiSend('POST', `/preparation/plans/${planId}/adopt`, { topicIds: [topicId] });
+      onAdded();
+    } catch (e) {
+      toast.error(e instanceof ApiRequestError ? e.message : 'Could not add that topic.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section aria-label="From your weaknesses">
+      <AiSurface label="From your weaknesses" meta="Not in this plan yet">
+        <ul className="flex flex-col divide-y divide-tone-ai/10">
+          {items.map((i) => (
+            <li key={i.topicId} className="flex items-start gap-2 py-2 first:pt-0 last:pb-0">
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-medium text-text">
+                  {i.name}
+                  <span className="ml-1.5 text-xs font-normal text-text-muted">
+                    {i.categoryLabel}
+                  </span>
+                </p>
+                <p className="text-xs leading-relaxed text-text-secondary">
+                  {i.because
+                    .map(
+                      (b) =>
+                        `“${b.label}” came up in ${b.occurrences} round${b.occurrences === 1 ? '' : 's'}`,
+                    )
+                    .join('; ')}
+                  . {formatDuration(i.targetMinutes)} suggested.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy === i.topicId}
+                aria-label={`Add ${i.name} to this plan`}
+                onClick={() => void add(i.topicId)}
+              >
+                <Plus className="size-3.5" aria-hidden />
+                Add
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </AiSurface>
+    </section>
   );
 }

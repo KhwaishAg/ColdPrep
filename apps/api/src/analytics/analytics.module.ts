@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CalendarModule } from '../calendar/calendar.module';
+import { PreparationModule } from '../preparation/preparation.module';
 import { AnalyticsController } from './analytics.controller';
 import { AnalyticsService } from './analytics.service';
 
@@ -9,7 +10,7 @@ import { AnalyticsService } from './analytics.service';
  * arrive in 2.4.
  */
 @Module({
-  imports: [CalendarModule],
+  imports: [CalendarModule, PreparationModule],
   controllers: [AnalyticsController],
   providers: [AnalyticsService],
   exports: [AnalyticsService],

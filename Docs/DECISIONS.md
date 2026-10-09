@@ -1423,3 +1423,93 @@ when one was started and not written, with a way back in, so a draft is found wh
 and not only under Off-Campus. The note for "Write a new version" is kept the same way, per email.
 All of it stays in the student's own browser, expires after 14 days, and does nothing if storage is
 blocked, as before.
+
+---
+
+## D-101 — Rules choose what is suggested, and say where each suggestion came from
+
+**Step 5.3** · FR-064, FR-065.
+
+A weakness is tied to a topic by the topic the student gave it, or by words it shares with the
+topic's name (a general word such as "design" or "time" does not count on its own), or, when it
+names a whole area, by category ("system design explanation" is about system design). A plan is
+shaped from those ties, and a suggested task says which weakness or interview it came from. No
+model is involved: the topic list, the targets and the tasks come from the student's own records
+and the rules in `packages/shared/src/adaptive.ts`, so each can be checked and none can be a
+weakness the student never had. A model writing the "why" would add wording and a way to be wrong
+for little gain, and can be added later on request.
+
+---
+
+## D-102 — Suggestions are marked as suggested, not as AI-written
+
+**Step 5.3** · UI §39.
+
+UI §39 marks generated content with a small sparkle. A suggestion here is not model output, and
+calling it "AI" would claim something that is not true, so the sparkle is used with the words
+"Suggested", "Because" and "Shaped by what you recorded". The task made from a suggestion carries
+`isAiSuggested`, the column FR-065 already names for tasks and plans the student may override, and
+shows the same mark.
+
+---
+
+## D-103 — How hard a weakness pulls on a plan
+
+**Step 5.3** · FR-064.
+
+Each open weakness has a weight: its severity (minor 1, moderate 2, critical 3) times how many
+rounds it came up in, counted up to three. A topic it is about has its target raised by 15% for
+each unit of weight, and never more than doubled. Topics the round does not usually cover are added
+(four at most) only when a weakness is about them and the round could call for them: a system
+design weakness adds system design topics to a whole-process plan but not to an HR round. A
+resolved weakness has no weight. The numbers are judgements, set in one file, and every target on
+a plan can be changed.
+
+---
+
+## D-104 — Nothing is added without being taken, and a "not now" is remembered
+
+**Step 5.3** · FR-065.
+
+Only a new plan starts shaped, and the student can switch that off when making it. For an existing
+plan the topics the weaknesses are about are listed, and each is added only when taken. Suggested
+tasks are never created until taken. A task taken, or a suggestion declined, is stored with how
+often the weakness had come up (`SuggestionResponse`, migration `adaptive_plans`): it is not
+suggested again, and a declined weakness comes back only if it has come up again since. A topic
+suggested by a weakness can be removed like any other, and so can the whole plan.
+
+---
+
+## D-105 — Readiness: five parts, set aside rather than zero
+
+**Step 5.3** · UI §10.
+
+Placement Readiness is a weighted sum: applications in play 20, reached an assessment 20,
+preparation 30, how ready the next assessments are 15, how recorded rounds went 15. A part with
+nothing to measure (no active plan, fewer than three rounds with a result) is set aside and named
+as not counted, and the weights of the rest are scaled up, so a new student is not marked down for
+not having started what they cannot yet have started. An assessment coming in the next 14 days
+with no plan counts as zero, because nothing has been prepared for it. Nothing coming up is not a
+gap and is noted instead. The tooltip lists each part with its weight. The score is not presented
+as a measurement.
+
+---
+
+## D-106 — Observations that use memory say only what the records support
+
+**Step 5.3** · UI §29.
+
+Three new observations, each with its figures: a weakness that has come up in two or more rounds,
+how rounds felt confident about compare with the rest (only with two of each and a gap of 15
+points), and a repeated weakness whose topic has had under an hour of study in 30 days. Each says
+nothing when the data is too thin. The list is allowed seven rather than five so the earlier
+observations are not pushed out.
+
+---
+
+## D-107 — Recording what the tooltip needs: a tap opens it
+
+**Step 5.3** · UI §34.
+
+The readiness note opened on hover and keyboard focus only, which a phone cannot do. It now opens
+on a tap too, and the tap no longer closes it again straight away.

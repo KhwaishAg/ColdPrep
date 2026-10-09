@@ -34,3 +34,4 @@ export * from './preparation';
 export * from './schemas/preparation';
 export * from './memory';
 export * from './schemas/memory';
+export * from './adaptive';

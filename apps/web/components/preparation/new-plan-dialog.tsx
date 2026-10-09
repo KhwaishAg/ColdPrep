@@ -59,6 +59,7 @@ function Form({
   );
   const [title, setTitle] = React.useState(target.title ?? '');
   const [date, setDate] = React.useState('');
+  const [adapt, setAdapt] = React.useState(true);
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -70,6 +71,7 @@ function Form({
     try {
       const plan = await apiSend<Plan>('POST', '/preparation/plans', {
         roundKind: round,
+        adapt,
         ...(title.trim() ? { title: title.trim() } : {}),
         ...(kind === 'application' && id ? { applicationId: id } : {}),
         ...(kind === 'company' && id ? { companyId: id } : {}),
@@ -159,6 +161,22 @@ function Form({
           onChange={(e) => setTitle(e.target.value)}
         />
       </FormField>
+
+      <label className="flex items-start gap-2.5 text-[13px] text-text">
+        <input
+          type="checkbox"
+          checked={adapt}
+          onChange={(e) => setAdapt(e.target.checked)}
+          className="mt-0.5 size-4 accent-primary"
+        />
+        <span>
+          Shape it by what I struggled with
+          <span className="block text-xs text-text-muted">
+            Topics your recorded weaknesses are about get more time. You can change or remove any of
+            it.
+          </span>
+        </span>
+      </label>
 
       <FormField label="Be ready by" htmlFor="plan-date" hint="Optional.">
         <Input id="plan-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />

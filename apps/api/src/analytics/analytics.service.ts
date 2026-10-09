@@ -11,6 +11,10 @@ import {
   computeInsights,
   computeMetrics,
   computeReadiness,
+  matchWeakness,
+  TOPIC_CATEGORY_LABELS,
+  type CatalogueEntry,
+  type InsightMemory,
   preparationWeeks,
   resolvePeriod,
   type AnalyticsFilters,
@@ -24,6 +28,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CalendarService } from '../calendar/calendar.service';
 import { JobsService } from '../jobs/jobs.service';
+import { PreparationService } from '../preparation/preparation.service';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -51,7 +56,65 @@ export class AnalyticsService {
     private readonly prisma: PrismaService,
     private readonly calendar: CalendarService,
     private readonly jobs: JobsService,
+    private readonly preparation: PreparationService,
   ) {}
+
+  /** How recorded rounds went, for the history part of readiness (UI 10). */
+  private async decidedRounds(userId: string) {
+    const rows = await this.prisma.assessmentRecord.groupBy({
+      by: ['outcome'],
+      where: { userId, outcome: { in: ['CLEARED', 'NOT_CLEARED'] } },
+      _count: { _all: true },
+    });
+    const count = (outcome: string) => rows.find((r) => r.outcome === outcome)?._count._all ?? 0;
+    return { decided: count('CLEARED') + count('NOT_CLEARED'), cleared: count('CLEARED') };
+  }
+
+  /**
+   * Placement Memory as the observations read it (UI 29): the rounds, and each open weakness with
+   * the topic it is about and how long was spent on it in the last 30 days.
+   */
+  private async memoryInsights(userId: string, now: Date): Promise<InsightMemory> {
+    const since = new Date(now.getTime() - 30 * DAY);
+    const [rounds, weaknesses, catalogue, study] = await Promise.all([
+      this.prisma.assessmentRecord.findMany({
+        where: { userId },
+        select: { confidence: true, outcome: true },
+      }),
+      this.prisma.weakness.findMany({ where: { userId } }),
+      this.prisma.topic.findMany({ select: { id: true, name: true, slug: true, category: true } }),
+      this.prisma.studySession.groupBy({
+        by: ['topicId'],
+        where: { userId, endedAt: { gte: since } },
+        _sum: { minutes: true },
+      }),
+    ]);
+    const minutes = new Map(study.map((s) => [s.topicId, s._sum.minutes ?? 0]));
+    const entries = catalogue as CatalogueEntry[];
+    return {
+      rounds,
+      weaknesses: weaknesses.map((w) => {
+        const m = matchWeakness(w, entries);
+        const topic = m.topicIds[0] ? entries.find((t) => t.id === m.topicIds[0]) : undefined;
+        const category = m.categories[0];
+        return {
+          label: w.label,
+          occurrences: w.occurrences,
+          resolved: w.resolvedAt !== null,
+          topic: topic
+            ? { name: topic.name, studyMinutes30d: minutes.get(topic.id) ?? 0 }
+            : category
+              ? {
+                  name: TOPIC_CATEGORY_LABELS[category],
+                  studyMinutes30d: entries
+                    .filter((t) => t.category === category)
+                    .reduce((total, t) => total + (minutes.get(t.id) ?? 0), 0),
+                }
+              : null,
+        };
+      }),
+    };
+  }
 
   /** The student's applications with the events needed to derive progress. */
   private async loadApplications(userId: string) {
@@ -156,6 +219,7 @@ export class AnalyticsService {
         allApplications: data.applications,
         filters,
         studySessions: data.studySessions,
+        memory: await this.memoryInsights(userId, now),
       }),
       // FR-073: nothing on this page is estimated by a model. When one is, it is marked.
       provenance: 'DERIVED' as const,
@@ -206,7 +270,12 @@ export class AnalyticsService {
     const assessments = reached('OA_PPT');
 
     const pulse = {
-      readiness: computeReadiness({ activeApplications: active, reachedAssessment: assessments }),
+      readiness: computeReadiness({
+        activeApplications: active,
+        reachedAssessment: assessments,
+        ...(await this.preparation.readinessInputs(userId)),
+        rounds: await this.decidedRounds(userId),
+      }),
       counts: {
         applications: apps.length,
         assessments,

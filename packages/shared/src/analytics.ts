@@ -488,6 +488,22 @@ export interface InsightInput {
   readonly allApplications: readonly AnalyticsApplication[];
   readonly filters: AnalyticsFilters;
   readonly studySessions: readonly { startedAt: Date; minutes: number }[];
+  /** Placement Memory, for observations about what keeps costing the student (UI §29). */
+  readonly memory?: InsightMemory;
+}
+
+export interface InsightMemory {
+  readonly rounds: readonly {
+    readonly confidence: 'LOW' | 'MEDIUM' | 'HIGH' | null;
+    readonly outcome: 'PENDING' | 'CLEARED' | 'NOT_CLEARED' | 'WAITLISTED' | 'SKIPPED';
+  }[];
+  readonly weaknesses: readonly {
+    readonly label: string;
+    readonly occurrences: number;
+    readonly resolved: boolean;
+    /** The topic it is about, and minutes studied on it in the last 30 days; null if no topic. */
+    readonly topic: { readonly name: string; readonly studyMinutes30d: number } | null;
+  }[];
 }
 
 /**
@@ -639,6 +655,50 @@ export function computeInsights(input: InsightInput): Insight[] {
     });
   }
 
+  // 8. Placement Memory: what keeps coming back, and whether feeling sure meant clearing it.
+  const memory = input.memory;
+  if (memory) {
+    const open = memory.weaknesses
+      .filter((w) => !w.resolved && w.occurrences >= 2)
+      .sort((a, b) => b.occurrences - a.occurrences);
+    const top = open[0];
+    if (top && memory.rounds.length >= 2) {
+      out.push({
+        id: 'repeated-weakness',
+        text: `“${top.label}” has come up in ${top.occurrences} of your ${memory.rounds.length} recorded rounds.`,
+        evidence: `${memory.rounds.length} rounds recorded in Placement Memory.`,
+      });
+    }
+
+    const decided = memory.rounds.filter(
+      (r) => r.outcome === 'CLEARED' || r.outcome === 'NOT_CLEARED',
+    );
+    const sure = decided.filter((r) => r.confidence === 'HIGH');
+    const rest = decided.filter((r) => r.confidence !== 'HIGH');
+    if (sure.length >= 2 && rest.length >= 2) {
+      const rate = (rows: typeof decided) =>
+        rows.filter((r) => r.outcome === 'CLEARED').length / rows.length;
+      if (Math.abs(rate(sure) - rate(rest)) >= MIN_GAP) {
+        const cleared = (rows: typeof decided) =>
+          rows.filter((r) => r.outcome === 'CLEARED').length;
+        out.push({
+          id: 'confidence-outcome',
+          text: `Rounds you felt confident about were cleared ${cleared(sure)} of ${sure.length}, against ${cleared(rest)} of ${rest.length} for the others.`,
+          evidence: `${decided.length} rounds with a result and a recorded confidence.`,
+        });
+      }
+    }
+
+    const gap = open.find((w) => w.topic && w.topic.studyMinutes30d < 60);
+    if (gap?.topic) {
+      out.push({
+        id: 'weakness-study-gap',
+        text: `“${gap.label}” has come up ${gap.occurrences} times, and you have logged ${gap.topic.studyMinutes30d} minutes on ${gap.topic.name} in the last 30 days.`,
+        evidence: 'Study sessions on the topic it is about.',
+      });
+    }
+  }
+
   if (out.length === 0 && metrics.applied < 5) {
     return [
       {
@@ -648,5 +708,5 @@ export function computeInsights(input: InsightInput): Insight[] {
       },
     ];
   }
-  return out.slice(0, 5);
+  return out.slice(0, 7);
 }

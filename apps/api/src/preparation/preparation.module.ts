@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { PreparationController } from './preparation.controller';
 import { PreparationService } from './preparation.service';
+import { SuggestionsService } from './suggestions.service';
+import { TasksModule } from '../tasks/tasks.module';
 
 /**
  * Preparation domain (SRS 3.4).
@@ -16,8 +18,9 @@ import { PreparationService } from './preparation.service';
  * domain noticing.
  */
 @Module({
+  imports: [TasksModule],
   controllers: [PreparationController],
-  providers: [PreparationService],
-  exports: [PreparationService],
+  providers: [PreparationService, SuggestionsService],
+  exports: [PreparationService, SuggestionsService],
 })
 export class PreparationModule {}

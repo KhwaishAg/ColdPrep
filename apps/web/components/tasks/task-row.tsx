@@ -5,6 +5,7 @@ import { Check } from 'lucide-react';
 import { TASK_CATEGORY_LABELS, TASK_PRIORITY_LABELS } from '@coldprep/shared';
 import { cn } from '@/lib/utils';
 import { countdown, formatDuration } from '@/lib/format';
+import { AiMark } from '@/components/ai/ai-mark';
 import { Icon } from '@/components/shared/icon';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { companyOf, type TaskRow as Task } from './types';
@@ -118,6 +119,7 @@ export function TaskRowItem({
             {category.label}
           </span>
           {task.estimateMinutes ? <span>{formatDuration(task.estimateMinutes)}</span> : null}
+          {task.isAiSuggested ? <AiMark label="Suggested" size="xs" /> : null}
           {company ? <span>{company}</span> : null}
           {task.overdue && task.dueAt ? (
             <span className="font-medium text-tone-danger">

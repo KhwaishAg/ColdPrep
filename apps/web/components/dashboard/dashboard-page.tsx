@@ -37,6 +37,7 @@ import { Skeleton, SkeletonMetrics, SkeletonRows } from '@/components/shared/ske
 import { AddApplicationDialog } from '@/components/applications/add-application-dialog';
 import type { CompanyListRow } from '@/components/applications/types';
 import { QuickEventDialog, QuickTaskDialog } from './quick-add-dialogs';
+import { SuggestedToday } from '@/components/preparation/suggested-today';
 import { DashboardRecordPrompt } from '@/components/memory/record-prompt';
 import { PreparationSection } from './preparation-section';
 import { TodaySection } from './today-section';
@@ -139,6 +140,7 @@ export function DashboardPage(): React.ReactElement {
         <div className="order-1 flex flex-col gap-4 lg:col-span-2">
           <UpcomingSection state={dash} onAddEvent={() => setQuick('event')} />
           <TodaySection />
+          <SuggestedToday />
           <DashboardRecordPrompt />
           <FunnelSection />
         </div>
@@ -256,8 +258,7 @@ function PulseSection({
                     <ReadinessInfo readiness={readiness} />
                   </div>
                   <p className="mt-0.5 text-xs leading-relaxed text-text-secondary">
-                    From your application activity. Preparation and history will count once they are
-                    tracked.
+                    From your applications, preparation, upcoming assessments and recorded rounds.
                   </p>
                 </div>
               </div>
@@ -328,13 +329,21 @@ function ReadinessRing({ score }: { score: number }): React.ReactElement {
 
 /** UI §10's tooltip, plus the honest breakdown behind the number. */
 function ReadinessInfo({ readiness }: { readiness: Readiness }): React.ReactElement {
+  // A tap opens it as well as hover and focus: a tooltip that only hover reached would be
+  // out of reach on a phone.
+  const [open, setOpen] = React.useState(false);
   return (
     <Tooltip.Provider delayDuration={150}>
-      <Tooltip.Root>
+      <Tooltip.Root open={open} onOpenChange={setOpen}>
         <Tooltip.Trigger asChild>
           <button
             type="button"
             aria-label="How Placement Readiness is calculated"
+            onClick={(event) => {
+              // Stops the tooltip closing itself on the same tap that opened it.
+              event.preventDefault();
+              setOpen(true);
+            }}
             className="transition-ui text-text-muted hover:text-text focus-visible:outline-2 focus-visible:outline-ring"
           >
             <Info className="size-3.5" aria-hidden />
@@ -351,17 +360,24 @@ function ReadinessInfo({ readiness }: { readiness: Readiness }): React.ReactElem
               Calculated from application activity, preparation progress, upcoming assessments and
               historical performance.
             </p>
-            <p className="mt-2 font-medium text-text">Right now, from your applications only:</p>
+            <p className="mt-2 font-medium text-text">What it counts right now:</p>
             <ul className="mt-1 flex flex-col gap-0.5">
               {readiness.components.map((c) => (
                 <li key={c.key}>
-                  {c.label}: {c.detail}
+                  {c.label} ({c.weight}%): {c.detail}
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-text-muted">
-              Not counted yet: {readiness.pendingInputs.join(', ').toLowerCase()}.
-            </p>
+            {readiness.notes.map((n) => (
+              <p key={n} className="mt-2 text-text-muted">
+                {n}
+              </p>
+            ))}
+            {readiness.pendingInputs.length > 0 ? (
+              <p className="mt-2 text-text-muted">
+                Not counted yet: {readiness.pendingInputs.join(', ').toLowerCase()}.
+              </p>
+            ) : null}
           </Tooltip.Content>
         </Tooltip.Portal>
       </Tooltip.Root>

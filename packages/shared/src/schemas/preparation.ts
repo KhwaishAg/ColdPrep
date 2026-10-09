@@ -26,6 +26,8 @@ export const createPlanSchema = z.object({
   roleFocus: optionalText(160),
   /** Left out, the plan starts with the topics its kind of round calls for. */
   topicIds: z.array(idSchema).max(60).optional(),
+  /** Shape the plan by the weaknesses the student has recorded (FR-064). Ignored when topics are picked. */
+  adapt: z.boolean().default(true),
 });
 export type CreatePlanInput = z.infer<typeof createPlanSchema>;
 
@@ -72,3 +74,11 @@ export const plansForSchema = z
   .object({ applicationId: idSchema.optional(), companyId: idSchema.optional() })
   .refine((v) => v.applicationId || v.companyId, { message: 'Say which application or company.' });
 export type PlansForQuery = z.infer<typeof plansForSchema>;
+
+/** Topics the student accepts from "From your weaknesses" on an existing plan (FR-064, FR-065). */
+export const adoptTopicsSchema = z.object({ topicIds: z.array(idSchema).min(1).max(10) });
+export type AdoptTopicsInput = z.infer<typeof adoptTopicsSchema>;
+
+/** A suggested task being taken or declined. It is recomputed on the server from its key. */
+export const suggestionAnswerSchema = z.object({ key: z.string().trim().min(1).max(120) });
+export type SuggestionAnswerInput = z.infer<typeof suggestionAnswerSchema>;

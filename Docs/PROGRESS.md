@@ -22,7 +22,7 @@ What is built, step by step. Updated at the end of every step in
 | 4 | 4.3 Follow-ups | **Done** (live sending and reading pending the console steps) | 2026-10-09 |
 | 5 | 5.1 Preparation hub | **Done** | 2026-10-09 |
 | 5 | 5.2 Placement Memory | **Done** | 2026-10-09 |
-| 5 | 5.3 Adaptive plans | Not started | — |
+| 5 | 5.3 Adaptive plans | **Done** | 2026-10-09 |
 | 6 | 6.1 Security and privacy | Not started | — |
 | 6 | 6.2 Testing | Not started | — |
 | 6 | 6.3 Observability, performance and deployment | Not started | — |
@@ -419,7 +419,7 @@ SRS Phase 1: *the student can track a complete manual placement pipeline.* Met.
 | --- | --- | --- |
 | The **Today** section on the dashboard (UI §12) | FR-041 | 2.3 |
 | **Preparation progress** and **Analytics** sections on the dashboard (UI §41 items 5 and 6) | UI §9 | done in 2.4 and 5.1 |
-| **Placement Readiness** counts application activity only; preparation, upcoming assessments and history are named in the UI as not counted yet | UI §10 | 5.3 |
+| **Placement Readiness** counts application activity only; preparation, upcoming assessments and history are named in the UI as not counted yet | UI §10 | done in 5.3 |
 | Tasks added by quick add are findable by search but have no screen yet | FR-051 | 2.3 |
 | Events added by quick add have no calendar screen, and are not mirrored to Google or Microsoft | FR-044 | 2.2 |
 | The funnel's "Shortlisted" step is the ACKNOWLEDGED stage; campus drives that skip it count as having passed it | UI §14 | revisit in 2.4 |
@@ -1599,3 +1599,75 @@ skipped as before, including 30 for memory).
   actions crushed the title on a phone (D-099).
 - The earlier open item about the Application Detail Preparation tab is unchanged: that was
   closed in 5.1.
+
+---
+
+## Step 5.3 — Adaptive plans
+
+Completed 9 October 2026.
+
+### Built
+
+**Rules (`packages/shared/src/adaptive.ts`)** — how a recorded weakness is tied to topics (the topic
+the student gave it, else words it shares with a topic's name, else a whole category), how hard it
+pulls on a plan (severity times rounds, up to three), the topics and targets a new plan starts with
+once weaknesses are counted, the reasons shown against a topic, the topics an existing plan lacks,
+and the suggested tasks for today. The readiness figure (`computeReadiness`) and the observations
+(`computeInsights`) are extended in `funnel.ts` and `analytics.ts`.
+
+**Data** — one migration (`adaptive_plans`): `SuggestionResponse`, remembering whether a suggestion
+was taken or declined and how often its weakness had come up.
+
+**API** — a new plan is shaped by the open weaknesses unless the student picked its topics or
+switched it off; `GET /preparation/plans/:id` says which weakness each topic is for and which topics
+the weaknesses are about that the plan lacks; `POST /preparation/plans/:id/adopt` adds the ones the
+student takes; `GET /preparation/suggestions` and `POST .../accept` and `.../dismiss`. Readiness
+now includes preparation, the next assessments and how recorded rounds went; observations include
+what keeps coming back. Every id is checked for ownership.
+
+**Screens** — a "Shape it by what I struggled with" choice when starting a plan, on by default; on a
+plan, "Shaped by what you recorded", a "Because" note under each topic a weakness is behind, and a
+"From your weaknesses" list with an Add on each; **Suggested for today** on Today and the
+dashboard, each with its reason, **Add to today** and **Not now**, and a "Suggested" mark on the task
+made from one; the readiness note lists each part with its weight, what is not counted yet and why;
+analytics observations about what repeats. Loading and error states stay quiet where a block is
+optional.
+
+**Demo data** — the demo preparation plans are now shaped by the demo weaknesses, so the plan page
+shows the notes and the suggestions open on something real.
+
+### Exit condition
+
+| Criterion | Result |
+| --- | --- |
+| A new plan for an upcoming interview reflects weaknesses recorded earlier | Pass. After two rounds with "Graph traversal" as a critical weakness, a new technical plan asks 285 minutes for Graphs instead of 150, says "Graph traversal came up in 2 rounds" against it, and is marked as shaped; a plan with the topics picked, or with shaping switched off, is untouched; a resolved weakness changes nothing |
+| The student can override or delete any suggestion (FR-065) | Pass. A suggested topic is added only when taken, can be removed like any other, and the plan can be deleted; a suggested task is only made when taken, a "not now" is remembered and the weakness is asked about again only after it has come up again |
+| Suggested daily tasks come from upcoming events and weaknesses | Pass. At most three, the next interviews first, each with the interview or the weakness it came from |
+| Placement Readiness uses preparation and historical inputs (UI §10) | Pass. Five weighted parts; a part with nothing to measure is set aside and named instead of counting as zero; an assessment coming with nothing prepared counts against the score |
+| Observations use preparation and memory data (UI §29) | Pass. Repeated weaknesses, confidence against result, and a repeated weakness with little study on its topic, each only when the figures support it |
+| A second student cannot see or answer another's suggestions or adopt topics on another's plan | Pass, same 404 as a missing id |
+
+SRS Phase 5 exit (SRS §12.5 and the Phase 5 line in `BUILD_PHASES.md`): met.
+
+Checks run on 9 October: lint, typecheck and format clean; unit and integration tests pass (shared
+290, ai 19, integrations 74, ingestion 21, web 40, API 407, including 19 for adaptive plans and 24
+for the rules); the whole Playwright suite passes on desktop, tablet and mobile against the
+production build with the worker running (735 passed, 3 skipped as before, including 31 for this
+step).
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| The weights, the 15% per unit of pull and the three-a-day limit are judgements, set in one file | FR-064 | revisit with real use |
+| A weakness is tied to a topic by plain word overlap; "graphs" and "network flow" are not connected | FR-064 | by design (D-101) |
+| A model does not write the reason on a suggestion | FR-064 | on request |
+| Suggested tasks are for today only; there is no weekly suggestion | FR-064 | on request |
+| The plan does not record which round it is for, so topics offered for an existing plan are not limited by round | FR-064 | on request |
+
+### Notes
+
+- The readiness note on the dashboard could not be opened by a tap on a phone, since it opened only
+  on hover and focus; it does now (D-107).
+- The earlier open items for readiness inputs on the dashboard, and for using memory in plans and
+  observations, are closed by this step.

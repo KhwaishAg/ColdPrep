@@ -1625,11 +1625,11 @@ async function main(): Promise<void> {
   // --- step 4.2: replies waiting in the Placement Inbox ---------------------
   await seedInbox(prisma, user.id);
 
-  // --- step 5.1: preparation plans with progress from study time -------------
-  await seedPreparation(prisma, user.id);
-
   // --- step 5.2: rounds, questions, lessons and a repeated weakness ----------
   await seedMemory(prisma, user.id);
+
+  // --- step 5.1 and 5.3: preparation plans, shaped by what was recorded ------
+  await seedPreparation(prisma, user.id);
 
   console.log('Done. Everything above is marked isDemo, so a real import replaces it cleanly.');
 }

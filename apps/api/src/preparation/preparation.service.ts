@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import {
+  READINESS_UPCOMING_DAYS,
+  adaptTopics,
+  becauseOf,
+  missingForWeaknesses,
   DEFAULT_TARGET_MINUTES,
   ROUND_LABELS,
   TOPIC_CATEGORY_LABELS,
@@ -13,6 +17,9 @@ import {
   templateTopics,
   topicProgress,
   type AddPlanTopicInput,
+  type AdaptiveWeakness,
+  type AdoptTopicsInput,
+  type CatalogueEntry,
   type ChecklistItemInput,
   type CreatePlanInput,
   type LogStudyInput,
@@ -231,8 +238,32 @@ export class PreparationService {
         topic: { select: { name: true } },
       },
     });
+    const [weaknesses, catalogue] = await Promise.all([
+      this.weaknessesFor(userId),
+      this.catalogueEntries(),
+    ]);
+    const shaped = this.shape(plan, topics);
     return {
-      ...this.shape(plan, topics),
+      ...shaped,
+      // FR-064: which recorded weakness each topic is here for, worked out now so a weakness
+      // marked resolved stops being given as a reason.
+      topics: shaped.topics.map((t) => ({
+        ...t,
+        because: becauseOf(t.topicId, weaknesses, catalogue),
+      })),
+      // What the weaknesses are about that this plan does not have, to accept or ignore (FR-065).
+      adaptation: missingForWeaknesses({
+        have: plan.topicProgress.map((t) => t.topicId),
+        catalogue,
+        weaknesses,
+      }).map((m) => ({
+        topicId: m.topic.id,
+        name: m.topic.name,
+        category: m.topic.category,
+        categoryLabel: TOPIC_CATEGORY_LABELS[m.topic.category],
+        targetMinutes: m.targetMinutes,
+        because: m.because,
+      })),
       recentSessions: recent.map((s) => ({
         id: s.id,
         minutes: s.minutes,
@@ -415,6 +446,71 @@ export class PreparationService {
     });
   }
 
+  /** What Placement Readiness needs from preparation (UI 10): the overall figure and the next assessments. */
+  async readinessInputs(userId: string, now: Date = new Date()) {
+    const hub = await this.overview(userId);
+    const horizon = now.getTime() + READINESS_UPCOMING_DAYS * DAY;
+    return {
+      preparation: hub.categories.length > 0 ? hub.overall : null,
+      // An assessment with no plan has had nothing prepared for it, which counts as zero.
+      upcoming: hub.upcoming
+        .filter((u) => new Date(u.startsAt).getTime() <= horizon)
+        .map((u) => ({ name: u.company?.name ?? u.title, progress: u.planId ? u.progress : 0 })),
+    };
+  }
+
+  // ---- weaknesses (FR-064) -----------------------------------------------------------------------
+
+  private async catalogueEntries(): Promise<CatalogueEntry[]> {
+    return this.prisma.topic.findMany({
+      orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }],
+      select: { id: true, name: true, slug: true, category: true },
+    });
+  }
+
+  /** The student's recorded weaknesses, as the rules read them. */
+  async weaknessesFor(userId: string): Promise<AdaptiveWeakness[]> {
+    const rows = await this.prisma.weakness.findMany({ where: { userId } });
+    return rows.map((w) => ({
+      id: w.id,
+      label: w.label,
+      severity: w.severity,
+      occurrences: w.occurrences,
+      lastSeenAt: w.lastSeenAt,
+      topicId: w.topicId,
+      resolved: w.resolvedAt !== null,
+    }));
+  }
+
+  /** Adds topics the student accepted from the weaknesses suggestion, with their raised targets. */
+  async adoptTopics(userId: string, id: string, input: AdoptTopicsInput) {
+    const plan = await this.mustLoad(userId, id);
+    const offered = missingForWeaknesses({
+      have: plan.topicProgress.map((t) => t.topicId),
+      catalogue: await this.catalogueEntries(),
+      weaknesses: await this.weaknessesFor(userId),
+      limit: 60,
+    });
+    const chosen = input.topicIds.map((topicId) => offered.find((o) => o.topic.id === topicId));
+    if (chosen.some((c) => !c)) {
+      throw new ValidationError('One of those topics is not suggested for this plan.');
+    }
+    await this.prisma.$transaction([
+      ...chosen.map((c) =>
+        this.prisma.topicProgress.create({
+          data: {
+            userId,
+            planId: id,
+            topicId: (c as NonNullable<typeof c>).topic.id,
+            targetMinutes: (c as NonNullable<typeof c>).targetMinutes,
+          },
+        }),
+      ),
+      this.prisma.preparationPlan.update({ where: { id }, data: { isAiSuggested: true } }),
+    ]);
+    return this.get(userId, id);
+  }
+
   // ---- making and changing plans -----------------------------------------------------------------
 
   async create(userId: string, input: CreatePlanInput) {
@@ -450,7 +546,7 @@ export class PreparationService {
 
     const catalogue = await this.prisma.topic.findMany({
       orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }],
-      select: { id: true, category: true },
+      select: { id: true, category: true, name: true, slug: true },
     });
     let chosen = templateTopics(catalogue, input.roundKind);
     if (input.topicIds) {
@@ -461,6 +557,30 @@ export class PreparationService {
       chosen = catalogue.filter((t) => input.topicIds?.includes(t.id));
     }
     if (chosen.length === 0) throw new ValidationError('Pick at least one topic to prepare.');
+
+    // FR-064: unless the student picked the topics, what they have struggled with shapes the plan.
+    // A topic a weakness is about gets a larger target; a topic the round does not usually cover
+    // is added when a weakness is about it. Each is noted on the plan with the weakness behind it.
+    const plans: { topicId: string; targetMinutes: number }[] = chosen.map((t) => ({
+      topicId: t.id,
+      targetMinutes: DEFAULT_TARGET_MINUTES[t.category as TopicCategory],
+    }));
+    let adapted = false;
+    if (!input.topicIds && input.adapt) {
+      const shaped = adaptTopics({
+        template: chosen as CatalogueEntry[],
+        catalogue: catalogue as CatalogueEntry[],
+        weaknesses: await this.weaknessesFor(userId),
+        round: input.roundKind,
+      });
+      adapted = shaped.adapted;
+      if (adapted) {
+        plans.length = 0;
+        plans.push(
+          ...shaped.topics.map((t) => ({ topicId: t.topicId, targetMinutes: t.targetMinutes })),
+        );
+      }
+    }
 
     const title =
       input.title ??
@@ -475,11 +595,12 @@ export class PreparationService {
         companyId,
         targetDate: input.targetDate ? new Date(input.targetDate) : null,
         roleFocus: input.roleFocus ?? roleTitle,
+        isAiSuggested: adapted,
         topicProgress: {
-          create: chosen.map((t) => ({
+          create: plans.map((t) => ({
             userId,
-            topicId: t.id,
-            targetMinutes: DEFAULT_TARGET_MINUTES[t.category as TopicCategory],
+            topicId: t.topicId,
+            targetMinutes: t.targetMinutes,
           })),
         },
         checklist: { create: items.map((label, i) => ({ label, sortOrder: i })) },

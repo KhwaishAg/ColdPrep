@@ -1,6 +1,14 @@
 import type { CategoryProgress, RoundKind, TopicCategory } from '@coldprep/shared';
 
 /** What `GET /preparation/plans/:id` and `GET /preparation/for` return (FR-060, FR-061). */
+/** A recorded weakness a topic is on a plan for (FR-064). */
+export interface Because {
+  weaknessId: string;
+  label: string;
+  occurrences: number;
+  severity: 'MINOR' | 'MODERATE' | 'CRITICAL';
+}
+
 export interface PlanTopic {
   progressId: string;
   topicId: string;
@@ -12,6 +20,8 @@ export interface PlanTopic {
   loggedMinutes: number;
   progress: number;
   lastStudiedAt: string | null;
+  /** Only on a single plan: the open weaknesses this topic is here for. */
+  because?: Because[];
 }
 
 export interface ChecklistRow {
@@ -48,7 +58,27 @@ export interface Plan {
   checklist: ChecklistRow[];
 }
 
+/** A topic the student's weaknesses are about that the plan does not have (FR-064, FR-065). */
+export interface PlanAdaptation {
+  topicId: string;
+  name: string;
+  category: string;
+  categoryLabel: string;
+  targetMinutes: number;
+  because: Because[];
+}
+
+export interface TaskSuggestionRow {
+  key: string;
+  source: 'EVENT' | 'WEAKNESS';
+  title: string;
+  minutes: number;
+  reason: string;
+  priority: 'MUST_DO' | 'SHOULD_DO' | 'IF_TIME';
+}
+
 export interface PlanDetail extends Plan {
+  adaptation: PlanAdaptation[];
   recentSessions: {
     id: string;
     minutes: number;
