@@ -1,7 +1,9 @@
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import type { SystemMailer } from '@coldprep/integrations';
 import { fromNodeHeaders } from 'better-auth/node';
 import type { IncomingHttpHeaders } from 'node:http';
 import { PrismaService } from '../prisma/prisma.service';
+import { SYSTEM_MAILER } from './system-mailer.token';
 import { type AuthInstance, createAuth } from './auth.config';
 import type { AuthenticatedUser } from '../common/decorators/current-user';
 
@@ -16,10 +18,13 @@ import type { AuthenticatedUser } from '../common/decorators/current-user';
 export class AuthService implements OnModuleInit {
   private instance!: AuthInstance;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(SYSTEM_MAILER) private readonly mailer: SystemMailer,
+  ) {}
 
   onModuleInit(): void {
-    this.instance = createAuth(this.prisma);
+    this.instance = createAuth(this.prisma, this.mailer);
   }
 
   /** The handler mounted on `/auth/*`. */

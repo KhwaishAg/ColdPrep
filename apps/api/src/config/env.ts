@@ -67,6 +67,13 @@ export const envSchema = z.object({
   CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
   UPLOAD_SCAN: z.enum(['off', 'optional', 'required']).default('optional'),
 
+  /**
+   * FR-001: password-reset and verification email (D-125). Any SMTP server; both must be set or
+   * nothing is sent. Free: a Gmail app password, or Brevo or Resend's free tier.
+   */
+  SYSTEM_MAIL_URL: z.string().default(''),
+  SYSTEM_MAIL_FROM: z.string().default(''),
+
   S3_ENDPOINT: z.string().url(),
   S3_REGION: z.string().min(1).default('us-east-1'),
   S3_BUCKET: z.string().min(1),

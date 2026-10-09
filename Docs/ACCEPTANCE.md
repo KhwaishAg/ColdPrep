@@ -8,16 +8,15 @@ its test is renamed or removed.
 Evidence is written `file` — `words from the test's title`. Checks only a person can make are in
 [USABILITY.md](USABILITY.md).
 
-Status: **27 of 27 criteria have automated evidence. 26 are met in full. 1 is met in part:**
-A-1.1 (recover access) — the flow works and says the same thing either way, but the reset email is
-not delivered because ColdPrep has no outgoing mail service of its own that is free (D-072). See
-"Gaps" at the end.
+Status: **27 of 27 criteria have automated evidence and are met.** One depends on a setting the owner
+has to make: A-1.1 (recover access) sends its email only once a free SMTP sender is configured
+(`SYSTEM_MAIL_URL`, D-125). See "Gaps" at the end.
 
 ## 12.1 Authentication and profile
 
 | ID    | Criterion                                                                          | Evidence                                                                                                                                                                                                          |
 | ----- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A-1.1 | A new user can create an account, sign in, sign out and recover access             | `apps/web/e2e/auth.spec.ts` — `a new student can create an account, sign out and sign back in`; `apps/web/e2e/auth.spec.ts` — `recovery asks for an email and says the same thing either way` (**part**, see Gaps) |
+| A-1.1 | A new user can create an account, sign in, sign out and recover access             | `apps/web/e2e/auth.spec.ts` — `a new student can create an account, sign out and sign back in`; `apps/web/e2e/auth.spec.ts` — `recovery asks for an email and says the same thing either way`; `apps/api/test/recovery.spec.ts` — `lets the student choose a new password with the link, and the old one stops working` (see Gaps) |
 | A-1.2 | A user can add, edit and delete skills, projects and experiences, and they persist | `apps/web/e2e/profile.spec.ts` — `a project can be added, edited, survives a refresh, then deleted`                                                                                                               |
 | A-1.3 | A user can view only their own private profile and application data               | `apps/api/test/authorization.spec.ts` — `returns each user their own record, not the other one`; `apps/api/test/security.spec.ts` — `every route`                                                                  |
 
@@ -77,9 +76,10 @@ load figures are in [PERFORMANCE.md](PERFORMANCE.md).
 
 ## Gaps
 
-- **A-1.1, recover access (met in part).** A student can open "forgot password", enter an email and is
-  told the same thing whether or not the account exists, and a reset link with no token explains
-  itself. The email that carries the link is not sent: in development the link is written to the API
-  log, and elsewhere nothing is delivered (D-072 chose to wait for a sender that is not a student's own
-  mailbox). Until a sender is added, a student who loses their password cannot get back in on their
-  own and the owner has to reset it in the database. Tracked in `Docs/PROGRESS.md` under Open items.
+- **A-1.1, recover access (met once a sender is configured).** The whole path is tested against a
+  recording mailbox: a link is emailed to the address on the account, an unknown address gets the same
+  answer and nothing, the link sets a new password and the old one stops working. What no test can do
+  is send a real email: that needs `SYSTEM_MAIL_URL` and `SYSTEM_MAIL_FROM` in `.env` (a Gmail app
+  password is free, see `.env.example`). Until they are set nothing is delivered and a student who
+  forgets a password cannot get back in on their own. Check once by hand after setting them: ask for a
+  reset on the sign-in page and open the email.

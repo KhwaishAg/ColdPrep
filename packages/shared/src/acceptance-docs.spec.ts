@@ -49,8 +49,8 @@ describe('Docs/ACCEPTANCE.md', () => {
     expect(missing).toEqual([]);
   });
 
-  it('says plainly which criterion is only partly met', () => {
-    expect(doc).toMatch(/met in part/);
+  it('says plainly which criterion depends on a setting the owner has to make', () => {
+    expect(doc).toMatch(/SYSTEM_MAIL_URL/);
     expect(doc).toMatch(/A-1\.1, recover access/);
   });
 });

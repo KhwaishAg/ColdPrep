@@ -24,7 +24,7 @@ What is built, step by step. Updated at the end of every step in
 | 5 | 5.2 Placement Memory | **Done** | 2026-10-09 |
 | 5 | 5.3 Adaptive plans | **Done** | 2026-10-09 |
 | 6 | 6.1 Security and privacy | **Done** | 2026-10-10 |
-| 6 | 6.2 Testing | **Done** (one acceptance criterion met in part: password-reset email, D-072) | 2026-10-10 |
+| 6 | 6.2 Testing | **Done** (password-reset email needs a free SMTP sender configured, D-125) | 2026-10-10 |
 | 6 | 6.3 Observability, performance and deployment | Not started | — |
 
 ---
@@ -1734,7 +1734,7 @@ before, including 7 for security and privacy).
 
 | Item | Requirement | Lands in |
 | --- | --- | --- |
-| Password reset and email verification by email are not built; an account that forgets its password cannot be recovered | SRS 8.2, SRS 12.1 | follow-up to 6.2 (D-072 said to decide when the app is complete) |
+| Password reset and email verification are sent over SMTP once `SYSTEM_MAIL_URL` is set (D-125); with none set nothing is delivered | SRS 8.2, SRS 12.1 | the owner |
 | Microsoft cannot be told to withdraw a grant by an API call | NFR-008 | by design; the student is told where |
 | ClamAV runs only where it is set up; otherwise an upload is recorded as not scanned | SRS 7 | by design; `UPLOAD_SCAN=required` for a deployment that has it |
 | Scheduled follow-ups and reminders already queued for a deleted account fire as no-ops | NFR-004 | by design |
@@ -1787,14 +1787,14 @@ Completed 10 October 2026. SRS §14, §12.
 
 ### Exit condition — every §12 criterion has a test or a recorded check
 
-27 of 27 have automated evidence (`Docs/ACCEPTANCE.md`, checked by a test). 26 are met in full.
-**One is met in part: 12.1 "recover access".** The flow exists but the email is not delivered (D-072).
+27 of 27 have automated evidence (`Docs/ACCEPTANCE.md`, checked by a test). One, 12.1 "recover
+access", sends real email only once the owner sets a free SMTP sender (D-125).
 
 ### Open items
 
 | Item | Requirement | Lands in |
 | --- | --- | --- |
-| Password-reset and verification emails are not delivered; a student who forgets a password cannot get back in | SRS 12.1, SRS 8.2 | follow-up to 6.2 |
+| Password-reset email is built (SMTP, D-125) and tested against a recording mailbox, but nothing is sent until `SYSTEM_MAIL_URL`/`SYSTEM_MAIL_FROM` are set; a real send has not been seen | SRS 12.1, SRS 8.2 | the owner |
 | Better Auth's per-IP limiter is off under `NODE_ENV=test`, so it is checked only by hand against a production-mode API | SRS 8.2 | 6.3 deployment smoke test |
 | Usability sessions with final-year students have not been held; the script and pass marks are ready | SRS 14 | the owner |
 | Live model evaluation covers 3 drafts and 11 replies; the provider's free allowance ended one case early | SRS 14 | re-run `eval:live` |

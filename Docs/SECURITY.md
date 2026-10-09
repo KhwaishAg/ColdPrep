@@ -53,9 +53,11 @@ enforced where it is written:
 
 ## What is not done, and why
 
-- **Password reset by email and email verification** are deferred by decision (D-072): delivery of
-  ColdPrep's own mail is future scope. Until then an account that forgets its password cannot be
-  recovered, which is a known gap, and the sign-in pause protects the other direction.
+- **Password reset by email** is built (D-125) and sends only when `SYSTEM_MAIL_URL` and
+  `SYSTEM_MAIL_FROM` are set. Without them an account that forgets its password cannot be recovered.
+  The request answers the same for an address with no account, the link lasts an hour, and the sender
+  address and link are never logged. Email verification is wired the same way but is not required at
+  sign-up.
 - **Microsoft cannot be told to withdraw a grant** by an API call; the student is told where to
   remove ColdPrep from their Microsoft account when they disconnect or delete.
 - **Production TLS, secret store and backups** are deployment, in Step 6.3.

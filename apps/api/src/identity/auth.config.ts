@@ -9,6 +9,7 @@ import {
   type AuditAction,
 } from '@coldprep/shared';
 import type { PrismaClient } from '@coldprep/db';
+import { createSystemMailer, type SystemMailer } from '@coldprep/integrations';
 import { env } from '../config/config.module';
 
 /**
@@ -26,8 +27,29 @@ import { env } from '../config/config.module';
  */
 export type AuthInstance = ReturnType<typeof createAuth>;
 
-export function createAuth(prisma: PrismaClient) {
+export function createAuth(
+  prisma: PrismaClient,
+  mailer: SystemMailer = createSystemMailer({
+    url: env().SYSTEM_MAIL_URL,
+    from: env().SYSTEM_MAIL_FROM,
+  }),
+) {
   const config = env();
+
+  /*
+   * One link, to the address on the account. Not awaited: the answer to "forgot password" must
+   * take as long for an address with no account as for one with, or the time tells a stranger
+   * which addresses are registered. A failure is logged without the address or the link.
+   */
+  const deliver = (to: string, subject: string, text: string, url: string): void => {
+    if (!mailer.configured) {
+      if (config.NODE_ENV === 'development') console.warn('[auth] %s for %s: %s', subject, to, url);
+      return;
+    }
+    mailer.send({ to, subject, text }).catch((error: unknown) => {
+      console.warn('[auth] could not send the %s email: %s', subject, (error as Error).message);
+    });
+  };
 
   return betterAuth({
     appName: 'ColdPrep',
@@ -52,23 +74,36 @@ export function createAuth(prisma: PrismaClient) {
        * bearer token for the account.
        */
       resetPasswordTokenExpiresIn: 60 * 60,
-      sendResetPassword: async ({ user, url }) => {
-        // Delivery arrives with the mail adapter in step 4.1. Until then the
-        // link is logged so recovery is testable locally — never the token on
-        // its own, and never in production.
-        if (config.NODE_ENV === 'development') {
-          console.warn('[auth] password reset for %s: %s', user.email, url);
-        }
+      sendResetPassword: ({ user, url }) => {
+        deliver(
+          user.email,
+          'Reset your ColdPrep password',
+          `Someone asked to reset the password for the ColdPrep account with this address.
+
+Open this link within the hour to choose a new one:
+${url}
+
+If it was not you, ignore this message; nothing changes and the link stops working.`,
+          url,
+        );
+        return Promise.resolve();
       },
     },
 
     emailVerification: {
       sendOnSignUp: false,
       autoSignInAfterVerification: true,
-      sendVerificationEmail: async ({ user, url }) => {
-        if (config.NODE_ENV === 'development') {
-          console.warn('[auth] verify %s: %s', user.email, url);
-        }
+      sendVerificationEmail: ({ user, url }) => {
+        deliver(
+          user.email,
+          'Confirm your ColdPrep email',
+          `Open this link to confirm the address for your ColdPrep account:
+${url}
+
+If you did not create one, ignore this message.`,
+          url,
+        );
+        return Promise.resolve();
       },
     },
 

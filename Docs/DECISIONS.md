@@ -1741,3 +1741,19 @@ API process.
 named file and looks for the words of the title, as for `Docs/SECURITY.md`. A test that is renamed or
 removed fails the build instead of leaving a claim behind. The one criterion not met in full is written
 down as such.
+
+---
+
+## D-125 — Password-reset and verification email go over SMTP, from any free sender
+
+**Step 6.2 follow-up** · FR-001, SRS 12.1, D-072.
+
+D-072 left system email until the app was complete. Without it a student who forgets a password
+cannot get back in, which fails an acceptance criterion, so it is built now and costs nothing: a
+plain SMTP sender (`SYSTEM_MAIL_URL`, `SYSTEM_MAIL_FROM`) that works with a Gmail app password, or the
+free tier of Brevo or Resend. It is separate from outreach, which still leaves only from the
+student's own mailbox after confirmation. Reminders stay in the app (D-072 stands). With nothing set,
+nothing is sent, as before. The mail is not awaited, so an unknown address takes as long to answer as a
+known one, and a failure is logged without the address or the link. Email verification is wired the
+same way but still not required at sign-up.
+

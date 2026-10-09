@@ -36,6 +36,7 @@ export * from './mail/reader';
 export * from './mail/gmail-reader';
 export * from './mail/graph-reader';
 export * from './mail/fake-reader';
+export * from './mail/system-mail';
 export * from './mail-sync';
 export * from './mail-send';
 export * from './storage';

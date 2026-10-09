@@ -1,5 +1,8 @@
 import { Global, Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common';
+import { createSystemMailer } from '@coldprep/integrations';
+import { env } from '../config/config.module';
 import { AuthService } from './auth.service';
+import { SYSTEM_MAILER } from './system-mailer.token';
 import { AuthController } from './auth.controller';
 import { AuthMiddleware } from './auth.middleware';
 import { SessionController } from './session.controller';
@@ -18,7 +21,14 @@ import { SessionController } from './session.controller';
 @Global()
 @Module({
   controllers: [AuthController, SessionController],
-  providers: [AuthService],
+  providers: [
+    AuthService,
+    {
+      provide: SYSTEM_MAILER,
+      useFactory: () =>
+        createSystemMailer({ url: env().SYSTEM_MAIL_URL, from: env().SYSTEM_MAIL_FROM }),
+    },
+  ],
   exports: [AuthService],
 })
 export class IdentityModule implements NestModule {
