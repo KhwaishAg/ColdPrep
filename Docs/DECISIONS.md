@@ -1757,3 +1757,49 @@ nothing is sent, as before. The mail is not awaited, so an unknown address takes
 known one, and a failure is logged without the address or the link. Email verification is wired the
 same way but still not required at sign-up.
 
+
+
+---
+
+## D-126 — The muted text colours are darker than the spec's tokens, to meet AA
+
+**Step 6.3** · NFR-012, UI 46. A deviation from the token table in CLAUDE.md.
+
+The token table gives text-muted `#94A3B8` (light) and `#716C80` (dark) and text-secondary `#64748B`.
+On the surfaces in the same table these measure 2.3–2.6:1 and 3.4–3.9:1 for muted, and 4.3:1 for
+secondary on the secondary surface, all under the 4.5:1 that WCAG AA asks of body text, and the
+product uses them for real text (labels, captions, timestamps). They are changed to: muted
+`#5b6b82` / `#8e899f`, secondary (light) `#475569`, grey tone `#5b6b82`. Every other token is as
+specified, except a new link colour, `#2563eb` / `#a78bfa`, because the dark primary `#8B5CF6` is 4.3:1
+on the page background and links are text. The hierarchy (primary, secondary, muted) is unchanged.
+The accessibility test fails if a serious contrast violation returns.
+
+---
+
+## D-127 — Metrics are in-process and hand-written, and scraped by whoever the owner has
+
+**Step 6.3** · NFR-013, NFR-003.
+
+A Prometheus-format `GET /metrics` on the API and a small listener on the worker, with no
+dependency and no vendor: any free scraper (Prometheus, Grafana Agent or Grafana Cloud's free tier,
+or `curl` from cron) reads it. Labels are only bounded things (route pattern, status class, queue,
+error code); a route is the pattern the router matched, never the path, so no id reaches a label.
+The page is token-protected, loopback-only without a token, and absent in production without one;
+the proxy does not publish it. Error tracking is the structured log plus an error counter by
+code and the correlation id in every line; a hosted error tracker can be added behind the same
+filter if the owner wants one, but none is required.
+
+---
+
+## D-128 — Deployment is containers on one host, with the data stores swappable
+
+**Step 6.3** · SRS 3.8, NFR-005.
+
+`deploy/` holds one Dockerfile (targets `api`, `worker`, `web`, `migrate`), a compose file with
+Caddy in front (automatic HTTPS, free), and an environment template. Postgres and Redis run beside
+the app only under `--profile selfhost`; with managed ones the profile stays off and the two URLs
+point at them. Object storage is always external, any S3-compatible bucket. The app and API are on
+two names of one site (`app.` and `api.`), because the API's paths and the web app's pages
+overlap. The web image has the API's address built into it (the browser and the page's CSP need
+it), so it is built per environment. Migrations run as a one-off container before the API and worker
+start.

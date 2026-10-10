@@ -168,7 +168,7 @@ export function SendDialog({
                 {/connect|connected/i.test(phase.reason) ? (
                   <Link
                     href="/settings?section=email"
-                    className="text-xs text-primary hover:underline"
+                    className="text-xs text-link underline underline-offset-2"
                   >
                     Open Email Accounts in Settings
                   </Link>

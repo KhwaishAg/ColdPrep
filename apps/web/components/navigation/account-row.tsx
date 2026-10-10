@@ -50,7 +50,10 @@ export function AccountRow(): React.ReactElement {
   if (!user) {
     return (
       <div className="flex h-14 items-center border-t border-border px-3">
-        <Link href="/sign-in" className="text-[13px] font-medium text-primary hover:underline">
+        <Link
+          href="/sign-in"
+          className="text-[13px] font-medium text-link underline underline-offset-2"
+        >
           Sign in
         </Link>
       </div>

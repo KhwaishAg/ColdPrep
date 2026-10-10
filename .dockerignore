@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+.git
+.claude
+.env
+.env.*
+!.env.example
+backups
+uptime.jsonl
+scripts/load/results
+packages/db/generated

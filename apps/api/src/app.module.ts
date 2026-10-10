@@ -35,6 +35,7 @@ import { InboxModule } from './inbox/inbox.module';
 import { FollowUpsModule } from './follow-ups/follow-ups.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PrivacyModule } from './privacy/privacy.module';
+import { ObservabilityModule } from './observability/observability.module';
 
 @Module({
   imports: [
@@ -57,6 +58,7 @@ import { PrivacyModule } from './privacy/privacy.module';
     }),
 
     HealthModule,
+    ObservabilityModule,
 
     IdentityModule,
     ProfileModule,

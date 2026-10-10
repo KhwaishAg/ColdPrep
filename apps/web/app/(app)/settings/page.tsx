@@ -57,7 +57,7 @@ export default function SettingsPage(): React.ReactElement {
 
       <p className="mt-6 text-xs leading-relaxed text-text-muted">
         Building your profile — education, skills, projects and experience — happens on{' '}
-        <Link href="/profile" className="text-primary hover:underline">
+        <Link href="/profile" className="text-link underline underline-offset-2">
           your placement profile
         </Link>
         , not here.

@@ -360,7 +360,7 @@ function Editor({
                   keep them.
                   <button
                     type="button"
-                    className="text-primary hover:underline"
+                    className="text-link underline underline-offset-2"
                     onClick={() => {
                       setSubject(saved?.subject ?? '');
                       setBody(saved?.body ?? '');
@@ -540,7 +540,7 @@ function Editor({
                   ) : null}
                   <Link
                     href={`/companies/${d.company.id}`}
-                    className="text-xs text-primary hover:underline"
+                    className="text-xs text-link underline underline-offset-2"
                   >
                     {d.company.name}
                   </Link>

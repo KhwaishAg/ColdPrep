@@ -16,6 +16,9 @@ const schema = z.object({
   // Key rotation (SRS 8.2): which version the key is, and the keys that came before it.
   ENCRYPTION_KEY_VERSION: z.coerce.number().int().min(1).default(1),
   ENCRYPTION_KEYS_PREVIOUS: z.string().default(''),
+  // The worker's own metrics and liveness listener (Step 6.3). 0 leaves it off.
+  WORKER_METRICS_PORT: z.coerce.number().int().min(0).max(65535).default(0),
+  WORKER_METRICS_HOST: z.string().default('127.0.0.1'),
   LLM_PROVIDER: z.string().default('anthropic'),
   LLM_API_KEY: z.string().default(''),
   LLM_MODEL: z.string().default(''),

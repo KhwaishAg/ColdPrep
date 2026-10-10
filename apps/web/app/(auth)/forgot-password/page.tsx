@@ -44,7 +44,7 @@ export default function ForgotPasswordPage(): React.ReactElement {
         title="Check your email"
         subtitle="If that address has an account, a reset link is on its way. The link works once and expires in an hour."
         footer={
-          <Link href="/sign-in" className="font-medium text-primary hover:underline">
+          <Link href="/sign-in" className="font-medium text-link underline underline-offset-2">
             Back to sign in
           </Link>
         }
@@ -62,7 +62,7 @@ export default function ForgotPasswordPage(): React.ReactElement {
       title="Reset your password"
       subtitle="We will email you a link to set a new one."
       footer={
-        <Link href="/sign-in" className="font-medium text-primary hover:underline">
+        <Link href="/sign-in" className="font-medium text-link underline underline-offset-2">
           Back to sign in
         </Link>
       }

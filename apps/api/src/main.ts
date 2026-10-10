@@ -91,6 +91,30 @@ async function bootstrap(): Promise<void> {
     );
 }
 
+// A rejection nobody handled is a bug: say so in the structured log and keep serving. An exception
+// nobody can reason about ends the process, which the platform restarts.
+process.on('unhandledRejection', (reason) => {
+  console.error(
+    JSON.stringify({
+      level: 'error',
+      msg: 'unhandled rejection',
+      err: reason instanceof Error ? reason.message : String(reason),
+      time: new Date().toISOString(),
+    }),
+  );
+});
+process.on('uncaughtException', (error) => {
+  console.error(
+    JSON.stringify({
+      level: 'fatal',
+      msg: 'uncaught exception',
+      err: error.message,
+      time: new Date().toISOString(),
+    }),
+  );
+  process.exit(1);
+});
+
 void bootstrap().catch((error: unknown) => {
   // The logger may not exist yet, so this is the one place console is correct.
   console.error('[api] failed to start:', error instanceof Error ? error.message : error);

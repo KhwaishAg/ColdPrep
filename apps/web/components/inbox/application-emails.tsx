@@ -73,7 +73,7 @@ export function ApplicationEmails({
                   {!mine ? (
                     <Link
                       href={`/inbox/${m.id}`}
-                      className="mt-1 inline-block text-xs text-primary hover:underline"
+                      className="mt-1 inline-block text-xs text-link underline underline-offset-2"
                     >
                       Open the conversation
                     </Link>

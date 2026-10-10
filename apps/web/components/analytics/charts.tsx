@@ -125,7 +125,11 @@ export function ActivityChart({ data }: { data: OverviewData['activity'] }): Rea
     >
       <div className="h-64 w-full" aria-hidden>
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-          <LineChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: -20 }}>
+          <LineChart
+            accessibilityLayer={false}
+            data={rows}
+            margin={{ top: 8, right: 12, bottom: 0, left: -20 }}
+          >
             <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
             <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={false} minTickGap={24} />
             <YAxis allowDecimals={false} tick={AXIS} tickLine={false} axisLine={false} />
@@ -374,7 +378,11 @@ export function PreparationChart({
       ) : (
         <div className="h-56 w-full" aria-hidden>
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-            <BarChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: -20 }}>
+            <BarChart
+              accessibilityLayer={false}
+              data={rows}
+              margin={{ top: 8, right: 12, bottom: 0, left: -20 }}
+            >
               <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
               <XAxis
                 dataKey="label"

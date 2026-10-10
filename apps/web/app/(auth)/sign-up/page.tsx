@@ -53,7 +53,7 @@ export default function SignUpPage(): React.ReactElement {
       footer={
         <>
           Already have one?{' '}
-          <Link href="/sign-in" className="font-medium text-primary hover:underline">
+          <Link href="/sign-in" className="font-medium text-link underline underline-offset-2">
             Sign in
           </Link>
         </>

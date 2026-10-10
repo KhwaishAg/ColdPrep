@@ -1,0 +1,22 @@
+# TLS terminator and reverse proxy (NFR-005). Caddy gets and renews HTTPS certificates by itself
+# (free, from Let's Encrypt) for the two names below, once DNS points both at this machine and
+# ports 80 and 443 are open.
+#
+# /metrics is deliberately not routed: the API's own metrics page is for a scraper on the private
+# network, not the internet (apps/api/src/observability/metrics.controller.ts).
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+{$API_DOMAIN} {
+	encode zstd gzip
+	@metrics path /metrics /metrics/*
+	respond @metrics 404
+	# Uploads are capped by the API; this is the outer limit.
+	request_body {
+		max_size 12MB
+	}
+	reverse_proxy api:4000
+}

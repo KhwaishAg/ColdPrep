@@ -41,7 +41,7 @@ export function MobileNav({ onOpenMore }: { onOpenMore: () => void }): React.Rea
                 className={cn(
                   'flex h-14 flex-col items-center justify-center gap-1',
                   'transition-ui focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                  active ? 'text-primary' : 'text-text-muted',
+                  active ? 'text-link' : 'text-text-muted',
                 )}
               >
                 <Icon name={item.iconName} className="size-[18px]" />

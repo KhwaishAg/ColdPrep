@@ -103,7 +103,7 @@ export function OffCampusPage(): React.ReactElement {
             title="Companies"
             iconName="Building2"
             action={
-              <Link href="/companies" className="text-xs text-primary hover:underline">
+              <Link href="/companies" className="text-xs text-link underline underline-offset-2">
                 Open all
               </Link>
             }

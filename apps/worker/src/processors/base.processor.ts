@@ -2,6 +2,7 @@ import { WorkerHost } from '@nestjs/bullmq';
 import { UnrecoverableError, type Job } from 'bullmq';
 import type { JobEnvelope } from '@coldprep/shared';
 import { JobRecordService } from '../job-record.service';
+import { jobFinished } from '../metrics';
 
 export type EnvelopedJob<T = unknown> = Job<JobEnvelope & T & { jobRecordId: string }>;
 
@@ -32,10 +33,12 @@ export abstract class BaseProcessor<T = unknown> extends WorkerHost {
     const { jobRecordId, correlationId } = job.data;
 
     await this.jobRecords.markRunning(jobRecordId, this.startMessage(job));
+    const began = Date.now();
 
     try {
       const outcome = await this.handle(job);
       await this.jobRecords.markSucceeded(jobRecordId, outcome.result, outcome.message);
+      jobFinished(this.label, 'succeeded', (Date.now() - began) / 1000);
       this.log('info', correlationId, `${this.label} finished`);
       return outcome;
     } catch (error) {
@@ -46,6 +49,7 @@ export abstract class BaseProcessor<T = unknown> extends WorkerHost {
       const final =
         error instanceof Error && (error as { retryable?: boolean }).retryable === false;
       const willRetry = !final && attemptsMade < maxAttempts;
+      jobFinished(this.label, willRetry ? 'retry' : 'failed', (Date.now() - began) / 1000);
 
       await this.jobRecords.markFailed(
         jobRecordId,

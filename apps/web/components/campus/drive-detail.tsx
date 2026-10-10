@@ -417,7 +417,7 @@ function EventsSection({
                     href={event.meetingUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-fit text-xs text-primary hover:underline"
+                    className="w-fit text-xs text-link underline underline-offset-2"
                   >
                     Open meeting link
                   </a>
@@ -570,7 +570,7 @@ function EligibilitySection({
               {result.status === 'NEEDS_CHECK' && !(rule && isManualRule(rule.type)) ? (
                 <Link
                   href="/profile"
-                  className="mt-1 inline-block text-xs text-primary hover:underline"
+                  className="mt-1 inline-block text-xs text-link underline underline-offset-2"
                 >
                   Open your profile
                 </Link>
@@ -712,7 +712,7 @@ function DetailsSection({ drive }: { drive: DriveDetail }): React.ReactElement {
             href={drive.noticeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="min-w-0 truncate text-[13px] text-primary hover:underline"
+            className="min-w-0 truncate text-[13px] text-link underline underline-offset-2"
           >
             {drive.noticeUrl}
           </a>

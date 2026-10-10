@@ -13,6 +13,7 @@ import type { ApiError } from '@coldprep/shared';
 import { CORRELATION_HEADER, currentCorrelationId } from '../logging/correlation';
 import { redactDeep } from '../logging/redact';
 import { DomainError, RateLimitedError } from '../errors';
+import { MetricsService } from '../../observability/metrics.service';
 
 /**
  * The single exit for every unhandled error.
@@ -26,7 +27,10 @@ import { DomainError, RateLimitedError } from '../errors';
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
-  constructor(@Inject(PinoLogger) private readonly logger: PinoLogger) {}
+  constructor(
+    @Inject(PinoLogger) private readonly logger: PinoLogger,
+    private readonly metrics: MetricsService,
+  ) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
@@ -34,7 +38,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = http.getResponse<Response>();
 
     const correlationId =
-      currentCorrelationId() ?? (request.headers[CORRELATION_HEADER] as string) ?? 'unknown';
+      currentCorrelationId() ??
+      (request as Request & { id?: string }).id ??
+      (request.headers[CORRELATION_HEADER] as string) ??
+      'unknown';
 
     const { status, code, message, details } = translate(exception);
 
@@ -57,6 +64,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     };
 
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      this.metrics.error(code);
       this.logger.error(context, message);
     } else {
       this.logger.warn(context, message);

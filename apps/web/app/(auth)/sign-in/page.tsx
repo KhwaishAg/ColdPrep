@@ -73,7 +73,7 @@ function SignInForm(): React.ReactElement {
       footer={
         <>
           New here?{' '}
-          <Link href="/sign-up" className="font-medium text-primary hover:underline">
+          <Link href="/sign-up" className="font-medium text-link underline underline-offset-2">
             Create an account
           </Link>
         </>

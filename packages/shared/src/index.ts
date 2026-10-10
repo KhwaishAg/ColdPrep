@@ -38,3 +38,4 @@ export * from './adaptive';
 export * from './passwords';
 export * from './privacy';
 export * from './eval/ai-cases';
+export * from './metrics';

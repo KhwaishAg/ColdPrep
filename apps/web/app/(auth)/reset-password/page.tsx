@@ -74,7 +74,10 @@ function ResetPasswordForm(): React.ReactElement {
         title="That link is incomplete"
         subtitle="Password reset links work once and expire after an hour."
         footer={
-          <Link href="/forgot-password" className="font-medium text-primary hover:underline">
+          <Link
+            href="/forgot-password"
+            className="font-medium text-link underline underline-offset-2"
+          >
             Send a new link
           </Link>
         }

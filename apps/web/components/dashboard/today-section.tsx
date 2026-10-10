@@ -52,7 +52,7 @@ export function TodaySection(): React.ReactElement {
           return ordered.length === 0 ? (
             <p className="px-4 py-6 text-center text-[13px] text-text-secondary">
               Nothing due today.{' '}
-              <Link href="/tasks" className="text-primary hover:underline">
+              <Link href="/tasks" className="text-link underline underline-offset-2">
                 Plan your week
               </Link>{' '}
               or add a task from Quick add.

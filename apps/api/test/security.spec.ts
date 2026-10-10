@@ -181,9 +181,12 @@ describe('security and privacy (step 6.1)', () => {
         .filter((r) => r.isPublic)
         .map((r) => `${r.method} ${r.path}`)
         .sort();
-      // Only health, for the load balancer. Better Auth's own handler is a catch-all, below.
+      // Only health, for the load balancer, and the metrics page, which has its own token rule
+      // (observability.spec.ts). Better Auth's own handler is a catch-all, below.
       expect(open.length).toBeGreaterThan(0);
-      expect(open.every((p) => p.startsWith('get /health'))).toBe(true);
+      expect(open.every((p) => p.startsWith('get /health') || p.startsWith('get /metrics'))).toBe(
+        true,
+      );
       expect(catchAll).toEqual(['/auth/*splat']);
     });
 
@@ -378,10 +381,10 @@ describe('security and privacy (step 6.1)', () => {
           getResponse: () => response,
         }),
       };
-      new AllExceptionsFilter({ warn: () => undefined, error: () => undefined } as never).catch(
-        new RateLimitedError('Slow down.', 90),
-        host as never,
-      );
+      new AllExceptionsFilter(
+        { warn: () => undefined, error: () => undefined } as never,
+        { error: () => undefined } as never,
+      ).catch(new RateLimitedError('Slow down.', 90), host as never);
       expect(status).toBe(429);
       expect(headers['Retry-After']).toBe('90');
     });

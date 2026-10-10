@@ -40,3 +40,8 @@ apps/web/e2e/.auth/
 apps/api/test/*.js
 apps/api/test/*.d.ts
 apps/api/test/*.map
+
+# Production secrets (deploy/.env.production.example is the template)
+deploy/.env
+backups/
+uptime.jsonl

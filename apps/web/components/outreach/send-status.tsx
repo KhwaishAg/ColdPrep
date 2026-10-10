@@ -102,7 +102,10 @@ export function SendStatus({
                     ? 'Save your changes, then you can send.'
                     : (d.send.reason ?? 'Fix what the checks found, then you can send.')}{' '}
                   {!d.send.account ? (
-                    <Link href="/settings?section=email" className="text-primary hover:underline">
+                    <Link
+                      href="/settings?section=email"
+                      className="text-link underline underline-offset-2"
+                    >
                       Open Email Accounts
                     </Link>
                   ) : null}

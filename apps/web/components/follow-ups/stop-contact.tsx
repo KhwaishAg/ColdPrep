@@ -33,7 +33,10 @@ export function StopContact({
     return (
       <p className="text-xs leading-relaxed text-text-secondary">
         You asked ColdPrep to stop contacting {name}. Nothing is sent to them.{' '}
-        <Link href="/settings?section=follow-ups" className="text-primary hover:underline">
+        <Link
+          href="/settings?section=follow-ups"
+          className="text-link underline underline-offset-2"
+        >
           Allow it again in Settings
         </Link>
         .

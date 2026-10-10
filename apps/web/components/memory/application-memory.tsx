@@ -72,7 +72,7 @@ export function ApplicationMemory({
                 </SectionRow>
               ))}
               <p className="border-t border-border-subtle px-4 py-2 text-xs">
-                <Link href="/memory" className="text-primary hover:underline">
+                <Link href="/memory" className="text-link underline underline-offset-2">
                   Open Placement Memory
                 </Link>
               </p>

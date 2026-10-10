@@ -25,6 +25,10 @@ interface ViewProps {
  * the week. On a phone the cell cannot hold text, so it shows the category icons
  * and tapping the day lists everything that day underneath.
  */
+/** The month grid as weeks, so each row is a row to a screen reader. */
+const weekRows = (days: Date[]): Date[][] =>
+  Array.from({ length: Math.ceil(days.length / 7) }, (_, i) => days.slice(i * 7, i * 7 + 7));
+
 export function MonthView({ anchor, events, onOpen, onPickDay }: ViewProps): React.ReactElement {
   const days = React.useMemo(() => monthGrid(anchor), [anchor]);
   const byDay = React.useMemo(() => groupByDay(events, days), [events, days]);
@@ -50,90 +54,96 @@ export function MonthView({ anchor, events, onOpen, onPickDay }: ViewProps): Rea
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-7">
-          {days.map((day, index) => {
-            const list = byDay.get(dayKey(day)) ?? [];
-            const inMonth = day.getMonth() === anchor.getMonth();
-            const isToday = sameDay(day, today);
-            return (
-              <div
-                key={dayKey(day)}
-                role="gridcell"
-                className={cn(
-                  'min-h-14 border-b border-border-subtle p-1 md:min-h-28 md:p-1.5',
-                  index % 7 !== 6 && 'border-r',
-                  !inMonth && 'bg-surface-2/50',
-                )}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelected(day);
-                    if (window.matchMedia('(min-width: 768px)').matches) onPickDay(day);
-                  }}
-                  aria-label={`${dayHeading(day, today)}, ${list.length} ${list.length === 1 ? 'event' : 'events'}`}
-                  aria-current={isToday ? 'date' : undefined}
-                  className={cn(
-                    'tabular transition-ui flex size-6 items-center justify-center rounded-full text-xs',
-                    'hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-ring',
-                    inMonth ? 'text-text' : 'text-text-muted',
-                    isToday && 'bg-primary font-semibold text-primary-foreground hover:bg-primary',
-                    selected && sameDay(day, selected) && !isToday && 'ring-1 ring-primary',
-                  )}
-                >
-                  {day.getDate()}
-                </button>
-
-                {/* Phone: icons only. */}
-                <div className="mt-1 flex flex-wrap gap-0.5 md:hidden">
-                  {list.slice(0, 3).map((event) => {
-                    const category = CALENDAR_CATEGORY_LABELS[event.category];
-                    return (
-                      <Icon
-                        key={event.id}
-                        name={category.icon}
-                        className={cn('size-3', toneClasses(category.tone).text)}
-                      />
-                    );
-                  })}
-                </div>
-
-                {/* Tablet and up: chips. */}
-                <div className="mt-1 hidden flex-col gap-0.5 md:flex">
-                  {list.slice(0, 3).map((event) => {
-                    const category = CALENDAR_CATEGORY_LABELS[event.category];
-                    const tone = toneClasses(category.tone);
-                    return (
-                      <button
-                        key={event.id}
-                        type="button"
-                        onClick={() => onOpen(event)}
-                        title={`${category.label}: ${event.title}`}
-                        className={cn(
-                          'transition-ui flex min-w-0 items-center gap-1 rounded-[5px] px-1 py-0.5 text-left text-[11px] leading-4',
-                          'focus-visible:outline-2 focus-visible:outline-ring',
-                          tone.chip,
-                        )}
-                      >
-                        <Icon name={category.icon} className="size-3 shrink-0" />
-                        <span className="tabular shrink-0">{timeLabel(event)}</span>
-                        <span className="truncate font-medium">{event.title}</span>
-                      </button>
-                    );
-                  })}
-                  {list.length > 3 ? (
+        <div role="rowgroup">
+          {weekRows(days).map((week, w) => (
+            <div key={dayKey(week[0] as Date)} role="row" className="grid grid-cols-7">
+              {week.map((day, d) => {
+                const index = w * 7 + d;
+                const list = byDay.get(dayKey(day)) ?? [];
+                const inMonth = day.getMonth() === anchor.getMonth();
+                const isToday = sameDay(day, today);
+                return (
+                  <div
+                    key={dayKey(day)}
+                    role="gridcell"
+                    className={cn(
+                      'min-h-14 border-b border-border-subtle p-1 md:min-h-28 md:p-1.5',
+                      index % 7 !== 6 && 'border-r',
+                      !inMonth && 'bg-surface-2/50',
+                    )}
+                  >
                     <button
                       type="button"
-                      onClick={() => onPickDay(day)}
-                      className="transition-ui rounded-[5px] px-1 text-left text-[11px] text-text-secondary hover:text-text"
+                      onClick={() => {
+                        setSelected(day);
+                        if (window.matchMedia('(min-width: 768px)').matches) onPickDay(day);
+                      }}
+                      aria-label={`${dayHeading(day, today)}, ${list.length} ${list.length === 1 ? 'event' : 'events'}`}
+                      aria-current={isToday ? 'date' : undefined}
+                      className={cn(
+                        'tabular transition-ui flex size-6 items-center justify-center rounded-full text-xs',
+                        'hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-ring',
+                        inMonth ? 'text-text' : 'text-text-muted',
+                        isToday &&
+                          'bg-primary font-semibold text-primary-foreground hover:bg-primary',
+                        selected && sameDay(day, selected) && !isToday && 'ring-1 ring-primary',
+                      )}
                     >
-                      +{list.length - 3} more
+                      {day.getDate()}
                     </button>
-                  ) : null}
-                </div>
-              </div>
-            );
-          })}
+
+                    {/* Phone: icons only. */}
+                    <div className="mt-1 flex flex-wrap gap-0.5 md:hidden">
+                      {list.slice(0, 3).map((event) => {
+                        const category = CALENDAR_CATEGORY_LABELS[event.category];
+                        return (
+                          <Icon
+                            key={event.id}
+                            name={category.icon}
+                            className={cn('size-3', toneClasses(category.tone).text)}
+                          />
+                        );
+                      })}
+                    </div>
+
+                    {/* Tablet and up: chips. */}
+                    <div className="mt-1 hidden flex-col gap-0.5 md:flex">
+                      {list.slice(0, 3).map((event) => {
+                        const category = CALENDAR_CATEGORY_LABELS[event.category];
+                        const tone = toneClasses(category.tone);
+                        return (
+                          <button
+                            key={event.id}
+                            type="button"
+                            onClick={() => onOpen(event)}
+                            title={`${category.label}: ${event.title}`}
+                            className={cn(
+                              'transition-ui flex min-w-0 items-center gap-1 rounded-[5px] px-1 py-0.5 text-left text-[11px] leading-4',
+                              'focus-visible:outline-2 focus-visible:outline-ring',
+                              tone.chip,
+                            )}
+                          >
+                            <Icon name={category.icon} className="size-3 shrink-0" />
+                            <span className="tabular shrink-0">{timeLabel(event)}</span>
+                            <span className="truncate font-medium">{event.title}</span>
+                          </button>
+                        );
+                      })}
+                      {list.length > 3 ? (
+                        <button
+                          type="button"
+                          onClick={() => onPickDay(day)}
+                          className="transition-ui rounded-[5px] px-1 text-left text-[11px] text-text-secondary hover:text-text"
+                        >
+                          +{list.length - 3} more
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </div>
       </div>
 

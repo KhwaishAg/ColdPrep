@@ -172,7 +172,7 @@ export function Attachments({
             ) : (
               <p className="text-xs text-text-secondary">
                 No resume uploaded yet.{' '}
-                <Link href="/profile" className="text-primary hover:underline">
+                <Link href="/profile" className="text-link underline underline-offset-2">
                   Add one in your profile
                 </Link>
                 .

@@ -190,7 +190,7 @@ function CompanyForm({
           <button
             type="button"
             onClick={() => router.push(`/companies/${existing}`)}
-            className="font-medium text-primary hover:underline"
+            className="font-medium text-link underline underline-offset-2"
           >
             Open it
           </button>

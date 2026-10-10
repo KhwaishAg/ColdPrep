@@ -84,6 +84,7 @@ export function ContextBar({
         <button
           type="button"
           onClick={onOpenSearch}
+          aria-label="Search"
           className={cn(
             'group text-text-muted hover:border-text-muted/40 hover:text-text-secondary',
             'transition-ui flex h-8 items-center gap-2 rounded-control border border-border bg-surface',

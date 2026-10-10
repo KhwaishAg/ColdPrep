@@ -34,7 +34,7 @@ export function FollowUpPanel({
             Follow-up {link?.sequenceNumber ?? 1} to{' '}
             <Link
               href={`/off-campus/outreach/${d.followUpOf.id}`}
-              className="text-primary hover:underline"
+              className="text-link underline underline-offset-2"
             >
               {d.followUpOf.subject ? `“${d.followUpOf.subject}”` : 'your earlier email'}
             </Link>
@@ -65,7 +65,10 @@ export function FollowUpPanel({
         <p className="px-4 py-3.5 text-xs leading-relaxed text-text-secondary">
           No follow-up is scheduled. ColdPrep schedules one when you send an email, unless they have
           replied or follow-ups are off in{' '}
-          <Link href="/settings?section=follow-ups" className="text-primary hover:underline">
+          <Link
+            href="/settings?section=follow-ups"
+            className="text-link underline underline-offset-2"
+          >
             Settings
           </Link>
           .

@@ -74,6 +74,9 @@ export const envSchema = z.object({
   SYSTEM_MAIL_URL: z.string().default(''),
   SYSTEM_MAIL_FROM: z.string().default(''),
 
+  /** `GET /metrics` needs `Authorization: Bearer` this value. Unset: loopback only, none in production. */
+  METRICS_TOKEN: z.string().default(''),
+
   S3_ENDPOINT: z.string().url(),
   S3_REGION: z.string().min(1).default('us-east-1'),
   S3_BUCKET: z.string().min(1),

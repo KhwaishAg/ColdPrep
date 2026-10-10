@@ -105,7 +105,7 @@ export function ConnectCalendarLink({
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <Link href="/settings?section=calendar" className="text-primary hover:underline">
+    <Link href="/settings?section=calendar" className="text-link underline underline-offset-2">
       {children}
     </Link>
   );

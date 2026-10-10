@@ -185,6 +185,15 @@ export class JobsService {
    * same client the queues use, so it fails when the queues would fail rather
    * than when the socket happens to be open.
    */
+  /** Jobs per queue and state, for the metrics page. */
+  async queueCounts(): Promise<Record<string, Record<string, number>>> {
+    const out: Record<string, Record<string, number>> = {};
+    for (const [name, queue] of Object.entries(this.queues)) {
+      out[name] = await queue.getJobCounts('waiting', 'active', 'delayed', 'failed');
+    }
+    return out;
+  }
+
   async queueHealth(): Promise<{ reachable: boolean; counts?: Record<string, number> }> {
     try {
       const counts = await this.queues[QUEUE_NAMES.analytics].getJobCounts();

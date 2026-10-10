@@ -232,7 +232,7 @@ function Body({
                 href={c.websiteUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-primary hover:underline"
+                className="text-link underline underline-offset-2"
               >
                 Website · {c.domain ?? c.websiteUrl}
               </a>
@@ -242,7 +242,7 @@ function Body({
                 href={c.careersUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-primary hover:underline"
+                className="text-link underline underline-offset-2"
               >
                 Careers
               </a>
@@ -350,7 +350,7 @@ function Body({
                       href={o.sourceUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-1.5 inline-block text-[11px] text-primary hover:underline"
+                      className="mt-1.5 inline-block text-[11px] text-link underline underline-offset-2"
                     >
                       Read from this posting
                     </a>

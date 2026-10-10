@@ -25,7 +25,7 @@ What is built, step by step. Updated at the end of every step in
 | 5 | 5.3 Adaptive plans | **Done** | 2026-10-09 |
 | 6 | 6.1 Security and privacy | **Done** | 2026-10-10 |
 | 6 | 6.2 Testing | **Done** (password-reset email needs a free SMTP sender configured, D-125) | 2026-10-10 |
-| 6 | 6.3 Observability, performance and deployment | Not started | — |
+| 6 | 6.3 Observability, performance and deployment | **In progress** (see its section; real hosting is the owner's) | — |
 
 ---
 
@@ -1799,3 +1799,45 @@ access", sends real email only once the owner sets a free SMTP sender (D-125).
 | Usability sessions with final-year students have not been held; the script and pass marks are ready | SRS 14 | the owner |
 | Live model evaluation covers 3 drafts and 11 replies; the provider's free allowance ended one case early | SRS 14 | re-run `eval:live` |
 | Load measured on one laptop with the database on it; a second API process and a separate database host are not measured | NFR-010 | 6.3, when a real host exists |
+
+
+---
+
+## Step 6.3 — Observability, performance and deployment (in progress)
+
+Started 10 October 2026. SRS §3.8, NFR-001, NFR-003, NFR-005, NFR-010, NFR-012, NFR-013.
+
+### Done
+
+| Item | Where | Evidence |
+| --- | --- | --- |
+| Metrics on the API: requests by route pattern and status class, latency histogram, errors by code, queue depth by state, process memory and uptime; `GET /metrics` with a bearer token, loopback-only without one, absent in production without one | `apps/api/src/observability/`, `packages/shared/src/metrics.ts` | `apps/api/test/observability.spec.ts`, `packages/shared/src/metrics.spec.ts` |
+| Metrics on the worker: job attempts by queue and outcome (succeeded, retry, failed), duration; its own small listener (`WORKER_METRICS_PORT`) | `apps/worker/src/metrics.ts` | `apps/worker/src/metrics.spec.ts` |
+| Error tracking on the structured log: every 5xx carries the correlation id and is counted by code; unhandled rejections and exceptions are logged as structured lines in both processes. A bug found on the way: the error filter logged `correlationId: unknown` when the request had one | `all-exceptions.filter.ts`, `main.ts` | observability spec |
+| Uptime monitoring for NFR-003: `scripts/ops/uptime.mjs` (watch, one-shot for cron, and a report that states whether 99.5% was met) | `scripts/ops/` | run against a down port: DOWN detected, outage and 0% reported |
+| Backup and restore, tested: `backup.mjs` (custom-format dump with a SHA-256, per-table row counts, bucket files) and `restore.mjs` (into a scratch database, verifies the checksum and every table against the manifest) | `scripts/ops/` | drill on the development database: 66 tables, 184,494 rows and 102 files backed up; restored in 5.5 s; every table matched; scratch database dropped |
+| Deployment (SRS 3.8): one Dockerfile with `api`, `worker`, `web` and `migrate` targets, a production compose with Caddy for automatic HTTPS, environment template, health checks | `deploy/` | the `api` image builds (655 MB); the other three targets build from the same stages |
+| Accessibility, responsive and keyboard pass as a test: axe-core (WCAG 2.1 A and AA, serious and critical) on all 15 screens in light and dark at desktop, tablet and mobile widths, no horizontal scroll, focus visible, 200% text | `apps/web/e2e/accessibility.spec.ts` | 190 of 190 pass. It found real problems, fixed below |
+| Load: NFR-001 and NFR-010 | `Docs/PERFORMANCE.md` | 10,050 accounts, p95 306 ms at 250 students at once |
+
+### What the accessibility pass found and changed (D-126)
+
+- Muted and secondary text colours were below 4.5:1 in both modes. `--text-muted` is now `#5b6b82`
+  (light) and `#8e899f` (dark); `--text-secondary` light is `#475569`; the grey tone and task tone
+  follow. The hierarchy of three text tones is kept.
+- Links inside a sentence were told apart by colour alone; they are now underlined, and use a new
+  `--link` token (`#2563eb` light, `#a78bfa` dark) because the primary violet is under 4.5:1 on the
+  dark background.
+- The danger button had white text on a red that failed in both modes.
+- The month grid's cells had no row parent for a screen reader; each week is now a row.
+- The search button had no name below the `sm` width; charts exposed keyboard stops inside a hidden
+  region; the mobile bar's active label failed contrast in dark mode.
+
+### Left to do in this step
+
+| Item | Requirement |
+| --- | --- |
+| Build and start the `worker`, `web` and `migrate` images and run the whole compose against a production-mode API; check Better Auth's per-IP limiter there (it is off under `NODE_ENV=test`) | SRS 8.2, SRS 3.8 |
+| `Docs/DEPLOYMENT.md`: runbook (DNS, secrets, first deploy, upgrade, backup schedule, restore, rotating keys, monitoring), and what free hosts fit | NFR-005, NFR-003 |
+| Re-run the whole end-to-end suite against the production build | Definition of done |
+| **Needs a real host, not possible from this machine:** production live over HTTPS, a restore from a *production* backup, a managed secret store, uptime measured over a month | exit condition |

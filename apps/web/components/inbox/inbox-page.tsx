@@ -280,7 +280,10 @@ function Connection({
             {status.expired ? 'Reconnect' : 'Allow reading replies'}
           </Button>
         ) : (
-          <Link href="/settings?section=email" className="text-xs text-primary hover:underline">
+          <Link
+            href="/settings?section=email"
+            className="text-xs text-link underline underline-offset-2"
+          >
             Connect Gmail or Outlook in Settings first
           </Link>
         )}

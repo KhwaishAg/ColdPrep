@@ -98,11 +98,7 @@ export function NotificationBell(): React.ReactElement {
             {list.status === 'error' ? (
               <p className="px-4 py-6 text-center text-xs text-text-secondary">
                 That did not load.{' '}
-                <button
-                  type="button"
-                  onClick={reload}
-                  className="font-medium text-primary underline"
-                >
+                <button type="button" onClick={reload} className="font-medium text-link underline">
                   Try again
                 </button>
               </p>

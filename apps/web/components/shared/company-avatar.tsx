@@ -75,7 +75,7 @@ export function UserAvatar({
         <AvatarPrimitive.Image src={imageUrl} alt="" className="aspect-square size-full" />
       ) : null}
       <AvatarPrimitive.Fallback
-        className="flex size-full items-center justify-center bg-accent-surface text-[11px] font-semibold text-primary"
+        className="flex size-full items-center justify-center bg-accent-surface text-[11px] font-semibold text-text"
         delayMs={imageUrl ? 120 : 0}
       >
         {initials(name)}

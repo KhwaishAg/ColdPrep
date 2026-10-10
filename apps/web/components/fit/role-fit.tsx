@@ -151,7 +151,11 @@ export function RoleFit({
       {fit.status === 'error' ? (
         <p className="text-xs text-text-secondary">
           Could not load the fit.{' '}
-          <button type="button" onClick={fit.reload} className="text-primary hover:underline">
+          <button
+            type="button"
+            onClick={fit.reload}
+            className="text-link underline underline-offset-2"
+          >
             Try again
           </button>
         </p>
@@ -160,7 +164,7 @@ export function RoleFit({
       {data && !data.profileReady ? (
         <p className="text-xs leading-relaxed text-text-secondary">
           There is nothing in your profile to compare yet.{' '}
-          <Link href="/profile" className="text-primary hover:underline">
+          <Link href="/profile" className="text-link underline underline-offset-2">
             Add skills, projects or experience
           </Link>{' '}
           and ColdPrep shows what you have for this role and where the gaps are.
@@ -280,7 +284,7 @@ function EvidenceList({ evidence }: { evidence: FitEvidence[] }): React.ReactEle
               <p className="text-xs leading-relaxed text-text-secondary">
                 {e.how}{' '}
                 {e.evidenceType !== 'EDUCATION' ? (
-                  <Link href="/profile" className="text-primary hover:underline">
+                  <Link href="/profile" className="text-link underline underline-offset-2">
                     See in your profile
                   </Link>
                 ) : null}

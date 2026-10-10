@@ -1,0 +1,133 @@
+# ColdPrep in production on one machine (SRS 3.8, NFR-005):
+#
+#   cp deploy/.env.production.example deploy/.env      # then fill it in
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+#
+# Web, API and worker are separate containers and can be moved to separate machines unchanged.
+# Postgres and Redis here are for a single-VM install (--profile selfhost); with a managed
+# database and Redis, leave that profile off and point DATABASE_URL and REDIS_URL at them.
+# Object storage is always external: any S3-compatible bucket (Cloudflare R2 and Backblaze B2
+# have free tiers). Nothing is published except Caddy's 80 and 443.
+
+name: coldprep-prod
+
+x-app-env: &app-env
+  NODE_ENV: production
+  LOG_LEVEL: info
+  DATABASE_URL: ${DATABASE_URL}
+  REDIS_URL: ${REDIS_URL}
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+  ENCRYPTION_KEY_VERSION: ${ENCRYPTION_KEY_VERSION:-1}
+  ENCRYPTION_KEYS_PREVIOUS: ${ENCRYPTION_KEYS_PREVIOUS:-}
+  S3_ENDPOINT: ${S3_ENDPOINT}
+  S3_REGION: ${S3_REGION:-auto}
+  S3_BUCKET: ${S3_BUCKET}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+  S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+  LLM_PROVIDER: ${LLM_PROVIDER:-}
+  LLM_API_KEY: ${LLM_API_KEY:-}
+  LLM_MODEL: ${LLM_MODEL:-}
+  LLM_BASE_URL: ${LLM_BASE_URL:-}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  GOOGLE_REDIRECT_URI: https://${API_DOMAIN}/integrations/google/callback
+  MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+  MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+  MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-common}
+  MICROSOFT_REDIRECT_URI: https://${API_DOMAIN}/integrations/microsoft/callback
+  UPLOAD_SCAN: ${UPLOAD_SCAN:-optional}
+  CLAMAV_HOST: ${CLAMAV_HOST:-}
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [web, api]
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+      args:
+        NEXT_PUBLIC_API_ORIGIN: https://${API_DOMAIN}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+    depends_on: [api]
+
+  api:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: api }
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      API_PORT: '4000'
+      API_ORIGIN: https://${API_DOMAIN}
+      WEB_ORIGIN: https://${APP_DOMAIN}
+      BETTER_AUTH_URL: https://${API_DOMAIN}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      SYSTEM_MAIL_URL: ${SYSTEM_MAIL_URL:-}
+      SYSTEM_MAIL_FROM: ${SYSTEM_MAIL_FROM:-}
+      INGESTION_BROWSER: 'false'
+      INGESTION_ALLOW_PRIVATE_HOSTS: 'false'
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: worker }
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      INGESTION_BROWSER: 'false'
+      INGESTION_ALLOW_PRIVATE_HOSTS: 'false'
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  migrate:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: migrate }
+    restart: 'no'
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+
+  # ---- single-machine install only -------------------------------------------------------------
+  postgres:
+    profiles: [selfhost]
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-coldprep}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-coldprep}
+      POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-coldprep}']
+      interval: 5s
+      retries: 10
+
+  redis:
+    profiles: [selfhost]
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--notify-keyspace-events', 'Ex']
+    volumes:
+      - redis-data:/data
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  redis-data:

@@ -161,7 +161,7 @@ function Form({
         <button
           type="button"
           onClick={onReadPosting}
-          className="text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          className="text-link underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
         >
           Read it from a link or pasted text instead
         </button>

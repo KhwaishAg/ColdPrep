@@ -36,8 +36,8 @@
   --surface-overlay: #ffffff;
   --surface-hover: #f1f5f9;
   --text: #0f172a;
-  --text-secondary: #64748b;
-  --text-muted: #94a3b8;
+  --text-secondary: #475569;
+  --text-muted: #5b6b82;
   --border: #e2e8f0;
   /* A second, fainter rule for dense tables and inset dividers. */
   --border-subtle: #eef2f7;
@@ -64,7 +64,7 @@
    * Event tones are fixed by UI 23: PPT blue, OA purple, interview orange,
    * task gray.
    */
-  --tone-neutral: #64748b;
+  --tone-neutral: #5b6b82;
   --tone-neutral-surface: #f1f5f9;
   --tone-info: #2563eb;
   --tone-info-surface: #eff6ff;
@@ -86,11 +86,12 @@
   --tone-interview-surface: #fff7ed;
   --tone-offer: #15803d;
   --tone-offer-surface: #f0fdf4;
-  --tone-task: #64748b;
+  --tone-task: #5b6b82;
   --tone-task-surface: #f1f5f9;
 
   /* ---- focus (UI 46, NFR-012) ---------------------------------------- */
   --ring: #2563eb;
+  --link: #2563eb;
 
   /*
    * Shadows, restrained by UI 2 and UI 31. These are hairline lifts, not
@@ -117,7 +118,7 @@
   --surface-hover: #1a1829;
   --text: #f8fafc;
   --text-secondary: #a8a3b8;
-  --text-muted: #716c80;
+  --text-muted: #8e899f;
   --border: #28243a;
   /*
    * Quieter than the light-mode equivalent on purpose. On a dark canvas an
@@ -168,6 +169,7 @@
   --tone-task-surface: #1d1a2b;
 
   --ring: #a78bfa;
+  --link: #a78bfa;
 
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4);
   --shadow-md: 0 2px 8px -2px rgb(0 0 0 / 0.5), 0 1px 2px 0 rgb(0 0 0 / 0.3);
@@ -189,6 +191,7 @@
   --color-text: var(--text);
   --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
+  --color-link: var(--link);
   --color-border: var(--border);
   --color-border-subtle: var(--border-subtle);
 
