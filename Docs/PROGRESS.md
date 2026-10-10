@@ -1854,7 +1854,7 @@ Completed on the development machine 10 October 2026. SRS §3.8, NFR-001, NFR-00
 machine, and cannot be.** What was done: a restore of a real backup (the development database,
 184,494 rows, 102 files) into a scratch database, verified table by table; and the production
 configuration run as containers locally. What needs the owner and a host: DNS for two names,
-`docs` section 2 of `Docs/DEPLOYMENT.md`, and one restore drill there.
+the steps in `Docs/DEPLOYMENT.md` section 2, and one restore drill there.
 
 ### Open items
 
