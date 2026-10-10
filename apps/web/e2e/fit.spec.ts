@@ -155,6 +155,36 @@ test.describe('how you fit a role', () => {
     await expect(p).toContainText('one of your preferred places');
   });
 
+  test('a gap can become a task, linked to the company, with the check’s own advice', async ({
+    page,
+  }) => {
+    const { company } = await roleWith(page, fitData({}));
+    await page.goto(`/companies/${company.id}`);
+    const p = panel(page);
+    await p.getByRole('button', { name: 'Add as a task' }).first().click();
+    await expect(p.getByText('Added to your tasks')).toBeVisible();
+
+    const board = await page.request.get(`${API}/tasks/board`);
+    const columns = (await board.json()) as {
+      columns: {
+        tasks: {
+          title: string;
+          description: string | null;
+          priority: string;
+          company: { id: string } | null;
+        }[];
+      }[];
+    };
+    const task = columns.columns
+      .flatMap((c) => c.tasks)
+      .find((t) => t.title.startsWith('Close the gap:'));
+    expect(task).toBeTruthy();
+    expect(task?.title).toContain('Kubernetes');
+    expect(task?.priority).toBe('MUST_DO');
+    expect(task?.description).toContain('Backend Intern');
+    expect(task?.company?.id).toBe(company.id);
+  });
+
   test('marks what a model wrote as AI, and what it found, but never the number', async ({
     page,
   }) => {

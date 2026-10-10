@@ -344,6 +344,8 @@ function Body({
                     key={`${o.id}-${version}`}
                     opportunityId={o.id}
                     requirementCount={o.requirements.length}
+                    companyId={c.id}
+                    roleTitle={o.title}
                   />
                   {o.sourceUrl ? (
                     <a

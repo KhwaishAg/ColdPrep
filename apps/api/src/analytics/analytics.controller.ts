@@ -26,6 +26,12 @@ export class AnalyticsController {
     return this.analytics.overview(u, q);
   }
 
+  /** The last seven days against the seven before, and up to three things to do next. */
+  @Get('weekly-review')
+  weeklyReview(@CurrentUserId() u: string) {
+    return this.analytics.weeklyReview(u);
+  }
+
   @Get('snapshots')
   snapshots(@CurrentUserId() u: string, @Query('metric') metric?: string) {
     return this.analytics.snapshots(u, metric);

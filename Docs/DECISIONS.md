@@ -1803,3 +1803,44 @@ two names of one site (`app.` and `api.`), because the API's paths and the web a
 overlap. The web image has the API's address built into it (the browser and the page's CSP need
 it), so it is built per environment. Migrations run as a one-off container before the API and worker
 start.
+
+
+---
+
+## D-129 — A fit gap becomes a task by the student's click, in the check's own words
+
+**After Phase 6** · FR-023, FR-050.
+
+The button creates one task and nothing else: no plan is changed and nothing is scheduled. The
+title and description are assembled from the posting's requirement and the rules' reason and
+suggestion, never written by a model, so the task cannot claim a skill the student lacks; it is
+a task to close the gap and says which requirement it is for. Priority follows the gap (a
+mandatory or high-severity gap is Must do).
+
+---
+
+## D-130 — Import is a preview first, re-read on the server, and idempotent
+
+**After Phase 6** · FR-015, NFR-015.
+
+A spreadsheet is the commonest way a student arrives with data, so the import is built like the
+rest of the app treats history: nothing is created until the student confirms what they were
+shown; the server reads the file again on import (the browser sends only the text, never rows it
+edited); a company is reused by name and a role is not duplicated; an application that already
+exists is left alone, so importing twice adds nothing; and every new application gets its own
+`CREATED` event. A row that cannot be read is reported with its line and reason and skipped; the
+rest import. The limit is 300 rows a file so it stays one synchronous request (NFR-002 concerns
+slow work). The sheet's own applied date is kept in the note, not used to back-date events,
+because a guessed date in a history that is "never overwritten" is worse than a plain note.
+
+---
+
+## D-131 — The weekly review is counted, not generated
+
+**After Phase 6** · UI §29, SRS 11.
+
+Every figure is a count of the student's own records over the last seven days against the seven
+before; every sentence states only what was counted; every suggested action names what it is
+about and links to where it is done; at most three are shown. No model writes it and nothing in
+it is a score or a prediction, so it cannot say something untrue. Windows are rolling, ending now,
+so there is no time-zone boundary to get wrong.

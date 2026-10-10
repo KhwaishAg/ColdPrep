@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ApplicationController } from './application.controller';
+import { OpportunityModule } from '../opportunity/opportunity.module';
+import { ApplicationImportService } from './application-import.service';
 import { ApplicationService } from './application.service';
 
 /**
@@ -7,8 +9,9 @@ import { ApplicationService } from './application.service';
  * NFR-015). Status is event-backed; `Application.stage` is a cache.
  */
 @Module({
+  imports: [OpportunityModule],
   controllers: [ApplicationController],
-  providers: [ApplicationService],
+  providers: [ApplicationService, ApplicationImportService],
   exports: [ApplicationService],
 })
 export class ApplicationModule {}

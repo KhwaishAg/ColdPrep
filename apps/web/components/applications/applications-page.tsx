@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search, Upload } from 'lucide-react';
 import { APPLICATION_STAGES, STAGE_LABELS, type ApplicationChannel } from '@coldprep/shared';
 import { cn } from '@/lib/utils';
 import { useApiResource } from '@/lib/use-api-resource';
@@ -13,6 +13,7 @@ import { DataState } from '@/components/shared/data-state';
 import { SkeletonRows } from '@/components/shared/skeleton';
 import { ApplicationsTable } from './applications-table';
 import { AddApplicationDialog } from './add-application-dialog';
+import { ImportApplicationsDialog } from './import-applications-dialog';
 import type { ApplicationRow, CompanyListRow } from './types';
 
 type ChannelFilter = ApplicationChannel | 'ALL';
@@ -33,6 +34,7 @@ export function ApplicationsPage(): React.ReactElement {
   const [stage, setStage] = React.useState('');
   const [search, setSearch] = React.useState('');
   const [adding, setAdding] = React.useState(false);
+  const [importing, setImporting] = React.useState(false);
   const deferredSearch = React.useDeferredValue(search);
 
   const path = React.useMemo(() => {
@@ -59,10 +61,16 @@ export function ApplicationsPage(): React.ReactElement {
             : 'Every application, on-campus and off, in one list.'
         }
         actions={
-          <Button variant="primary" onClick={() => setAdding(true)}>
-            <Plus className="size-4" aria-hidden />
-            Add application
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => setImporting(true)}>
+              <Upload className="size-4" aria-hidden />
+              Import
+            </Button>
+            <Button variant="primary" onClick={() => setAdding(true)}>
+              <Plus className="size-4" aria-hidden />
+              Add application
+            </Button>
+          </>
         }
       />
 
@@ -143,6 +151,15 @@ export function ApplicationsPage(): React.ReactElement {
           {(rows) => <ApplicationsTable rows={rows} />}
         </DataState>
       </Section>
+
+      <ImportApplicationsDialog
+        open={importing}
+        onOpenChange={setImporting}
+        onImported={() => {
+          applications.reload();
+          companies.reload();
+        }}
+      />
 
       <AddApplicationDialog
         open={adding}

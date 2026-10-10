@@ -9,6 +9,7 @@ import {
   type FitGap,
   type FitNote,
   type JobResult,
+  taskFromGap,
 } from '@coldprep/shared';
 import { ApiRequestError, apiFetch, apiSend } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
@@ -63,9 +64,14 @@ const SEVERITY: Record<FitGap['severity'], string> = {
 export function RoleFit({
   opportunityId,
   requirementCount,
+  companyId,
+  roleTitle,
 }: {
   opportunityId: string;
   requirementCount: number;
+  /** With these, a gap can become a task linked to the company (close-the-gap). */
+  companyId?: string;
+  roleTitle?: string;
 }): React.ReactElement {
   const fit = useApiResource<FitData>(`/opportunities/${opportunityId}/fit`);
   const [running, setRunning] = React.useState(false);
@@ -208,7 +214,7 @@ export function RoleFit({
           ) : null}
 
           <EvidenceList evidence={latest.evidence} />
-          <GapList gaps={latest.gaps} />
+          <GapList gaps={latest.gaps} companyId={companyId} roleTitle={roleTitle} />
 
           {latest.notes.length > 0 ? (
             <ul className="flex flex-col gap-1">
@@ -300,8 +306,33 @@ function EvidenceList({ evidence }: { evidence: FitEvidence[] }): React.ReactEle
   );
 }
 
-function GapList({ gaps }: { gaps: FitGap[] }): React.ReactElement | null {
+function GapList({
+  gaps,
+  companyId,
+  roleTitle,
+}: {
+  gaps: FitGap[];
+  companyId?: string;
+  roleTitle?: string;
+}): React.ReactElement | null {
+  const [added, setAdded] = React.useState<Record<string, 'saving' | 'done'>>({});
   if (gaps.length === 0) return null;
+
+  async function addTask(gap: FitGap): Promise<void> {
+    setAdded((a) => ({ ...a, [gap.requirementId]: 'saving' }));
+    try {
+      await apiSend('POST', '/tasks', taskFromGap(gap, { companyId, roleTitle }));
+      setAdded((a) => ({ ...a, [gap.requirementId]: 'done' }));
+      toast.success('Added to your tasks.');
+    } catch (e) {
+      setAdded((a) => {
+        const { [gap.requirementId]: _removed, ...rest } = a;
+        return rest;
+      });
+      toast.error(e instanceof Error ? e.message : 'That did not save. Try again.');
+    }
+  }
+
   return (
     <div>
       <h4 className="mb-1.5 text-xs font-semibold text-text">
@@ -318,6 +349,22 @@ function GapList({ gaps }: { gaps: FitGap[] }): React.ReactElement | null {
               </p>
               <p className="text-xs leading-relaxed text-text-secondary">{g.reason}</p>
               <p className="text-xs leading-relaxed text-text-muted">{g.suggestion}</p>
+              {added[g.requirementId] === 'done' ? (
+                <span className="mt-1 inline-flex items-center gap-1 text-xs text-tone-success">
+                  <Check className="size-3.5" aria-hidden /> Added to your tasks
+                </span>
+              ) : (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="mt-1 h-auto p-0 text-xs"
+                  disabled={added[g.requirementId] === 'saving'}
+                  onClick={() => void addTask(g)}
+                >
+                  {added[g.requirementId] === 'saving' ? 'Adding...' : 'Add as a task'}
+                </Button>
+              )}
             </div>
           </li>
         ))}

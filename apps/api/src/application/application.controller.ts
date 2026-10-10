@@ -9,17 +9,38 @@ import {
   type ChangeStageInput,
   type CreateApplicationInput,
   type NoteInput,
+  MAX_IMPORT_CHARS,
 } from '@coldprep/shared';
 import { CurrentUserId } from '../common/decorators/current-user';
 import { ZodPipe } from '../common/zod-pipe';
+import { ApplicationImportService } from './application-import.service';
 import { ApplicationService } from './application.service';
 
 const archiveSchema = z.object({ isArchived: z.boolean() });
+const importSchema = z.object({
+  csv: z.string().min(1, 'Choose a file first.').max(MAX_IMPORT_CHARS),
+});
 
 /** Applications and their event-backed history (FR-015, NFR-015). */
 @Controller('applications')
 export class ApplicationController {
-  constructor(private readonly applications: ApplicationService) {}
+  constructor(
+    private readonly applications: ApplicationService,
+    private readonly imports: ApplicationImportService,
+  ) {}
+
+  /** What importing a spreadsheet would do, row by row. Changes nothing. */
+  @Post('import/preview')
+  @HttpCode(200)
+  importPreview(@CurrentUserId() u: string, @Body(new ZodPipe(importSchema)) b: { csv: string }) {
+    return this.imports.preview(u, b.csv);
+  }
+
+  @Post('import')
+  @HttpCode(201)
+  importSheet(@CurrentUserId() u: string, @Body(new ZodPipe(importSchema)) b: { csv: string }) {
+    return this.imports.commit(u, b.csv);
+  }
 
   @Get()
   list(

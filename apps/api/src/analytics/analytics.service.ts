@@ -24,6 +24,9 @@ import {
   rankOf,
   type ApplicationChannel,
   type StageEvent,
+  STALLED_AFTER_DAYS,
+  buildWeeklyReview,
+  type WeekCounts,
 } from '@coldprep/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { CalendarService } from '../calendar/calendar.service';
@@ -137,6 +140,159 @@ export class AnalyticsService {
       ...row,
       stageEvents: row.events as StageEvent[],
     }));
+  }
+
+  /**
+   * The last seven days against the seven before, counted from the student's own records, and at
+   * most three things to do next (see `buildWeeklyReview`). Rolling windows ending now, so there
+   * is no time-zone boundary to get wrong.
+   */
+  async weeklyReview(userId: string) {
+    const now = new Date();
+    const weekAgo = new Date(now.getTime() - 7 * DAY);
+    const twoWeeksAgo = new Date(now.getTime() - 14 * DAY);
+    const nextWeek = new Date(now.getTime() + 7 * DAY);
+    const stalledBefore = new Date(now.getTime() - STALLED_AFTER_DAYS * DAY);
+
+    const count = async (from: Date, to: Date): Promise<WeekCounts> => {
+      const window = { gte: from, lt: to };
+      const [created, interviews, offers, rejections, sent, replies, done, study] =
+        await Promise.all([
+          this.prisma.applicationEvent.count({
+            where: { userId, type: 'CREATED', occurredAt: window },
+          }),
+          this.prisma.applicationEvent.count({
+            where: {
+              userId,
+              type: { in: ['STAGE_CHANGED', 'STAGE_CORRECTED'] },
+              toStage: { in: ['TECHNICAL_INTERVIEW', 'HR_INTERVIEW'] },
+              occurredAt: window,
+            },
+          }),
+          this.prisma.applicationEvent.count({
+            where: {
+              userId,
+              type: { in: ['STAGE_CHANGED', 'STAGE_CORRECTED'] },
+              toStage: { in: ['OFFER', 'ACCEPTED'] },
+              occurredAt: window,
+            },
+          }),
+          this.prisma.applicationEvent.count({
+            where: {
+              userId,
+              type: { in: ['STAGE_CHANGED', 'STAGE_CORRECTED'] },
+              toStage: 'REJECTED',
+              occurredAt: window,
+            },
+          }),
+          this.prisma.outreach.count({
+            where: { userId, status: { in: ['SENT', 'REPLIED', 'BOUNCED'] }, sentAt: window },
+          }),
+          this.prisma.emailMessage.count({
+            where: { userId, direction: 'INBOUND', isDemo: false, sentAt: window },
+          }),
+          this.prisma.task.count({ where: { userId, status: 'DONE', completedAt: window } }),
+          this.prisma.studySession.aggregate({
+            where: { userId, endedAt: window },
+            _sum: { minutes: true },
+          }),
+        ]);
+      return {
+        applicationsAdded: created,
+        interviewsReached: interviews,
+        offers,
+        rejections,
+        emailsSent: sent,
+        repliesReceived: replies,
+        tasksDone: done,
+        studyMinutes: study._sum.minutes ?? 0,
+      };
+    };
+
+    const [thisWeek, lastWeek, overdue, followUps, events, quiet, open] = await Promise.all([
+      count(weekAgo, now),
+      count(twoWeeksAgo, weekAgo),
+      this.prisma.task.findMany({
+        where: { userId, status: { in: ['OPEN', 'IN_PROGRESS'] }, dueAt: { lt: now } },
+        orderBy: { dueAt: 'asc' },
+        take: 20,
+        select: { id: true, title: true, dueAt: true },
+      }),
+      this.prisma.followUp.findMany({
+        where: { userId, status: 'SCHEDULED', scheduledAt: { lte: nextWeek } },
+        orderBy: { scheduledAt: 'asc' },
+        take: 20,
+        select: {
+          id: true,
+          scheduledAt: true,
+          outreach: { select: { company: { select: { name: true } } } },
+        },
+      }),
+      this.prisma.calendarEvent.findMany({
+        where: {
+          userId,
+          startsAt: { gte: now, lte: nextWeek },
+          category: { in: ['INTERVIEW', 'ONLINE_ASSESSMENT', 'PPT'] },
+        },
+        orderBy: { startsAt: 'asc' },
+        take: 20,
+        select: { id: true, title: true, startsAt: true, category: true },
+      }),
+      this.prisma.application.findMany({
+        where: {
+          userId,
+          isArchived: false,
+          stage: { in: ['APPLIED', 'CONTACTED', 'ACKNOWLEDGED'] },
+          lastActivityAt: { lt: stalledBefore },
+        },
+        orderBy: { lastActivityAt: 'asc' },
+        take: 20,
+        select: {
+          id: true,
+          lastActivityAt: true,
+          opportunity: { select: { title: true, company: { select: { name: true } } } },
+        },
+      }),
+      this.prisma.application.count({
+        where: {
+          userId,
+          isArchived: false,
+          outcome: { in: ['PENDING', 'IN_PROGRESS'] },
+        },
+      }),
+    ]);
+
+    const review = buildWeeklyReview(
+      {
+        thisWeek,
+        lastWeek,
+        overdueTasks: overdue.map((t) => ({
+          id: t.id,
+          title: t.title,
+          dueAt: (t.dueAt ?? now).toISOString(),
+        })),
+        followUpsDue: followUps.map((f) => ({
+          id: f.id,
+          company: f.outreach?.company?.name ?? 'a company',
+          scheduledAt: f.scheduledAt.toISOString(),
+        })),
+        upcomingEvents: events.map((e) => ({
+          id: e.id,
+          title: e.title,
+          startsAt: e.startsAt.toISOString(),
+          category: e.category,
+        })),
+        stalled: quiet.map((a) => ({
+          id: a.id,
+          company: a.opportunity.company.name,
+          role: a.opportunity.title,
+          daysQuiet: Math.floor((now.getTime() - a.lastActivityAt.getTime()) / DAY),
+        })),
+        openApplications: open,
+      },
+      now,
+    );
+    return { ...review, from: weekAgo.toISOString(), to: now.toISOString() };
   }
 
   async funnel(userId: string, channel: ApplicationChannel | 'ALL') {

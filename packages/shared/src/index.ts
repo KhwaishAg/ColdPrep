@@ -39,3 +39,6 @@ export * from './passwords';
 export * from './privacy';
 export * from './eval/ai-cases';
 export * from './metrics';
+export * from './fit-tasks';
+export * from './application-import';
+export * from './weekly-review';

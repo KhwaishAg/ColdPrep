@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useApiResource } from '@/lib/use-api-resource';
@@ -76,6 +77,14 @@ export function AnalyticsPage(): React.ReactElement {
       <PageHeader
         title="Placement Analytics"
         subtitle="Where your applications actually go, and what the numbers say."
+        actions={
+          <Link
+            href="/analytics/review"
+            className="text-[13px] text-link underline underline-offset-2"
+          >
+            Weekly review
+          </Link>
+        }
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filters">

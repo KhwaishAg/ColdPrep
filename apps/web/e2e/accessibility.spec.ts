@@ -13,6 +13,10 @@ import { ALL_NAV_ITEMS } from '../components/navigation/nav-config';
  */
 const SERIOUS = ['serious', 'critical'];
 
+/** Screens reached from another screen, not from the navigation. */
+const EXTRA_SCREENS = [{ label: 'Weekly review', href: '/analytics/review' }];
+const SCREENS = [...ALL_NAV_ITEMS, ...EXTRA_SCREENS];
+
 async function violations(page: Page) {
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -36,7 +40,7 @@ for (const scheme of ['light', 'dark'] as const) {
   test.describe(`${scheme} mode`, () => {
     test.use({ colorScheme: scheme });
 
-    for (const item of ALL_NAV_ITEMS) {
+    for (const item of SCREENS) {
       test(`${item.label}: no serious accessibility violations`, async ({ page }) => {
         await page.goto(item.href);
         await settle(page);

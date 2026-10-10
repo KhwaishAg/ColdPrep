@@ -1867,3 +1867,40 @@ the steps in `Docs/DEPLOYMENT.md` section 2, and one restore drill there.
 | A second API process and a separate database host, load not measured | NFR-010 | the owner, with a real stack |
 | `autoLogging.ignore` for `/health/live` does not suppress the log line in production | NFR-013 | minor; noise only |
 | Images are about 2 GB | SRS 3.8 | optional |
+
+
+---
+
+## After Phase 6 — three additions (not in the SRS; suggested and approved by the student)
+
+Built 10 October 2026, after every step in `docs/BUILD_PHASES.md` was done. None is in SRS §15,
+none needs anything paid, and none changes an SRS requirement; each makes an existing feature
+more useful.
+
+| Addition | Where | Evidence |
+| --- | --- | --- |
+| **Close the gap.** Each gap on a fit check has an "Add as a task" button: a task titled "Close the gap: <requirement>", priority from how serious the gap is, linked to the company, carrying the posting's words and the check's own advice | `packages/shared/src/fit-tasks.ts`, `apps/web/components/fit/role-fit.tsx` | `fit-tasks.spec.ts` (3); `apps/web/e2e/fit.spec.ts` "a gap can become a task" |
+| **Import from a spreadsheet.** Applications → Import: choose a CSV, see every row (will be added, already here, cannot be read, and why), then import. Columns are matched by meaning, stage words by how people write them; nothing is created until the last button; the file is re-read on the server; a second import adds nothing; each new application has its own `CREATED` event | `packages/shared/src/application-import.ts`, `apps/api/src/application/application-import.service.ts`, `apps/web/components/applications/import-applications-dialog.tsx` | `application-import.spec.ts` (11), `apps/api/test/import.spec.ts` (6), `apps/web/e2e/import-review.spec.ts` |
+| **Weekly review.** `/analytics/review`: the last seven days against the seven before, a few plain observations, and at most three things to do next (overdue tasks, the next interview or test, follow-ups due, applications with no news for 14 days, one outreach email). Counted from the student's own records; no model, no prediction | `packages/shared/src/weekly-review.ts`, `apps/api/src/analytics/analytics.service.ts` (`weeklyReview`), `apps/web/components/analytics/weekly-review.tsx` | `weekly-review.spec.ts` (6), `apps/api/test/weekly-review.spec.ts` (3), e2e, and the accessibility pass |
+
+Verification: lint, typecheck and format clean; unit and integration all pass (API 465, shared 397);
+end-to-end 974 passed, 3 skipped, and one failure that passed on rerun nine times (see below).
+
+### Notes
+
+- **An environment fault, not a code fault.** After the machine idled, Docker Desktop's IPv6 relay
+  for `localhost` stopped forwarding to Postgres and Redis, so anything that resolves `localhost`
+  to `::1` (Node does) got "connection reset" while `127.0.0.1` worked. Restarting Docker Desktop
+  clears it; so does putting `127.0.0.1` in `.env` for `DATABASE_URL`, `REDIS_URL` and
+  `S3_ENDPOINT`. If the app says it cannot reach the database while the containers are healthy,
+  this is why.
+- Two intermittent test failures under load, both passing on rerun: `flow.spec.ts` (API) and
+  `tasks.spec.ts` "N opens a new task..." (e2e, four workers at once). Not reproduced in isolation.
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| Import reads CSV only; a `.xlsx` has to be saved as CSV first | n/a | optional |
+| Import stores the sheet's applied date in the note rather than back-dating the application | n/a | optional |
+| The weekly review uses rolling seven-day windows, not calendar weeks in the student's time zone | n/a | optional |
