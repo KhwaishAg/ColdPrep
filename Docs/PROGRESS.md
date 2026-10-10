@@ -25,7 +25,7 @@ What is built, step by step. Updated at the end of every step in
 | 5 | 5.3 Adaptive plans | **Done** | 2026-10-09 |
 | 6 | 6.1 Security and privacy | **Done** | 2026-10-10 |
 | 6 | 6.2 Testing | **Done** (password-reset email needs a free SMTP sender configured, D-125) | 2026-10-10 |
-| 6 | 6.3 Observability, performance and deployment | **In progress** (see its section; real hosting is the owner's) | — |
+| 6 | 6.3 Observability, performance and deployment | **Done on this machine**; production-live and a production restore need a real host (see its section) | 2026-10-10 |
 
 ---
 
@@ -1803,9 +1803,9 @@ access", sends real email only once the owner sets a free SMTP sender (D-125).
 
 ---
 
-## Step 6.3 — Observability, performance and deployment (in progress)
+## Step 6.3 — Observability, performance and deployment
 
-Started 10 October 2026. SRS §3.8, NFR-001, NFR-003, NFR-005, NFR-010, NFR-012, NFR-013.
+Completed on the development machine 10 October 2026. SRS §3.8, NFR-001, NFR-003, NFR-005, NFR-010, NFR-012, NFR-013.
 
 ### Done
 
@@ -1833,11 +1833,37 @@ Started 10 October 2026. SRS §3.8, NFR-001, NFR-003, NFR-005, NFR-010, NFR-012,
 - The search button had no name below the `sm` width; charts exposed keyboard stops inside a hidden
   region; the mobile bar's active label failed contrast in dark mode.
 
-### Left to do in this step
+### Verified in production mode (containers, this machine)
 
-| Item | Requirement |
+| Check | Result |
 | --- | --- |
-| Build and start the `worker`, `web` and `migrate` images and run the whole compose against a production-mode API; check Better Auth's per-IP limiter there (it is off under `NODE_ENV=test`) | SRS 8.2, SRS 3.8 |
-| `Docs/DEPLOYMENT.md`: runbook (DNS, secrets, first deploy, upgrade, backup schedule, restore, rotating keys, monitoring), and what free hosts fit | NFR-005, NFR-003 |
-| Re-run the whole end-to-end suite against the production build | Definition of done |
-| **Needs a real host, not possible from this machine:** production live over HTTPS, a restore from a *production* backup, a managed secret store, uptime measured over a month | exit condition |
+| All four images build from the repository (`api`, `worker`, `web`, `migrate`) | Built; about 2 GB each (they carry the workspace; slimming is possible and not needed to run) |
+| `migrate` applies all migrations to an empty database | Yes, 18 of 18 |
+| API container in `NODE_ENV=production`: `/health`, container health check, HTTPS-only cookie flag, HSTS and security headers | Yes |
+| `/metrics` | 401 without the token, 200 with it; absent in production with no token set |
+| Better Auth's per-IP sign-in limiter, which is off under `NODE_ENV=test` | On: 10 wrong attempts answered 401, the 11th and later 429 |
+| A write that a browser says came from another site | 403 |
+| Worker container: queue consumption, `/health/live`, metrics | Yes, 9 queues |
+| Web container | 200 |
+| Whole end-to-end suite on the production web build, at desktop, tablet and mobile widths, with the worker | 948 passed, 3 skipped, 0 failed |
+| Unit and integration | API 456, shared 377, integrations 95, ai 33, ingestion 21, web 40, worker 2 |
+
+### Exit condition
+
+"Production is live over HTTPS; a restore from backup has been done once." **Not met from this
+machine, and cannot be.** What was done: a restore of a real backup (the development database,
+184,494 rows, 102 files) into a scratch database, verified table by table; and the production
+configuration run as containers locally. What needs the owner and a host: DNS for two names,
+`docs` section 2 of `Docs/DEPLOYMENT.md`, and one restore drill there.
+
+### Open items
+
+| Item | Requirement | Lands in |
+| --- | --- | --- |
+| Production live over HTTPS on a real domain; Caddy certificate issuance not seen | SRS 3.8, NFR-005 | the owner (`Docs/DEPLOYMENT.md` §2) |
+| A restore from a production backup | 6.3 exit | the owner (`Docs/DEPLOYMENT.md` §5) |
+| 99.5% availability measured over a month | NFR-003 | the owner: `uptime.mjs --report` after a month |
+| A managed secret store; secrets are in `deploy/.env` | SRS 3.8 | the owner, if wanted |
+| A second API process and a separate database host, load not measured | NFR-010 | the owner, with a real stack |
+| `autoLogging.ignore` for `/health/live` does not suppress the log line in production | NFR-013 | minor; noise only |
+| Images are about 2 GB | SRS 3.8 | optional |

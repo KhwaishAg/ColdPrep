@@ -126,7 +126,16 @@ services:
     volumes:
       - redis-data:/data
 
+  # Virus scanning of uploads (SRS 7). About a gigabyte of memory; off unless asked for.
+  clamav:
+    profiles: [scan]
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes:
+      - clamav-data:/var/lib/clamav
+
 volumes:
+  clamav-data:
   caddy-data:
   caddy-config:
   postgres-data:

@@ -36,12 +36,16 @@ ENV NEXT_PUBLIC_API_ORIGIN=${NEXT_PUBLIC_API_ORIGIN} \
 # Generates the Prisma client, builds the packages, the API, the worker and the web app.
 RUN pnpm db:generate && pnpm build
 
-# ---- what runs: production dependencies only ----------------------------------------------------
-FROM build AS runtime
+# ---- production dependencies only, then copied into a clean image so the build layers are not carried ----
+FROM build AS prune
 ENV CI=true
 RUN pnpm install --frozen-lockfile --prod \
     && rm -rf /root/.cache /root/.local/share/pnpm/store
+
+FROM node:${NODE_VERSION}-alpine AS runtime
+WORKDIR /app
 ENV NODE_ENV=production
+COPY --from=prune --chown=node:node /app /app
 USER node
 
 FROM runtime AS api
