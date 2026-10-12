@@ -41,6 +41,10 @@ export function createAuth(
    * take as long for an address with no account as for one with, or the time tells a stranger
    * which addresses are registered. A failure is logged without the address or the link.
    */
+  /** Through the web address, when the API is only reachable behind a path on it. */
+  const publicLink = (url: string): string =>
+    config.API_PUBLIC_PATH ? url.replace('/auth/', `${config.API_PUBLIC_PATH}/auth/`) : url;
+
   const deliver = (to: string, subject: string, text: string, url: string): void => {
     if (!mailer.configured) {
       if (config.NODE_ENV === 'development') console.warn('[auth] %s for %s: %s', subject, to, url);
@@ -81,7 +85,7 @@ export function createAuth(
           `Someone asked to reset the password for the ColdPrep account with this address.
 
 Open this link within the hour to choose a new one:
-${url}
+${publicLink(url)}
 
 If it was not you, ignore this message; nothing changes and the link stops working.`,
           url,
@@ -98,7 +102,7 @@ If it was not you, ignore this message; nothing changes and the link stops worki
           user.email,
           'Confirm your ColdPrep email',
           `Open this link to confirm the address for your ColdPrep account:
-${url}
+${publicLink(url)}
 
 If you did not create one, ignore this message.`,
           url,

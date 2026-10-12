@@ -9,6 +9,7 @@ import type { SystemMail, SystemMailer } from '@coldprep/integrations';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { SYSTEM_MAILER } from '../src/identity/system-mailer.token';
+import { env } from '../src/config/config.module';
 
 /**
  * FR-001 / SRS 12.1: a student who forgets their password can get back in. The mailbox is a
@@ -119,5 +120,17 @@ describe('recovering access (SRS 12.1)', () => {
       .set('Origin', ORIGIN)
       .send({ email, password: 'a-brand-new-passphrase-9' })
       .expect(200);
+  });
+
+  it('puts the public path in the link when the API is only reachable behind one', async () => {
+    const config = env() as { API_PUBLIC_PATH: string };
+    config.API_PUBLIC_PATH = '/backend';
+    try {
+      await forgot(email).expect(200);
+      await settle();
+      expect(outbox.at(-1)?.text).toMatch(/\/backend\/auth\/reset-password\/[A-Za-z0-9_-]+/);
+    } finally {
+      config.API_PUBLIC_PATH = '';
+    }
   });
 });

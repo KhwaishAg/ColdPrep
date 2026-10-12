@@ -12,7 +12,7 @@ managed or external; TLS everywhere; secrets from the environment, never from th
 | Need                    | Free choices                                                                                                   |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------- |
 | One machine for the app | Any Linux VM with Docker (Oracle Cloud Always Free, a spare PC at home, a university server)                    |
-| A domain, two names     | `app.<domain>` and `api.<domain>` both pointing at the machine. A free subdomain service works                  |
+| A domain, one name      | One name pointing at the machine, e.g. `coldprep.<domain>`. A free subdomain service works (the API is reached through it at `/backend`) |
 | Postgres 17             | On the same machine (`--profile selfhost`), or a managed free tier (Neon, Supabase)                             |
 | Redis 7                 | On the same machine (`--profile selfhost`), or a managed free tier (Upstash)                                    |
 | Object storage          | Any S3-compatible bucket: Cloudflare R2 (10 GB free), Backblaze B2 (10 GB free)                                 |
@@ -22,6 +22,36 @@ managed or external; TLS everywhere; secrets from the environment, never from th
 | Uptime watching         | `scripts/ops/uptime.mjs` from any other machine, or UptimeRobot's or Better Stack's free plan pointed at `/health` |
 
 Only ports 80 and 443 are opened. Nothing else is published.
+
+## 1a. Try it today, free, from your own computer
+
+To let someone else (or your phone) use the copy running on your laptop, without a server or a
+domain, put a free tunnel in front of it. The tunnel gives it a public HTTPS address for as long as
+it runs. The app must be built in **same-origin mode**, so the browser only ever talks to that one
+address:
+
+```bash
+# 1. data stores (Postgres, Redis, storage)
+docker compose up -d
+
+# 2. build the web app so it forwards /backend to the API, and start the three processes
+export NEXT_PUBLIC_API_ORIGIN=/backend API_INTERNAL_URL=http://127.0.0.1:4000
+pnpm build
+# in three terminals, with the public address in place of https://example.trycloudflare.com once
+# you have it (step 3), or start the tunnel first:
+BETTER_AUTH_URL=https://example.trycloudflare.com API_ORIGIN=https://example.trycloudflare.com \
+  WEB_ORIGIN=https://example.trycloudflare.com API_PUBLIC_PATH=/backend \
+  node apps/api/dist/main.js
+node apps/worker/dist/main.js
+pnpm --filter @coldprep/web start      # serves on port 3000
+
+# 3. the tunnel (cloudflared is a free download; no account for a quick tunnel)
+cloudflared tunnel --url http://localhost:3000
+```
+
+The address changes every time the tunnel starts, so the API's three address settings change with
+it; this is for trying the app, not for keeping it. Connecting a real Gmail account from a
+temporary address is not worth doing: Google needs the redirect address in advance.
 
 ## 2. First deployment
 
@@ -55,13 +85,13 @@ Leave `--profile selfhost` off if Postgres and Redis are managed. The first star
 Check it:
 
 ```bash
-curl -s https://api.<domain>/health        # {"status":"ok", checks: database ok, queue ok}
-curl -sI https://app.<domain>/             # 200 over HTTPS
-curl -s https://api.<domain>/metrics       # 404: the proxy does not publish it, on purpose
+curl -s https://<domain>/backend/health          # {"status":"ok", checks: database ok, queue ok}
+curl -sI https://<domain>/                       # 200 over HTTPS
+curl -s https://<domain>/backend/metrics         # needs the METRICS_TOKEN; without it, 401
 ```
 
 Then sign up in the browser, finish onboarding, and add the Google redirect URI to your OAuth client:
-`https://api.<domain>/integrations/google/callback`.
+`https://<domain>/backend/integrations/google/callback`.
 
 ## 3. Upgrading
 
@@ -76,7 +106,7 @@ upgrade (section 5).
 
 ## 4. Monitoring (NFR-003, NFR-013)
 
-- **Is it up?** `scripts/ops/uptime.mjs --url https://api.<domain>/health --every 60` writes one line a
+- **Is it up?** `scripts/ops/uptime.mjs --url https://<domain>/backend/health --every 60` writes one line a
   check to `uptime.jsonl`; `--report uptime.jsonl --days 30` states the availability and whether the
   99.5% target (NFR-003) was met. `--once` exits non-zero when unhealthy, for cron or a hosted
   monitor. `/health` is `ok`, `degraded` (the queue is down; reads still work) or `down` (no database).
@@ -135,7 +165,7 @@ What a backup cannot restore: `ENCRYPTION_KEY` and the other secrets (section 2)
 | The API runs in production mode, rejects `/metrics` without a token, and limits sign-in attempts per address | Proven against production-mode containers: `/metrics` 401 without the token, sign-in answered 429 after ten wrong attempts from one address, a write claiming another site refused with 403                        |
 | Backup and restore return every table as it was              | Proven: a drill on the development database restored 184,494 rows in 5.5 s and matched the manifest            |
 | p95 within 500 ms at the table sizes of 10,000 accounts      | Proven on one laptop, one API process (`Docs/PERFORMANCE.md`)                                                   |
-| HTTPS on a real domain, a certificate issued by Caddy        | **Not proven here.** Needs a host and two DNS names. Caddy's behaviour is standard; run section 2's checks    |
+| HTTPS on a real domain, a certificate issued by Caddy        | **Not proven here.** Needs a host and one DNS name. Caddy's behaviour is standard; run section 2's checks    |
 | A restore from a *production* backup                         | **Not proven here.** Do the drill in section 5 on the real host once                                           |
 | 99.5% availability over a month                              | **Not provable here.** `uptime.mjs --report` gives the figure after a month of watching                       |
 | A managed secret store                                       | **Not used.** Secrets are in `deploy/.env` (mode 600, never committed). A hosted secret manager can feed the same variables |

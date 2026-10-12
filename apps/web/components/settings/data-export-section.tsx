@@ -12,7 +12,7 @@ import { DataState } from '@/components/shared/data-state';
 import { SkeletonRows } from '@/components/shared/skeleton';
 import { toast } from '@/components/shared/toaster';
 
-const API_ORIGIN = process.env.NEXT_PUBLIC_API_ORIGIN ?? 'http://localhost:4000';
+import { API_ORIGIN } from '@/lib/api-origin';
 
 const kb = (bytes: number): string =>
   bytes < 1024 * 1024

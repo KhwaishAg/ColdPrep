@@ -74,6 +74,16 @@ export const envSchema = z.object({
   SYSTEM_MAIL_URL: z.string().default(''),
   SYSTEM_MAIL_FROM: z.string().default(''),
 
+  /**
+   * Same-origin deployment: the path the web app forwards to this API (`/backend`). Links the
+   * API puts in email (password reset) are given this prefix so they reach it through the web
+   * address. Empty when the API has its own address.
+   */
+  API_PUBLIC_PATH: z
+    .string()
+    .regex(/^(\/[A-Za-z0-9_-]+)?$/, 'API_PUBLIC_PATH is a path such as /backend, or empty')
+    .default(''),
+
   /** `GET /metrics` needs `Authorization: Bearer` this value. Unset: loopback only, none in production. */
   METRICS_TOKEN: z.string().default(''),
 

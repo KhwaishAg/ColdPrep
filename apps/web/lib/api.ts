@@ -12,7 +12,7 @@ import type { ApiError } from '@coldprep/shared';
  * it rather than inventing their own wording.
  */
 
-const API_ORIGIN = process.env.NEXT_PUBLIC_API_ORIGIN ?? 'http://localhost:4000';
+import { API_ORIGIN } from './api-origin';
 
 export class ApiRequestError extends Error {
   constructor(

@@ -14,7 +14,7 @@ import { Section, SectionRow } from '@/components/layout/section';
 import { Button } from '@/components/ui/button';
 import type { OutreachDetail } from './types';
 
-const API = process.env.NEXT_PUBLIC_API_ORIGIN ?? 'http://localhost:4000';
+import { API_ORIGIN as API } from '@/lib/api-origin';
 
 const selectClass =
   'h-9 rounded-control border border-border bg-surface px-2 text-xs text-text focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-ring';

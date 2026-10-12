@@ -2,6 +2,10 @@ import type { NextConfig } from 'next';
 
 const apiOrigin = process.env.NEXT_PUBLIC_API_ORIGIN ?? 'http://localhost:4000';
 const isProduction = process.env.NODE_ENV === 'production';
+// Same-origin mode (NEXT_PUBLIC_API_ORIGIN is a path such as /backend): where the API really is,
+// as seen from the web server. Read when the app is built.
+const apiInternal = process.env.API_INTERNAL_URL;
+const sameOrigin = apiOrigin.startsWith('/');
 
 const config: NextConfig = {
   reactStrictMode: true,
@@ -17,6 +21,11 @@ const config: NextConfig = {
   experimental: {
     // Keeps the Lucide and Radix imports from pulling their whole packages in.
     optimizePackageImports: ['lucide-react', 'recharts'],
+  },
+
+  async rewrites() {
+    if (!sameOrigin || !apiInternal) return [];
+    return [{ source: `${apiOrigin}/:path*`, destination: `${apiInternal}/:path*` }];
   },
 
   async headers() {
@@ -45,7 +54,7 @@ const config: NextConfig = {
               "font-src 'self' https://fonts.gstatic.com data:",
               // Company logos come from arbitrary https hosts (UI 33).
               "img-src 'self' data: blob: https:",
-              `connect-src 'self' ${apiOrigin}`,
+              sameOrigin ? "connect-src 'self'" : `connect-src 'self' ${apiOrigin}`,
               "frame-ancestors 'none'",
               "base-uri 'self'",
               "form-action 'self'",

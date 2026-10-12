@@ -1844,3 +1844,21 @@ before; every sentence states only what was counted; every suggested action name
 about and links to where it is done; at most three are shown. No model writes it and nothing in
 it is a score or a prediction, so it cannot say something untrue. Windows are rolling, ending now,
 so there is no time-zone boundary to get wrong.
+
+---
+
+## D-132 — One name: the web app forwards `/backend` to the API
+
+**After Phase 6** · SRS 3.8, NFR-005. Replaces the two-name layout of D-128.
+
+The two-name layout needed `app.` and `api.` under one registrable domain, so the session cookie
+travels between them. Free subdomain services and tunnels put each name on its own site, which breaks
+sign-in. In same-origin mode (`NEXT_PUBLIC_API_ORIGIN=/backend`, set when the web app is built) the
+browser calls only the web address; the web server forwards `/backend/*` to the API over the private
+network (`rewrites` in `next.config.ts`, from `API_INTERNAL_URL`). One name, one certificate, no
+cross-site cookie, no CORS, and the API is not published at all. Development is unchanged: with an
+address in `NEXT_PUBLIC_API_ORIGIN` the browser still talks to the API directly.
+
+Better Auth is left at the bare origin (a path in its base URL would make it expect that path on every
+request, which the forwarding strips). The links the API puts in email are given the prefix instead
+(`API_PUBLIC_PATH=/backend`), so a reset link reaches the API through the web address.

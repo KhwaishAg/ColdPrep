@@ -3,7 +3,7 @@
 #   docker build -f deploy/Dockerfile --target api    -t coldprep-api .
 #   docker build -f deploy/Dockerfile --target worker -t coldprep-worker .
 #   docker build -f deploy/Dockerfile --target web    -t coldprep-web \
-#     --build-arg NEXT_PUBLIC_API_ORIGIN=https://api.example.com .
+#     --build-arg NEXT_PUBLIC_API_ORIGIN=/backend --build-arg API_INTERNAL_URL=http://api:4000 .
 #   docker build -f deploy/Dockerfile --target migrate -t coldprep-migrate .
 #
 # `migrate` is a one-off: it applies the database migrations and exits. Run it before the new
@@ -30,8 +30,12 @@ COPY packages/integrations/package.json packages/integrations/
 COPY packages/shared/package.json packages/shared/
 RUN pnpm install --frozen-lockfile
 COPY . .
+# Where the API is, from the browser (an address, or a path like /backend in same-origin mode) and,
+# in same-origin mode, from the web server (what /backend is forwarded to).
 ARG NEXT_PUBLIC_API_ORIGIN=http://localhost:4000
+ARG API_INTERNAL_URL=
 ENV NEXT_PUBLIC_API_ORIGIN=${NEXT_PUBLIC_API_ORIGIN} \
+    API_INTERNAL_URL=${API_INTERNAL_URL} \
     NEXT_TELEMETRY_DISABLED=1
 # Generates the Prisma client, builds the packages, the API, the worker and the web app.
 RUN pnpm db:generate && pnpm build

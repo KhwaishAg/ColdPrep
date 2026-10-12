@@ -32,7 +32,7 @@ interface AiStatus {
   enabled: boolean;
 }
 
-const API = process.env.NEXT_PUBLIC_API_ORIGIN ?? 'http://localhost:4000';
+import { API_ORIGIN as API } from '@/lib/api-origin';
 
 /**
  * Resume import (FR-005, UI §44 step 3).

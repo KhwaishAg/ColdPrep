@@ -50,5 +50,8 @@ export const config = {
    * Everything except Next's own assets and the favicon. Listing exclusions
    * rather than inclusions means a new route is protected by default.
    */
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+  // `backend/` is the API, reached through this site in same-origin mode; it answers for itself.
+  matcher: [
+    '/((?!backend/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+  ],
 };

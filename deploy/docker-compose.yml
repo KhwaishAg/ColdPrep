@@ -31,11 +31,11 @@ x-app-env: &app-env
   LLM_BASE_URL: ${LLM_BASE_URL:-}
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-  GOOGLE_REDIRECT_URI: https://${API_DOMAIN}/integrations/google/callback
+  GOOGLE_REDIRECT_URI: https://${APP_DOMAIN}/backend/integrations/google/callback
   MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
   MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
   MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-common}
-  MICROSOFT_REDIRECT_URI: https://${API_DOMAIN}/integrations/microsoft/callback
+  MICROSOFT_REDIRECT_URI: https://${APP_DOMAIN}/backend/integrations/microsoft/callback
   UPLOAD_SCAN: ${UPLOAD_SCAN:-optional}
   CLAMAV_HOST: ${CLAMAV_HOST:-}
 
@@ -48,12 +48,11 @@ services:
       - '443:443'
     environment:
       APP_DOMAIN: ${APP_DOMAIN}
-      API_DOMAIN: ${API_DOMAIN}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
-    depends_on: [web, api]
+    depends_on: [web]
 
   web:
     build:
@@ -61,7 +60,10 @@ services:
       dockerfile: deploy/Dockerfile
       target: web
       args:
-        NEXT_PUBLIC_API_ORIGIN: https://${API_DOMAIN}
+        # Same-origin mode: the browser calls /backend on this site, which the web server
+        # forwards to the API (one name, one certificate, no cross-site cookie).
+        NEXT_PUBLIC_API_ORIGIN: /backend
+        API_INTERNAL_URL: http://api:4000
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -73,9 +75,11 @@ services:
     environment:
       <<: *app-env
       API_PORT: '4000'
-      API_ORIGIN: https://${API_DOMAIN}
+      # The API is reached through the web address, at /backend.
+      API_ORIGIN: https://${APP_DOMAIN}
       WEB_ORIGIN: https://${APP_DOMAIN}
-      BETTER_AUTH_URL: https://${API_DOMAIN}
+      BETTER_AUTH_URL: https://${APP_DOMAIN}
+      API_PUBLIC_PATH: /backend
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       METRICS_TOKEN: ${METRICS_TOKEN:-}
       SYSTEM_MAIL_URL: ${SYSTEM_MAIL_URL:-}

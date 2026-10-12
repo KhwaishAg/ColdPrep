@@ -2,6 +2,7 @@
 
 import { createAuthClient } from 'better-auth/react';
 import { twoFactorClient } from 'better-auth/client/plugins';
+import { absoluteApiOrigin } from './api-origin';
 
 /**
  * The browser's half of authentication (FR-001).
@@ -11,7 +12,7 @@ import { twoFactorClient } from 'better-auth/client/plugins';
  * step. `credentials: 'include'` is what carries it across the two origins.
  */
 export const authClient = createAuthClient({
-  baseURL: `${process.env.NEXT_PUBLIC_API_ORIGIN ?? 'http://localhost:4000'}/auth`,
+  baseURL: `${absoluteApiOrigin()}/auth`,
   plugins: [twoFactorClient()],
   fetchOptions: { credentials: 'include' },
 });
