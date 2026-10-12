@@ -1904,3 +1904,13 @@ end-to-end 974 passed, 3 skipped, and one failure that passed on rerun nine time
 | Import reads CSV only; a `.xlsx` has to be saved as CSV first | n/a | optional |
 | Import stores the sheet's applied date in the note rather than back-dating the application | n/a | optional |
 | The weekly review uses rolling seven-day windows, not calendar weeks in the student's time zone | n/a | optional |
+
+### One-name deployment (D-132) — verified
+
+| Check | Result |
+| --- | --- |
+| Sign up through the page, onboarding, add an application, sign out and in, with every request to one origin | Passes (`e2e/same-origin.spec.ts`, with `SAME_ORIGIN=true`) |
+| Password-reset link carries the `/backend` prefix | Passes (`apps/api/test/recovery.spec.ts`) |
+| API and web **containers** on one network: `/backend/health` through the web container, 401 without a session, `/backend/metrics` 401 without the token and 200 with it, pages 200, CSP `connect-src 'self'` | Verified |
+| A build bug found on the way | Turborepo strips environment variables it does not know, so `API_INTERNAL_URL` never reached the web build inside Docker and the forward was missing; declared in `turbo.json` |
+

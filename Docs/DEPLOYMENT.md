@@ -49,6 +49,8 @@ pnpm --filter @coldprep/web start      # serves on port 3000
 cloudflared tunnel --url http://localhost:3000
 ```
 
+On Windows in Git Bash, a value that starts with `/` is rewritten into a Windows path before the program sees it, so `NEXT_PUBLIC_API_ORIGIN=/backend` silently becomes `C:/Program Files/Git/backend`. Run `export MSYS_NO_PATHCONV=1` first, or use PowerShell.
+
 The address changes every time the tunnel starts, so the API's three address settings change with
 it; this is for trying the app, not for keeping it. Connecting a real Gmail account from a
 temporary address is not worth doing: Google needs the redirect address in advance.

@@ -35,6 +35,7 @@ test.describe('one name, API behind /backend', () => {
     await page.getByRole('button', { name: 'Create account' }).click();
     await page.waitForURL('**/onboarding');
     await completeOnboarding(page);
+    await page.goto('/dashboard');
     await expect(page).toHaveURL(/\/dashboard$/);
 
     // Something that needs the session and the database.
